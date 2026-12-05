@@ -3,6 +3,14 @@
 > 本文件只记录模板的政策/功能变更历史，供模板开发者与维护者查阅。工作区 Agent 无需读取本文件——实际生效规则以 `AGENT_RULES.md` 及其 custom 文件（`AGENT_RULES.custom.md`）为准。
 > 账本标题格式（不改变历史条目语义）：可识别条目以行首 `##`、空白、`x.y.z` 开始；`x.y.z` 后可接日期或说明，但紧跟字符不得是数字、ASCII 字母、`.` 或 `-`。故 `## 3.7.0（日期，说明）` 可识别，`## 3.6.1beta`、`## 3.6.1.1`、`## 3.6.1-hotfix` 会被 `scripts/policy_facts.py --check` 拒绝；`###` 子标题不参与账本对账。
 
+## Unreleased
+
+### R54 前置 hotfix：dev CI 浅克隆测试缺口
+
+- `tests/test_sequence_check.py` 的 `RealTree` 只在真实浅克隆（`.git/shallow`）允许 S3 `DEGRADED`；完整 clone 仍要求 S3 `PASS`。
+- CI `tests` job 的 checkout 改为 `fetch-depth: 0`，避免历史对象缺失把真实树测试误判为失败。
+- 无政策语义变化；R54 结构化迁移的历史截点仍为 `47e6791`，本 hotfix 是其后的增量。
+
 ## 3.8.2（2026-11-28）
 
 ### R53 hotfix：Windows CI 六红归零（发布闭环）

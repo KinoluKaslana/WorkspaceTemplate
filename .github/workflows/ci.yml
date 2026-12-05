@@ -44,6 +44,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # dev 的 S3 要历史对象；浅克隆会把真实树测试打成 DEGRADED
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}

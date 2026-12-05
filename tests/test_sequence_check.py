@@ -1387,6 +1387,20 @@ class S13Rows(Base):
         self.assertIn("没有锚可比", p.stdout)
 
 
+def real_tree_allowed_states(shallow: bool) -> dict[int, tuple[str, ...]]:
+    """真实树上每一步允许的状态。
+
+    S3 在完整 clone 上必须是 PASS；只有真正的浅克隆（`.git/shallow` 存在）才允许
+    DEGRADED——浅克隆缺历史对象，S3 会显式降级且 rc=0，不能把它当成 PASS，也不能
+    让 CI 因浅克隆误红。CI 的 tests job 已用 fetch-depth: 0，完整历史下仍是 PASS。
+    """
+    allowed = {5: ("PASS", "SKIP"), 7: ("PASS", "DEGRADED"), 10: ("PASS", "WARN"),
+               11: ("PASS", "WARN"), 12: ("PASS",), 13: ("PASS",)}
+    if shallow:
+        allowed[3] = ("PASS", "DEGRADED")
+    return allowed
+
+
 class RealTree(unittest.TestCase):
     """真实树与归档导出的锚定契约。"""
 
@@ -1404,14 +1418,22 @@ class RealTree(unittest.TestCase):
             # S5 可声明式 SKIP（WORKLIST.md 是工作区级文件）；S7 在账本末条未提交时是
             # DEGRADED（显式降级，不是绿）；S10 在非 dev/main 分支上 WARN；
             # S11 在 origin/<当前分支> 未推送时 WARN（「仅有本地锚」）。
-            allowed = {5: ("PASS", "SKIP"), 7: ("PASS", "DEGRADED"), 10: ("PASS", "WARN"),
-                       11: ("PASS", "WARN"), 12: ("PASS",), 13: ("PASS",)}
+            # S3 只在真正的浅克隆（.git/shallow）允许 DEGRADED；完整 clone 必须 PASS。
+            allowed = real_tree_allowed_states((ROOT / ".git" / "shallow").is_file())
             for i in range(1, 14):
                 ok = any(f"S{i} {s}" in p.stdout for s in allowed.get(i, ("PASS",)))
                 self.assertTrue(ok, f"S{i} 在真实树上不是在允许的状态里：\n{p.stdout}")
             self.assertIn("→ OK", p.stdout)
         else:
             self.assertIn("SKIP", p.stdout)
+
+
+class RealTreeAllowedStates(unittest.TestCase):
+    """S3 的允许状态只在浅克隆放宽；完整 clone 仍要求 PASS。"""
+
+    def test_s3_degraded_only_on_shallow(self):
+        self.assertNotIn(3, real_tree_allowed_states(False))
+        self.assertEqual(real_tree_allowed_states(True)[3], ("PASS", "DEGRADED"))
 
 
 if __name__ == "__main__":
