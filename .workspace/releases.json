@@ -42,5 +42,16 @@
       "AGENT_RULES.md": "5b15291bc715f58a",
       "CHANGELOG.md": "2f86c2c96541755f"
     }
+  },
+  {
+    "version": "3.8.3",
+    "date": "2026-12-07",
+    "summary": "R54 计划数据迁移：SEQUENCE/WORKLIST/CHANGELOG_DEV/iterations 采用 JSON 权威源与生成视图；S1–S13 改为条目/字段级；新增 dev 版本对应与 dev/main dev-only 边界；修复 windows-latest S13 路径断言。",
+    "commit": null,
+    "tag": null,
+    "files_sha256": {
+      "AGENT_RULES.md": "4510ee725cf5c857",
+      "CHANGELOG.md": "c0094bae0296094f"
+    }
   }
 ]

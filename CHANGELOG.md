@@ -5,6 +5,10 @@
 
 **发布收尾（2026-11-28）**：R53 hotfix 随 3.8.2 合并；main 移出 dev 专属文件与迭代日志，注册表同步摘除 _DEV 两键。
 
+## 3.8.3（2026-12-07）
+
+R54 计划数据迁移：SEQUENCE/WORKLIST/CHANGELOG_DEV/iterations 采用 JSON 权威源与生成视图；S1–S13 改为条目/字段级；新增 dev 版本对应与 dev/main dev-only 边界；修复 windows-latest S13 路径断言。
+
 ## 3.8.2（2026-11-28）
 
 ### R53 hotfix：Windows CI 六红归零（发布闭环）
