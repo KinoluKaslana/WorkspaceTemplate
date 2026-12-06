@@ -141,11 +141,6 @@
     "file_sha256": "5b15291bc715f58a8eb921fe9e15a9d7ace382be839b330a74b6caba5f9c5a90",
     "marked": 136
   },
-  "CHANGELOG_DEV.md": {
-    "clauses": {},
-    "file_sha256": "644d06646f1aeb6b5dd6bdffee0f8e590c9b19632c2153a85e06a1f3902ed0ab",
-    "marked": 0
-  },
   "LICENSE": {
     "clauses": {},
     "file_sha256": "0455742b07053f2525c5540c53039f3a081d2b6de273792e538e220367bb1f0f",
@@ -178,12 +173,12 @@
   },
   "README.md": {
     "clauses": {},
-    "file_sha256": "e3ce70003dbd000e3ce2106e76de1e742315feea2f5260987533b4104fc3f40c",
+    "file_sha256": "e813290bf206c025e2d516078829ab9ece1828acae19ff5eed54f21415ab4608",
     "marked": 0
   },
   "README_EN.md": {
     "clauses": {},
-    "file_sha256": "fcf0264a2846d9724a4b24f7171661701cb157b8d38b644a2321780970db339d",
+    "file_sha256": "85d6f98b4b87c0ba920bb48574eeaf7309190e12a6763fae3dc6047c7ff29678",
     "marked": 0
   },
   "notes/rebuild_index.py": {
@@ -208,7 +203,7 @@
   },
   "scripts/verify_rules.py": {
     "clauses": {},
-    "file_sha256": "3737bf56e3b2907a988cd1b75321f58f80da33eb7da52aac28ed8222add75000",
+    "file_sha256": "617d48642743ac755f7eb6f7f4a8bfe548c4f8c6fc731f9849f3ef8c9e39378b",
     "marked": 0
   },
   ".workspace/skills/template-update/SKILL.md": {
@@ -323,7 +318,7 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "543c588cd87afbca4cc3453cc86515997962142d18ac14de345f63c7f287b867",
+    "file_sha256": "a8f6166286982e978cfb6746c9509d3187f40e40014cb4006bd147cf8a2f6046",
     "marked": 0
   },
   "docs/skills.md": {
@@ -333,7 +328,7 @@
   },
   "docs/tools.md": {
     "clauses": {},
-    "file_sha256": "05bdb45f16227eee66496aa501be920372519234523a98279de18c3fe879b5d9",
+    "file_sha256": "4b239a318cb0dfa7431d1ebba4e45c837582a182c06ff13e5ded06400f17136b",
     "marked": 0
   },
   "docs/hooks-guide.md": {
@@ -393,17 +388,17 @@
   },
   "scripts/policy_facts.py": {
     "clauses": {},
-    "file_sha256": "48d1fb004f395c9b9def36d767b3fc639381ac238783b8ee18795235d9b55d02",
+    "file_sha256": "41bea16136d382c085206612b8c20160413f6052bec2f6a95728a9b24ea9530a",
     "marked": 0
   },
   "scripts/release.py": {
     "clauses": {},
-    "file_sha256": "7b4a19036e7f5ee6c28849f27c8169ae9296f19db02b2cbdba387177ca7bd53a",
+    "file_sha256": "d1080dbc09996ac423b455924c3171122fc30b6201bfe38f7e8de6b29d69fddc",
     "marked": 0
   },
   ".workspace/skills/release/SKILL.md": {
     "clauses": {},
-    "file_sha256": "66d23e302e78ea9e670a45bb732bb3e1ddc752712f323349f86df2048a60e1bd",
+    "file_sha256": "c1971eda01f3bcd5f8a8cdb6085f84acaed1740f5827a2d56949b36b2fcef3f6",
     "marked": 0
   },
   ".workspace/releases.json": {
@@ -411,14 +406,9 @@
     "file_sha256": "6e85bb0ca42039e1a9d32906665aeae499c579a4deed3203b86f01c63ac9b20e",
     "marked": 0
   },
-  ".workspace/release_dev.json": {
-    "clauses": {},
-    "file_sha256": "439a61157106703f4c261828bc19be691a9bf5ae4f4537a8d8b0ac74162cadf7",
-    "marked": 0
-  },
   "tests/test_release.py": {
     "clauses": {},
-    "file_sha256": "cf6ab1f6ce66511cbf35fc02acf16c4b7931e3301ee6e4173b07341d48d289c0",
+    "file_sha256": "420a0b4c94e7f445e7c9c8684b98e28759ea8de45c6f2ff034272ab2a8c18833",
     "marked": 0
   },
   "scripts/notes_index_check.py": {
@@ -653,22 +643,27 @@
   },
   "scripts/check_all.py": {
     "clauses": {},
-    "file_sha256": "c6baff9d35a992e94119ab9d0e42e3e592c063eefb7d192c66a641b898bbae22",
+    "file_sha256": "91dd8e6523f907d2e38f79a713483bf57695363c0558d238294d02a5bfc26f1b",
+    "marked": 0
+  },
+  "scripts/main_boundary.py": {
+    "clauses": {},
+    "file_sha256": "e69ba77ffbc2b508d2456e9e885063681341fdb9a4163d57545a4c3016811917",
     "marked": 0
   },
   ".workspace/skills/commit-gate/SKILL.md": {
     "clauses": {},
-    "file_sha256": "85e8849a6c07b273810664b47a7701d4a05c766f16678fb2d73c227d5f882103",
+    "file_sha256": "63bfb272bb9893caafcf3ba6d0953c393fa5fc00e79afee598ddf8b3ed360a9d",
     "marked": 0
   },
   "scripts/sequence_check.py": {
     "clauses": {},
-    "file_sha256": "01ec330815a73c66995705c0ff4fe7848136dde7610e20d1c98df491dc49ee22",
+    "file_sha256": "ada594e06591d3ba06daf90d61f51234b5201a29c4b9ca24ebb425eea9687bab",
     "marked": 0
   },
   "tests/test_sequence_check.py": {
     "clauses": {},
-    "file_sha256": "18a2def27d0af132fb851b0ef57de2f4c4735c16125f22348b77400a2d8cc7d3",
+    "file_sha256": "037f966c48b7d85954686f553bf515c42ab733a49e1ed319fe2a15646c20482f",
     "marked": 0
   }
 }

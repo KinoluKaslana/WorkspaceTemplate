@@ -1,52 +1,36 @@
-# CHANGELOG_DEV — dev 迭代记录（四段版本）
+# CHANGELOG_DEV — dev 迭代记录
 
-> 本文件只记录 **dev 分支**的迭代，不记录正式发布。正式发布的历史在 [`CHANGELOG.md`](CHANGELOG.md)。
->
-> 标题格式（机械判据：`scripts/policy_facts.py` 的 `dev_offenders()`）：
-> `## NN.X.Y.Z（YYYY-MM-DD）` —— 四段；`NN` = 迭代轮次（从 1 起），`X.Y.Z` = 本轮**预计发布**的正式版本。
-> 版本号后的紧跟字符不得是数字、ASCII 字母、`.` 或 `-`；`###` 子标题不参与对账。
->
-> **dev 版本不是政策版本。** 政策版本只由四处表达：`AGENT_RULES.md:4` 的政策头、
-> `CHANGELOG.md` 顶层条目、`.workspace/bootstrap.json` 的 `template.current_policy_version`、
-> `.workspace/releases.json` 末条；它们的一致性由 `scripts/version_check.py` 与
-> `scripts/policy_facts.py --check` 机械对账。本文件的四段版本**不参与**那套对账，
-> `version_check` 也不读本文件。
->
-> 写入方式：只经 `scripts/release.py --dev --apply`（写本文件首条 + `.workspace/release_dev.json`）。
-> 手改其中任一处都会被 `policy_facts --check` 判红（判据：账本末条 == 本文件首个标题）。
-> 该脚本**不 push、不打 tag**；dev 版本只追加、只升不降。
->
-> 账本：`.workspace/release_dev.json`（append-only，字段对齐 `releases.json`，另加 `round`）。
+由 `.workspace/release_dev.json` 生成。
 
-## 53.3.8.2（2026-11-28）
+## 53.3.8.2（2026-11-28，R53）
 
 R53 hotfix：Windows CI 六红归零——no-git 夹具 onexc（WinError 5 只读对象）、gitignore 恒 LF 追加（产品侧 CRLF 缺陷）、原子写并发定性（写侧 replace 预算耗尽，无撕裂读，原地写负控必红）、S5 显式工作清单双拼写（绝对缺失必红不弱化）、CI 8.3 短名四修、hooks 九项路径断言对齐。取版=修补后取 flash（用户裁决）；热修锚 dfeca8b、二修 0df25f3；v65 三席 pass 必修 0；Windows 3.12 同配置全量留 CI 验收。
 
-## 51.3.8.0（2026-11-27）
+## 51.3.8.0（2026-11-27，R51）
 
 R51 闸门转 blocking（空白名单）：新增违规直接红且逐处定位，allowlist 空白名单，抬 baseline 不可解红。取版 gpt+四轮修补（含 ASTRA 完备性审查四必修）；v63 三席 pass-with-notes；Windows 原生复跑。
 
-## 50.3.8.0（2026-11-26）
+## 50.3.8.0（2026-11-26，R50）
 
 R50 真机闭环+治理单源：C6 Windows 五项真机复验、C10 dsh 双证（gate.log 不参与活跃判断）、C2 bootstrap.gate 可恢复迁移、C3 缺账本语义限定、C4 同步后派生登记、C7 候选列表、C9 归档测试。取版 gpt+汇总席裁决修补；v59 三席 pass；Windows 原生 dsh 端到端（便携 node+dsh 真机会话）。
 
-## 49.3.8.0（2026-11-26）
+## 49.3.8.0（2026-11-26，R49）
 
 R49 R5 语义迁移（账本归零）：15 处迁移（12 normpath_join→交换形态 + 3 relpath_sep_key→新键）、逐项删 structural、比较两侧统一盘符/分隔符口径、wtarget 恢复无盘契约。取版 gpt + 汇总席裁决修补；真 Windows SidecarCompatR48 10/10、双端键集合逐字相同；v58 三席 pass。
 
-## 48.3.8.0（2026-11-25）
+## 48.3.8.0（2026-11-25，R48）
 
 R48 R5 迁移前置（只建判据不改调用点）：比较基准统一开关（非法值 fail-closed）、sidecar 三段兼容读、gate_key oracle 四条、12 条 a 类具名 subdomain、expires=R39 过期判定、C5/C8 收敛。取版 flash + 汇总席裁决修补；v56 三席 pass-with-notes + SOL 必修 illegal 子例由二修席补入。
 
-## 47.3.8.0（2026-11-25）
+## 47.3.8.0（2026-11-25，R47）
 
 R47 stdio 三件套（R4 归零）：osnorm 新增 read_stdin_text/emit_stdout/emit_stderr（OSNORM_API 2→3）、删除 hook.py reconfigure 三行、收敛 print(json.dumps) 散点、账本 entries 3→0。取版 gpt + 汇总席签名修补；v55 三席通过 + 真 Windows ①②④ 原生复跑全过。
 
-## 46.3.8.0（2026-11-24）
+## 46.3.8.0（2026-11-24，R46）
 
 R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 以第二实现为基线重做 S1–S11（git 历史锚、三席确认、_DEV 分支归属、远端锚）；新增 S12 迭代日志冻结锚（release.py --dev 写 iterations/iterations_sha256，落地后回改=红；未入账轮次豁免）与 S13 §1 landed 行整行冻结（append-only rows，含 S13 建前合法改写的代码白名单）；check_all 收尾打印「三席放行 ≠ 用户放行」WARN（不改退出码）；SEQUENCE.md 补 §4.1 锚分层威胁模型与迭代日志边界。三席核验 v54 + v54b 轻量复核通过。
 
-## 44.3.8.0（2026-11-23）
+## 44.3.8.0（2026-11-23，R44）
 
 > 收录轮次 **R35–R44**（用户裁决）。dev 基线 = v3.8.0 之后的 14 个提交（`01c0966..e3ec3a5`，2026-11-18 → 11-23）。
 > 本条目同时承接原 `CHANGELOG.md` 的 `## Unreleased` 段（main 只保留已发布版本）。
@@ -163,3 +147,212 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
 - 未决（沿用 3.8.0 的已知未决，本轮未处理）：测试侧取数逻辑与生产侧并存（正则已单源、取数未单源）；
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
+## 账本字段
+
+### R53
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-11-28"`
+
+- **dev_seq** `null`
+
+- **files_sha256** `{"AGENT_RULES.md": "5b15291bc715f58a", "CHANGELOG_DEV.md": "644d06646f1aeb6b"}`
+
+- **iterations** `4`
+
+- **iterations_sha256** `"d0a863d0f6dedc685f3c7e05f17ffc36a437ef5c4911cfecc1b3cabde4ace3af"`
+
+- **policy_version** `null`
+
+- **round** `53`
+
+- **tag** `null`
+
+- **version** `"53.3.8.2"`
+
+- **version_rule** `null`
+
+### R51
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-11-27"`
+
+- **dev_seq** `null`
+
+- **files_sha256** `{"AGENT_RULES.md": "c84751c0a66dfe46", "CHANGELOG_DEV.md": "702ea836cd605a49"}`
+
+- **iterations** `6`
+
+- **iterations_sha256** `"289940f7c63525b272cd43352e051776bd9bfb668edde731038a3850ea59e36b"`
+
+- **policy_version** `null`
+
+- **round** `51`
+
+- **tag** `null`
+
+- **version** `"51.3.8.0"`
+
+- **version_rule** `null`
+
+### R50
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-11-26"`
+
+- **dev_seq** `null`
+
+- **files_sha256** `{"AGENT_RULES.md": "c84751c0a66dfe46", "CHANGELOG_DEV.md": "102db0433f291eff"}`
+
+- **iterations** `4`
+
+- **iterations_sha256** `"2ae1bf31ccf6b502bdc5c35682798ec00a38dc38270c4233578707a57fd96950"`
+
+- **policy_version** `null`
+
+- **round** `50`
+
+- **tag** `null`
+
+- **version** `"50.3.8.0"`
+
+- **version_rule** `null`
+
+### R49
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-11-26"`
+
+- **dev_seq** `null`
+
+- **files_sha256** `{"AGENT_RULES.md": "0ffb5264ca8382d1", "CHANGELOG_DEV.md": "a02f6304b8ecde6e"}`
+
+- **iterations** `3`
+
+- **iterations_sha256** `"7114d0aea3762d42395d71e22e77429aa8e63f30fd6e8bf934bf21b53fa4b9fd"`
+
+- **policy_version** `null`
+
+- **round** `49`
+
+- **tag** `null`
+
+- **version** `"49.3.8.0"`
+
+- **version_rule** `null`
+
+### R48
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-11-25"`
+
+- **dev_seq** `null`
+
+- **files_sha256** `{"AGENT_RULES.md": "0ffb5264ca8382d1", "CHANGELOG_DEV.md": "bbd57ffe4e3872f4"}`
+
+- **iterations** `4`
+
+- **iterations_sha256** `"9691dc101604c3d3b4483d166b4cf27fa9fad5b19114ce026aa33ad2e5ae3727"`
+
+- **policy_version** `null`
+
+- **round** `48`
+
+- **tag** `null`
+
+- **version** `"48.3.8.0"`
+
+- **version_rule** `null`
+
+### R47
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-11-25"`
+
+- **dev_seq** `null`
+
+- **files_sha256** `{"AGENT_RULES.md": "0ffb5264ca8382d1", "CHANGELOG_DEV.md": "dfbfffb3c1ddbe12"}`
+
+- **iterations** `3`
+
+- **iterations_sha256** `"961310b5f8296606b7c2a70b61877f06da4b7d781efe70b583243c41b6206351"`
+
+- **policy_version** `null`
+
+- **round** `47`
+
+- **tag** `null`
+
+- **version** `"47.3.8.0"`
+
+- **version_rule** `null`
+
+### R46
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-11-24"`
+
+- **dev_seq** `null`
+
+- **files_sha256** `{"AGENT_RULES.md": "0ffb5264ca8382d1", "CHANGELOG_DEV.md": "a59ba0f035eab01a"}`
+
+- **iterations** `7`
+
+- **iterations_sha256** `"06d002bec3e198a23e30362a8b3aadaedafa8faaac96dc2bf464f652fbbf6a46"`
+
+- **policy_version** `null`
+
+- **round** `46`
+
+- **tag** `null`
+
+- **version** `"46.3.8.0"`
+
+- **version_rule** `null`
+
+### R44
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-11-23"`
+
+- **dev_seq** `null`
+
+- **files_sha256** `{"AGENT_RULES.md": "0ffb5264ca8382d1", "CHANGELOG_DEV.md": "2054f994a36890f0"}`
+
+- **iterations** `null`
+
+- **iterations_sha256** `null`
+
+- **policy_version** `null`
+
+- **round** `44`
+
+- **tag** `null`
+
+- **version** `"44.3.8.0"`
+
+- **version_rule** `null`

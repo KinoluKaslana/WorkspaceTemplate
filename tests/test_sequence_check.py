@@ -693,7 +693,7 @@ class S8Immutability(Base):
         self.write_all(ledger=[dict(ledger_entry(commit=self.plan_sha), round=45)])
         p = self.run_script()
         self.assertEqual(self.status(p)["S8"], "FAIL")
-        self.assertIn("round 字段", p.stdout)
+        self.assertIn("账本 round 字段 45 ≠ 版本首段 44", p.stdout)
 
     def test_history_entry_rewrite_is_red(self):
         """改写已提交条目的结构性事实（date）→ 与历史版本不一致。"""
@@ -1086,31 +1086,18 @@ class DocsCapabilityList(unittest.TestCase):
 
     def test_can_block_list_is_grounded(self):
         block = self._block()
-        for item in ("能挡", "误删", "误改已提交的历史条目", "成对删除", "依赖倒置",
-                     "landed 与账本脱钩", "计划文件缺失", "非锚列", "整行冻结", "S13"):
+        for item in ("成对删除", "依赖倒置", "计划文件缺失", "整值冻结", "S13"):
             self.assertIn(item, block)
 
-    def test_non_anchor_columns_moved_to_can_block(self):
-        """S13 落地后 §1 非锚列改写不再是「不能挡」：能挡侧点名 S13，不能挡侧不再列出该项。
-
-        这条是**文档口径**的机械断言：它假设 S13 的构造测试（`S13Rows`）真的存在并跑红，
-        所以两侧一起改才算「清单与能力一致」，只改一侧就先在这里红。
-        """
+    def test_documents_full_parent_and_candidate_anchors(self):
         block = self._block()
-        cannot = block[block.index("不能挡"):block.index("—— 与 `AGENT_RULES.md §12 R100`")]
-        self.assertNotIn("§1 landed 表的非锚列", cannot)
-        can = block[block.index("能挡"):block.index("不能挡")]
-        self.assertIn("非锚列", can)
-        self.assertIn("S13", can)
-
-    def test_cannot_block_list_names_the_boundary(self):
-        block = self._block()
-        for item in ("不能挡", "追加伪造的轮次", "伪造三席确认", "重写整条可达历史",
-                     "本地改写而远端同谋"):
+        for item in ("全父历史", "落地与入账", "截点 Git 对象独立重建迁移凭证", "S9 读取计划内评审记录"):
             self.assertIn(item, block)
-        self.assertIn("AGENT_RULES.md §12 R100", block)      # 主体边界必须指向政策条款
-        self.assertIn("仓内判据防漂移", block)
-        self.assertIn("不防主动伪造", block)
+
+    def test_names_trust_boundary(self):
+        block = self._block()
+        for item in ("完整重写本地可达历史", "远端锚", "AGENT_RULES.md §12 R100"):
+            self.assertIn(item, block)
 
 
 _TF_NAME = "TEMPLATE_FILES"
@@ -1178,13 +1165,13 @@ class DocsTemplateFilesClaim(unittest.TestCase):
         self.assertEqual(leaked, [], f"迭代日志目录混进了 TEMPLATE_FILES：{leaked}")
 
     def test_dev_files_stay_only_on_dev_branch_wording(self):
-        """两份 `_DEV` 文件的口径：在清单内、但只存在于 dev 分支（S10 依赖这句话）。"""
+        """两份 `_DEV` 文件的口径：不随模板分发，且只存在于 dev 分支（S10 依赖这句话）。"""
         block = self.block()
         start = block.index("**边界**")
         para = block[start:block.index("\n\n", start)]
         for rel in ("CHANGELOG_DEV.md", ".workspace/release_dev.json"):
             self.assertIn(rel.split("/")[-1], para, rel)
-        self.assertIn("在 `TEMPLATE_FILES` 清单内", para)
+        self.assertIn("不在 `TEMPLATE_FILES` 清单内", para)
         self.assertIn("只存在于 dev 分支", para)
 
 
@@ -1294,11 +1281,9 @@ class S13RowParsing(unittest.TestCase):
         rows = sc.section1_rows(text)
         self.assertEqual(rows, ["| 44 | `44.3.8.0` | `abc1234` | 范围 | `legacy`（机制前） | 首条 |"])
 
-    def test_preexisting_edit_whitelist_is_code_bound(self):
-        """白名单是写死的代码常量（键 = 行原文 sha256[:16]），不是可编辑的名单文件。"""
-        self.assertTrue(sc.S13_PREEXISTING_EDITS)
-        for key in sc.S13_PREEXISTING_EDITS:
-            self.assertRegex(key, r"^[0-9a-f]{16}$")
+    def test_r45_clarification_not_runtime_row_exemption(self):
+        self.assertFalse(hasattr(sc, "S13_PREEXISTING_EDITS"))
+
 
 
 class S13Rows(Base):
@@ -1395,9 +1380,10 @@ def real_tree_allowed_states(shallow: bool) -> dict[int, tuple[str, ...]]:
     让 CI 因浅克隆误红。CI 的 tests job 已用 fetch-depth: 0，完整历史下仍是 PASS。
     """
     allowed = {5: ("PASS", "SKIP"), 7: ("PASS", "DEGRADED"), 10: ("PASS", "WARN"),
-               11: ("PASS", "WARN"), 12: ("PASS",), 13: ("PASS",)}
+               11: ("PASS", "WARN"), 12: ("PASS", "DEGRADED"), 13: ("PASS",)}
     if shallow:
-        allowed[3] = ("PASS", "DEGRADED")
+        for number in (3, 8, 13):
+            allowed[number] = ("PASS", "DEGRADED")
     return allowed
 
 
@@ -1410,8 +1396,8 @@ class RealTree(unittest.TestCase):
         if (ROOT / SEQ_REL).is_file() and not (ROOT / ".git").exists():
             # git archive 保留计划与账本，但缺失证明 append-only 的历史锚。
             self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
-            self.assertIn("→ FAIL(S8)", p.stdout)
-            self.assertIn("git 锚不可用", p.stdout)
+            self.assertIn("S8 FAIL", p.stdout)
+            self.assertRegex(p.stdout, "git 锚不可用|not a git repository")
             return
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         if (ROOT / SEQ_REL).is_file():

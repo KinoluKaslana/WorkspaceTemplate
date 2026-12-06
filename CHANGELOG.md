@@ -5,6 +5,13 @@
 
 ## Unreleased
 
+### R54 计划数据迁移
+
+- 研发账本保留旧八条，R54 起四段版本首段按政策版本独立计数；全局轮次继续作为顺序与迭代日志键。
+- 计划、工作清单和迭代日志采用 JSON 权威源，Markdown 由权威数据生成。S7、S8、S13 核验全父历史，S12 冻结整轮有序内容。
+- 提供截点迁移凭证重放、完整旧检查器影子对照，以及同仓整笔切换回退。
+- 增加 R54 版本对应和 main 分支 dev-only 边界检查。切换同批把 `CHANGELOG_DEV.md` 与 `.workspace/release_dev.json` 摘出 `TEMPLATE_FILES`，R43 的这两项分发哈希锚改由 dev Git 历史与迁移凭证承担。政策版本继续沿用当前正式版。
+
 ### R54 前置 hotfix：dev CI 浅克隆测试缺口
 
 - `tests/test_sequence_check.py` 的 `RealTree` 只在真实浅克隆（`.git/shallow`）允许 S3 `DEGRADED`；完整 clone 仍要求 S3 `PASS`。

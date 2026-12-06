@@ -12,6 +12,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import osnorm  # noqa: E402
+import main_boundary  # noqa: E402
+
+if (Path(__file__).resolve().parents[1] / 'scripts/dev_version.py').is_file():
+    import plan_data
+else:
+    plan_data = None
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,8 +38,12 @@ class ReleaseTests(unittest.TestCase):
         shutil.copytree(ROOT, self.repo, ignore=shutil.ignore_patterns(
             ".git", ".venv", ".venv-*", "__pycache__", ".hook-state"))
         # 正式发版夹具模拟 main：R46 S10 规定 main 不携带 dev 专属三文件。
-        for rel in (".workspace/SEQUENCE.md", ".workspace/release_dev.json", "CHANGELOG_DEV.md"):
-            (self.repo / rel).unlink(missing_ok=True)
+        for rel in main_boundary.violations(self.repo):
+            path = self.repo / rel
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.name", "test")
         self.git("config", "user.email", "test@example.invalid")
@@ -177,7 +187,7 @@ class ReleaseTests(unittest.TestCase):
     def test_apply_then_release_verify_passes(self):
         result = self.cli("--version", self.next, "--summary", "测试", "--apply")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        env = dict(os.environ, RELEASE_VERIFY_NESTED="1")
+        env = dict(os.environ, RELEASE_VERIFY_NESTED="1", R54_TEST_HISTORY=str(ROOT))
         v = osnorm.run_text([sys.executable, "-B", "scripts/release.py", "--verify"], cwd=self.repo, errors="replace", env=env)
         self.assertEqual(v.returncode, 0, (v.stdout + v.stderr)[-4000:])
 
@@ -190,6 +200,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(any("policy_facts.py" in c for c in flat), flat)
 
 
+@unittest.skipIf(plan_data is None, "dev 发布工具只在模板 dev 上使用")
 class DevReleaseTests(unittest.TestCase):
     """dev 四段版本账本（`NN.X.Y.Z`）：只写两个 dev 事实位，政策版本链一点不碰。
 
@@ -216,6 +227,38 @@ class DevReleaseTests(unittest.TestCase):
         self.ledger = release.load_dev_ledger(self.repo)
         self.last = str(self.ledger[-1]["version"]) if self.ledger else None
         self.next_round = int(self.ledger[-1]["round"]) + 1 if self.ledger else release.DEV_ROUND_BASE
+        self.structured = (self.repo / plan_data.SEQUENCE).is_file()
+        self.product = self.git("rev-parse", "HEAD").stdout.strip()
+        self.version = release.resolve_dev_version(round_no=self.next_round, root=self.repo)
+        dev_seq, policy_version = self.version.split(".", 1)
+        self.expected_dev_seq = int(dev_seq)
+        if self.structured:
+            self.verify_round = release.dev_version.FIRST_PER_RELEASE_ROUND
+            self.write_iterations(1)
+            seq = plan_data.load(self.repo / plan_data.SEQUENCE, "sequence")
+            rounds = seq["rounds"]
+            planned = next((row for row in rounds if row["round"] == self.next_round), None)
+            if planned is None:
+                previous = rounds[-1]
+                planned = dict(previous, round=self.next_round, version=self.version,
+                               dev_seq=self.expected_dev_seq, policy_version=policy_version,
+                               status="planned", commit=None, depends_on=[previous["round"]])
+                rounds.append(planned)
+            planned["review"] = {
+                "kind": "seats", "verified_by": plan_data.SEATS, "verdict": "pass",
+                "verified_at": "2026-11-24", "notes": "",
+            }
+            osnorm.write_bytes(self.repo / plan_data.SEQUENCE, plan_data.encode_json(seq))
+            osnorm.write_bytes(self.repo / ".workspace/SEQUENCE.md", plan_data.render_sequence(seq))
+
+    def write_iterations(self, count):
+        attempts = [dict(it=n, date="2026-11-24", title="", trigger="夹具", changes="夹具",
+                         falsification="夹具", conclusion="pending", remaining=f"L{n}",
+                         evidence=[], context="") for n in range(1, count + 1)]
+        path = self.repo / plan_data.ITERATIONS / f"R{self.next_round}.json"
+        osnorm.write_bytes(path, plan_data.encode_json(dict(schema_version=1, round=self.next_round,
+                                                             context="文首", attempts=attempts)))
+        return path
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -224,6 +267,8 @@ class DevReleaseTests(unittest.TestCase):
         return osnorm.run_text(["git", *args], cwd=self.repo, check=True, errors="replace")
 
     def cli(self, *args):
+        if self.structured and "--apply" in args and "--round" in args:
+            args = (*args, "--product-commit", self.product)
         return osnorm.run_text([sys.executable, "-B", "scripts/release.py", *args],
                                cwd=self.repo, errors="replace")
 
@@ -235,10 +280,7 @@ class DevReleaseTests(unittest.TestCase):
         before = self.git("status", "--porcelain").stdout
         result = self.cli("--dev", "--dry-run")
         self.assertEqual(result.returncode, 0, result.stderr)
-        # 不给参数时派生 `<账本末条轮次>.<政策版本>`：空账本才是 44，否则取末条轮次。
-        expected_round = self.next_round - 1 if self.ledger else release.DEV_ROUND_BASE
-        expected = f"{expected_round}.{self.policy}"
-        self.assertIn(expected, result.stdout)
+        self.assertIn(self.version, result.stdout)
         self.assertIn("DRY-RUN", result.stdout)
         self.assertEqual(self.git("status", "--porcelain").stdout, before)
 
@@ -246,7 +288,7 @@ class DevReleaseTests(unittest.TestCase):
         policy_before = (self.repo / "AGENT_RULES.md").read_bytes()
         releases_before = osnorm.read_text(self.repo / ".workspace/releases.json",
                                            bom=False, newline="preserve")
-        expected = f"{self.next_round}.{self.policy}"
+        expected = self.version
         result = self.cli("--dev", "--apply", "--round", str(self.next_round), "--summary", "测试 dev")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         # ① 政策版本链逐字节不变
@@ -261,11 +303,95 @@ class DevReleaseTests(unittest.TestCase):
         self.assertEqual(ledger[-1]["round"], self.next_round)
         self.assertIsNone(ledger[-1]["tag"])          # dev 永不打 tag
         # 本轮没有 `.workspace/iterations/R<round>.md` → 两个冻结锚字段都不写（S12 对这条不判）
-        self.assertNotIn("iterations", ledger[-1])
-        self.assertNotIn("iterations_sha256", ledger[-1])
+        if self.structured:
+            self.assertEqual(ledger[-1]["iterations"], 1)
+            self.assertNotIn("files_sha256", ledger[-1])
+            sequence = plan_data.load(self.repo / plan_data.SEQUENCE, "sequence")
+            self.assertEqual(sequence["rounds"][-1]["commit"], self.product)
+            self.assertEqual(sequence["rounds"][-1]["status"], "landed")
+        else:
+            self.assertNotIn("iterations", ledger[-1])
+            self.assertNotIn("iterations_sha256", ledger[-1])
         # ③ 判据自洽：四段版本不被三段判据误杀
         facts = self.facts()
         self.assertEqual(facts.returncode, 0, facts.stdout)
+
+    def test_dev_review_gate_rejects_invalid_before_writing(self):
+        if not self.structured:
+            self.skipTest("R54 结构化计划测试")
+        path = self.repo / plan_data.SEQUENCE
+        view = self.repo / ".workspace/SEQUENCE.md"
+        seq = plan_data.load(path, "sequence")
+        valid = next(row["review"] for row in seq["rounds"] if row["round"] == self.next_round)
+        protected = [self.repo / rel for rel in (*release.DEV_MUTABLE, plan_data.iteration_view(self.next_round))]
+        protected.append(self.repo / plan_data.ITERATIONS / f"R{self.next_round}.json")
+
+        def save_review(round_no, review):
+            row = next(row for row in seq["rounds"] if row["round"] == round_no)
+            row["review"] = review
+            osnorm.write_bytes(path, plan_data.encode_json(seq))
+            osnorm.write_bytes(view, plan_data.render_sequence(seq))
+
+        def snapshot():
+            return [path.read_bytes() if path.is_file() else None for path in protected]
+
+        apply = ("--dev", "--apply", "--round", str(self.next_round))
+        verify = ("--dev", "--verify", "--round", str(self.verify_round))
+        # 发布核验入口只覆盖切换轮，apply 使用当前夹具的下一轮。
+        proposed_commands = (apply, verify) if self.next_round == self.verify_round else (apply,)
+        for label, review, finding in (
+                ("empty notes", dict(valid, verdict="pass-with-notes"), "notes 为空"),
+                ("whitespace notes", dict(valid, verdict="pass-with-notes", notes="  "), "notes 为空"),
+                ("late review", dict(valid, verified_at="9999-12-31"), "晚于账本条目 date"),
+                ("new legacy", {"kind": "historical-s9-legacy", "reason": "fixture",
+                                "legacy_cell": "`legacy`"}, "不在 legacy 白名单")):
+            with self.subTest(label=label):
+                save_review(self.next_round, review)
+                before = snapshot()
+                for args in proposed_commands:
+                    result = self.cli(*args)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn("S9", result.stderr)
+                    self.assertIn(finding, result.stderr)
+                    self.assertEqual(snapshot(), before)
+
+        save_review(self.next_round, valid)
+        result = self.cli(*apply)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.cli(*verify)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        seq = plan_data.load(path, "sequence")
+        row = next(row for row in seq["rounds"] if row["round"] == self.next_round)
+        self.assertEqual(row["status"], "landed")
+        recorded = next(row["review"] for row in seq["rounds"] if row["round"] == self.verify_round)
+        save_review(self.verify_round, dict(recorded, verdict="pass-with-notes", notes=""))
+        before = snapshot()
+        result = self.cli(*verify)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("notes 为空", result.stderr)
+        self.assertEqual(snapshot(), before)
+
+    def test_dev_version_diagnoses_tampered_ledger_sequence(self):
+        if not self.structured:
+            self.skipTest("R54 结构化账本测试")
+        applied = self.cli("--dev", "--apply", "--round", str(self.next_round))
+        self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+        verify = ("--dev", "--verify", "--round", str(self.verify_round))
+        check = [sys.executable, "-B", "scripts/dev_version.py", "--check"]
+        self.assertEqual(self.cli(*verify).returncode, 0)
+        self.assertEqual(osnorm.run_text(check, cwd=self.repo).returncode, 0)
+        ledger = self.repo / plan_data.LEDGER
+        entries = plan_data.parse(ledger.read_bytes())
+        entry = next(entry for entry in entries if entry["round"] == self.next_round)
+        wrong_dev_seq = self.expected_dev_seq + 1
+        entry["dev_seq"] = wrong_dev_seq
+        osnorm.write_bytes(ledger, plan_data.encode_json(entries))
+        for result in (self.cli(*verify), osnorm.run_text(check, cwd=self.repo)):
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            message = result.stdout + result.stderr
+            self.assertIn("release_dev.json", message)
+            self.assertIn(f"R{self.next_round}.dev_seq 期望 {self.expected_dev_seq}，实得 {wrong_dev_seq}",
+                          message)
 
     # ---- S12：迭代日志存在时，账本必须冻结「节数 + sha256」 ----
     def test_apply_freezes_iterations_anchor(self):
@@ -276,8 +402,11 @@ class DevReleaseTests(unittest.TestCase):
             f"- 结论：pending\n- 遗留：L{n}\n\n" for n in numbers))
         iter_dir = self.repo / ".workspace" / "iterations"
         iter_dir.mkdir(parents=True, exist_ok=True)
-        iter_path = iter_dir / f"R{self.next_round}.md"
-        osnorm.write_text(iter_path, body, newline="lf")
+        if self.structured:
+            iter_path = self.write_iterations(len(numbers))
+        else:
+            iter_path = iter_dir / f"R{self.next_round}.md"
+            osnorm.write_text(iter_path, body, newline="lf")
         result = self.cli("--dev", "--apply", "--round", str(self.next_round), "--summary", "带迭代日志")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         entry = json.loads(osnorm.read_text(self.repo / ".workspace/release_dev.json",
@@ -285,7 +414,12 @@ class DevReleaseTests(unittest.TestCase):
         self.assertEqual(entry["iterations"], len(numbers))
         self.assertEqual(entry["iterations_sha256"],
                          hashlib.sha256(iter_path.read_bytes()).hexdigest())
-        # 既有字段的顺序与含义不变：两个新字段追加在 files_sha256 之后
+        if self.structured:
+            self.assertEqual(entry["version_rule"], "per-release")
+            self.assertEqual(entry["dev_seq"], self.expected_dev_seq)
+            self.assertNotIn("files_sha256", entry)
+            return
+        # 旧制夹具保留原账本形状
         self.assertEqual(list(entry)[:7], ["version", "round", "date", "summary", "commit", "tag",
                                            "files_sha256"])
         # 交叉断言：release.py 与 sequence_check.py 必须按同一形态数节（两处各数一遍会分叉）
@@ -305,12 +439,13 @@ class DevReleaseTests(unittest.TestCase):
         # 无参 apply 派生同一轮次，同样被拒（版本只升不降）
         third = self.cli("--dev", "--apply")
         self.assertNotEqual(third.returncode, 0)
-        self.assertIn("严格升级", third.stderr)
+        self.assertIn("--round", third.stderr)
         self.assertEqual(osnorm.read_text(self.repo / "CHANGELOG_DEV.md",
                                           bom=False, newline="preserve"), before)
 
     def test_version_must_be_four_segments_and_match_policy(self):
-        wrong_policy = self.cli("--dev", "--version", f"{self.next_round}.9.9.9",
+        wrong_policy = self.cli("--dev", "--round", str(self.next_round),
+                                "--version", f"{self.next_round}.9.9.9",
                                 "--apply", "--summary", "错政策号")
         self.assertNotEqual(wrong_policy.returncode, 0)
         self.assertIn("必须等于当前政策版本", wrong_policy.stderr)
@@ -327,21 +462,21 @@ class DevReleaseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         path = self.repo / "CHANGELOG_DEV.md"
         text = osnorm.read_text(path, bom=False, newline="preserve")
-        expected = f"{self.next_round}.{self.policy}"
+        expected = self.version
         # ① 手改变更日志标题（账本不动）→ 末条对首条必红，--dev --verify 也红
         osnorm.write_text(path, text.replace(f"## {expected}", f"## {self.next_round + 1}.{self.policy}", 1),
                           newline="lf")
         drift = self.facts()
         self.assertEqual(drift.returncode, 1, drift.stdout)
-        self.assertIn("末条版本", drift.stdout)
+        self.assertIn("生成视图" if self.structured else "末条版本", drift.stdout)
         verify = self.cli("--dev", "--verify")
         self.assertNotEqual(verify.returncode, 0)
-        self.assertIn("首个标题", verify.stderr)
+        self.assertIn("CHANGELOG_DEV.md:" if self.structured else "首个标题", verify.stderr)
         # ② dev 文件里出现三段标题 → 四段格式判据必红（三段版本不得串进 dev 链）
         osnorm.write_text(path, text.replace(f"## {expected}", f"## {self.policy}", 1), newline="lf")
         three = self.facts()
         self.assertEqual(three.returncode, 1, three.stdout)
-        self.assertIn("须四段", three.stdout)
+        self.assertIn("生成视图" if self.structured else "须四段", three.stdout)
 
 
 if __name__ == "__main__":

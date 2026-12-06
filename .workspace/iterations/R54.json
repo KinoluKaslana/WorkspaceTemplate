@@ -1,0 +1,22 @@
+{
+  "attempts": [
+    {
+      "changes": "接入版本两制、JSON 视图与 Git 全父历史核验。",
+      "conclusion": "显式 WORKLIST 检查 13 项无 FAIL，旧账本和旧迭代锚保留降级。",
+      "context": "",
+      "date": "2026-12-05",
+      "evidence": [
+        ".workspace/r54-migration.json",
+        "tests/test_r54_plan.py"
+      ],
+      "falsification": "构造落地字段改写、侧支恢复、全父首次入账与整轮冻结反例。",
+      "it": 1,
+      "remaining": "双仓实际切换、候选三席外置票据及 Windows 原生 3.12 复验待协调器执行。",
+      "title": "冻结合同实现与修复席验证",
+      "trigger": "R54 结构化迁移"
+    }
+  ],
+  "context": "0A 历史演练和 0B 盲审为 it0 证据。",
+  "round": 54,
+  "schema_version": 1
+}

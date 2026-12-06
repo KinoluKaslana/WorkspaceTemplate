@@ -175,5 +175,44 @@ class MainWiring(unittest.TestCase):
         self.assertNotIn("WARN", out + err)
 
 
+class MainBoundary(unittest.TestCase):
+    def test_main_rejects_dev_paths_clean_main_passes_and_dev_skips(self):
+        import main_boundary
+        from verify_rules import TEMPLATE_FILES
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            osnorm.run_text(["git", "init", "-qb", "main", str(root)], check=True)
+            for rel in TEMPLATE_FILES:
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            self.assertEqual(main_boundary.violations(root), [])
+            command = [sys.executable, "-B", str(ROOT / "scripts/main_boundary.py"),
+                       "--check", "--root", str(root)]
+            clean = osnorm.run_text(command)
+            self.assertEqual(clean.returncode, 0, clean.stdout)
+            self.assertIn("PASS main_boundary", clean.stdout)
+            for rel in (".workspace/iterations/R54.json", "scripts/plan_future.py",
+                        "CHANGELOG_DEV.md", ".workspace/release_dev.json"):
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            dirty = osnorm.run_text(command)
+            self.assertEqual(dirty.returncode, 1, dirty.stdout)
+            for rel in (".workspace/iterations", "scripts/plan_future.py",
+                        "CHANGELOG_DEV.md", ".workspace/release_dev.json"):
+                self.assertIn(rel, dirty.stdout)
+            osnorm.run_text(["git", "-C", str(root), "symbolic-ref", "HEAD", "refs/heads/dev"], check=True)
+            dev = osnorm.run_text(command)
+            self.assertEqual(dev.returncode, 0, dev.stdout)
+            self.assertIn("SKIP main_boundary: dev", dev.stdout)
+
+    def test_check_all_registers_both_boundary_checks(self):
+        stages = {stage.name: stage for stage in check_all.select_stages(fix=False, full=False, only=None)}
+        self.assertIn("--check-dev-version", stages["dev_version"].argv)
+        self.assertIn("--check", stages["main_boundary"].argv)
+
+
 if __name__ == "__main__":
     unittest.main()

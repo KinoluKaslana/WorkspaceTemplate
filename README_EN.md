@@ -454,3 +454,7 @@ Start with a clear Workspace. Let the business choose the capabilities, and let 
 Released under the [MIT License](LICENSE). Keep the notice when you fork it — you are not required to publish your changes.
 
 Security issues: please use the [private advisory channel](SECURITY.md) instead of a public issue.
+
+
+Development plan and iteration records use JSON authorities. Run
+`python scripts/sequence_check.py --check` to verify the rendered Markdown and Git history.

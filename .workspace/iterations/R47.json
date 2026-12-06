@@ -1,0 +1,43 @@
+{
+  "attempts": [
+    {
+      "changes": "双修席实现——dsh deepseek-flash（think max、build）→ `r47-flash.patch`（851 KB）；\n  codex gpt-6.2-sol（high）→ `r47-gpt.patch`（842 KB）。两版均 7 项矩阵全过、mutation strict→replace ②转红、\n  entries 归零且 structural 15 不变、OSNORM_API/loader 同步升 3\n",
+      "conclusion": "rejected（flash）/ 修补后取 gpt（汇总席裁决，2026-11-25）\n",
+      "context": "\n",
+      "date": "2026-11-24",
+      "evidence": [],
+      "falsification": "汇总席独立复核两版 7/7（pty 与管道逐字节）；决定性反例=候选②跨 cwd 场景 flash 误拒\n  （`osnorm-unavailable`）而 gpt 与 b684608 基线同形\n",
+      "it": 1,
+      "remaining": "gpt 公开签名多 `_buffer` 参数（越任务书规格）→ it2\n\n",
+      "title": "",
+      "trigger": "R47 = stdio 三件套（R4 归零；SEQUENCE §2 任务书：`osnorm` 新增 `read_stdin_text` /\n  `emit_stdout` / `emit_stderr`、`OSNORM_API` 2→3、删 `hook.py:941-943` reconfigure、收敛 5 处\n  `print(json.dumps(...))`、账本 entries 3→0）\n"
+    },
+    {
+      "changes": "SOL 修补席（codex gpt-6.2-sol high）→ `r47-final.patch`：`scripts/osnorm.py:598` 签名恢复\n  `read_stdin_text(*, encoding=\"utf-8\", errors=\"strict\")`；`hook.py:108` 候选②重放走内部入口\n",
+      "conclusion": "通过（SOL 修补席判定）\n",
+      "context": "\n",
+      "date": "2026-11-25",
+      "evidence": [],
+      "falsification": "干净整树 apply 双向 rc=0；tests 608 OK（skip=1）、hooks-tests 181（StdioMatrix 7 例）；\n  mutation ②红→还原绿；候选②跨 cwd 与基线逐字同形（UserPromptSubmit，无 osnorm-unavailable）\n",
+      "it": 2,
+      "remaining": "真 Windows ①②④ 待验 → it3\n\n",
+      "title": "",
+      "trigger": "汇总席唯一必修——公开签名恢复任务书规格\n"
+    },
+    {
+      "changes": "主仓落地 `a6e8620`（与 `r47-final.patch` 逐字节等价，三方 sha256 `922f82be…`；无越界文件）\n",
+      "conclusion": "pass-with-notes（汇总席技术放行，建议 47.3.8.0 记账）；note：候选②冷启动可于定位前拒\n  非法字节、已装载时由 strict 拒——两条路径都 deny\n",
+      "context": "\n",
+      "date": "2026-11-25",
+      "evidence": [],
+      "falsification": "v55 三席——SOL 通过 / GPT-SOL-6 PASS WITH NOTES / PRO 通过（PRO 报告的 36 个测试失败\n  经单因素对照归因为沙箱 bootstrap 交付态翻转，非产品缺陷）；真 Windows（原生 Python 3.14.7，\n  WSL interop 直驱）①②④ 全过\n",
+      "it": 3,
+      "remaining": "无\n",
+      "title": "",
+      "trigger": "三席核验 + 真 Windows 放行（本轮验收记录）\n"
+    }
+  ],
+  "context": "# R47 迭代日志 — stdio 三件套（R4 归零）\n\n> **append-only**：一次尝试追加一节，已落地的节不再改写（`release.py --dev` 会把本文件的节数与\n> sha256 冻结进 `.workspace/release_dev.json`，`sequence_check.py` 的 S12 在落地后逐字节对账）。\n> 键名固定五行：`触发` / `改动` / `证伪` / `结论` / `遗留`。\n> **来源规则**（与 R46.md 同）：每节的事实只取 `~/.cache/seat-logs/` 的日志与补丁、本仓 git 提交、\n> 真实命令输出；拿不到证据的细节写 `待核`，不按印象补写。\n\n",
+  "round": 47,
+  "schema_version": 1
+}

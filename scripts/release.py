@@ -2,6 +2,7 @@
 """WorkspaceTemplate release transaction (stdlib only; dry-run by default)."""
 from __future__ import annotations
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
@@ -10,6 +11,11 @@ from pathlib import Path
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
+if Path(__file__).with_name("dev_version.py").is_file():
+    import dev_version
+    import plan_data
+else:
+    dev_version = plan_data = None
 import osnorm  # noqa: E402 - 依赖上面的 sys.path 注入
 
 def _utf8_stdio() -> None:
@@ -51,6 +57,7 @@ MUTABLE = ("AGENT_RULES.md", "CHANGELOG.md", ".workspace/bootstrap.json",
 # 其余条目是「必须跟着刷新」的派生/登记文件（生成块、docs 索引、注册表），
 # 它们被写只是因为计数或哈希变了，不是 dev 版本的信息落点。
 DEV_MUTABLE = ("CHANGELOG_DEV.md", ".workspace/release_dev.json",
+               ".workspace/SEQUENCE.json", ".workspace/SEQUENCE.md",
                ".workspace/rule-clauses.json", "README.md", "README_EN.md",
                "docs/architecture.md", "docs/skills.md", "docs/tools.md",
                "docs/.index.json")
@@ -188,51 +195,51 @@ def load_dev_ledger(root=ROOT):
     if not path.exists():
         return []
     try:
-        data = json.loads(osnorm.read_text(path))
-    except (OSError, json.JSONDecodeError) as exc:
+        if (root / plan_data.SEQUENCE).exists():
+            return plan_data.load(path, "ledger")
+        data = plan_data.parse(path.read_bytes())
+    except (OSError, ValueError) as exc:
         raise ReleaseError(f"发版账本不可读: {exc}") from exc
-    if not isinstance(data, list):
-        raise ReleaseError("release_dev.json 必须是 JSON 数组（append-only）")
-    prev, prev_ver = None, None
-    for item in data:
-        if not isinstance(item, dict):
-            raise ReleaseError("release_dev.json 含非对象条目")
-        version = str(item.get("version", ""))
-        tup = dev_version_tuple(version)
-        if item.get("round") != tup[0]:
-            raise ReleaseError(f"release_dev.json: {version} 的 round 字段"
-                               f" {item.get('round')!r} ≠ 版本首段 {tup[0]}")
-        if prev is not None and tup <= prev:
-            raise ReleaseError(f"release_dev.json: 版本必须严格递增（{prev_ver} → {version}）")
-        prev, prev_ver = tup, version
+    try:
+        dev_version.validate_versions(data)
+    except ValueError as exc:
+        raise ReleaseError(str(exc)) from exc
     return data
 
+def resolve_dev_round(explicit, round_no, ledger):
+    if round_no is not None:
+        return round_no
+    if explicit and dev_version_tuple(explicit)[0] < dev_version.FIRST_PER_RELEASE_ROUND:
+        if not ledger or ledger[-1]["round"] < dev_version.FIRST_PER_RELEASE_ROUND - 1:
+            return dev_version_tuple(explicit)[0]
+    if explicit and dev_version_tuple(explicit)[0] >= dev_version.FIRST_PER_RELEASE_ROUND:
+        raise ReleaseError("新制 dev 版本需要显式 --round")
+    return ledger[-1]["round"] + 1 if ledger else DEV_ROUND_BASE
+
 def resolve_dev_version(explicit=None, round_no=None, root=ROOT):
-    """派生本轮 dev 版本：`<NN>.<政策版本>`。
-
-    `--version NN.X.Y.Z` 必须与当前政策版本的后三段相等——dev 版本不是政策版本，
-    它只表达「第 NN 轮迭代，目标是 X.Y.Z 这次正式发布」。
-    """
     policy = policy_version(root)
-    if explicit:
-        dev_version_tuple(explicit)
-        if explicit.split(".", 1)[1] != policy:
-            raise ReleaseError(f"dev 版本 {explicit} 的 X.Y.Z 必须等于当前政策版本 {policy}"
-                               "（dev 版本不改变政策版本）")
-        return explicit
     ledger = load_dev_ledger(root)
-    nn = round_no if round_no is not None else (int(ledger[-1]["round"]) if ledger else DEV_ROUND_BASE)
-    if nn < 1:
-        raise ReleaseError(f"dev 轮次 NN 必须 ≥ 1：{nn}")
-    return f"{nn}.{policy}"
+    if explicit and explicit.split(".", 1)[1] != policy:
+        raise ReleaseError(f"dev 版本 {explicit} 的 X.Y.Z 必须等于当前政策版本 {policy}")
+    number = resolve_dev_round(explicit, round_no, ledger)
+    try:
+        expected = dev_version.next_version(number, policy, ledger)
+    except ValueError as exc:
+        raise ReleaseError(str(exc)) from exc
+    if explicit and explicit != expected:
+        raise ReleaseError(f"R{number} dev 版本应为 {expected}，实得 {explicit}")
+    return expected
 
-def require_dev_upgrade(version, ledger):
-    if not ledger:
-        return
-    last = str(ledger[-1]["version"])
-    if dev_version_tuple(version) <= dev_version_tuple(last):
-        raise ReleaseError(f"dev 版本必须严格升级: 请求 {version}，账本末条 {last}"
-                           "（同一版本不得二次入账；下一轮请显式给 --round NN 或 --version NN.X.Y.Z）")
+def require_dev_upgrade(version, ledger, round_no=None):
+    seq, *suffix = dev_version_tuple(version)
+    if round_no is None:
+        round_no = resolve_dev_round(version, None, ledger)
+    try:
+        expected = dev_version.next_version(round_no, ".".join(map(str, suffix)), ledger)
+    except ValueError as exc:
+        raise ReleaseError(str(exc)) from exc
+    if expected != version:
+        raise ReleaseError(f"R{round_no} dev 版本应为 {expected}，实得 {version}")
 
 DEV_ENTRY_RE = re.compile(r"(?m)^##[ \t]+(\d+\.\d+\.\d+\.\d+)(?![\dA-Za-z.\-])")
 
@@ -251,7 +258,15 @@ def dev_iterations(root, round_no):
 
     只读：本函数不写日志、不创建目录。日志由人/Agent 追加，脚本只在入账时快照。
     """
-    path = Path(root) / ITER_DIR / f"R{round_no}.md"
+    path = Path(root) / ITER_DIR / f"R{round_no}.json"
+    if path.is_file():
+        log = plan_data.load(path, "iteration")
+        if log["round"] != round_no:
+            raise ReleaseError(f"{path}: round 与文件名不同")
+        return len(log["attempts"]), plan_data.digest(plan_data.encode_json(log))
+    if round_no >= dev_version.FIRST_PER_RELEASE_ROUND:
+        return None
+    path = path.with_suffix(".md")
     if not path.is_file():
         return None
     text = osnorm.read_text(path)
@@ -267,22 +282,17 @@ def dev_heading_versions(path):
         return []
     return [m.group(1) for m in DEV_ENTRY_RE.finditer(text)]
 
-def dev_plan(version, ledger, summary, root=ROOT):
-    rows = [f"CHANGELOG_DEV.md: 首个 `## NN.X.Y.Z` 条目前插入 ## {version}（{date.today().isoformat()}）",
-            f".workspace/release_dev.json: 追加 {version}（round {dev_version_tuple(version)[0]}）",
-            "policy_facts.py --write / docs_index.py build: 只刷新计数类生成块与索引（通常无变化）",
-            "mark_rules.py registry: .workspace/rule-clauses.json（CHANGELOG_DEV.md 与 dev 账本在 TEMPLATE_FILES 里）",
-            "**不写** .workspace/releases.json / AGENT_RULES.md / .workspace/bootstrap.json",
-            "**不** 打 tag、**不** push"]
-    anchor = dev_iterations(root, dev_version_tuple(version)[0])
-    if anchor is None:
-        rows.append(f"迭代日志：.workspace/iterations/R{dev_version_tuple(version)[0]}.md 不存在 → 账本不写 "
-                    "iterations / iterations_sha256（S12 对本条不判）")
-    else:
-        rows.append(f"迭代日志：.workspace/iterations/R{dev_version_tuple(version)[0]}.md 存在 → 账本记 "
-                    f"iterations={anchor[0]} / iterations_sha256={anchor[1]}（S12 冻结锚）")
-    if ledger and dev_version_tuple(version) <= dev_version_tuple(str(ledger[-1]["version"])):
-        rows.append(f"!! 账本末条已是 {ledger[-1]['version']}：--apply 会被拒（版本必须严格升级）")
+def dev_plan(version, ledger, summary, root=ROOT, *, round_no=None):
+    round_no = resolve_dev_round(version, round_no, ledger)
+    rows = [f".workspace/release_dev.json: 追加 {version}（round {round_no}）",
+            f"CHANGELOG_DEV.md: 生成 ## {version}（{date.today().isoformat()}，R{round_no}）",
+            "刷新生成块、索引及注册表"]
+    anchor = dev_iterations(root, round_no)
+    path = f".workspace/iterations/R{round_no}.json"
+    if anchor is None and round_no >= dev_version.FIRST_PER_RELEASE_ROUND:
+        rows.append(f"迭代日志：{path} 缺失，--apply 需整轮冻结锚")
+    elif anchor is not None:
+        rows.append(f"迭代日志：R{round_no} iterations={anchor[0]} / iterations_sha256={anchor[1]}")
     print(f"DRY-RUN（不写盘）：dev 版本 {version}\n" + "\n".join("- " + x for x in rows))
     if not summary:
         print("- 摘要：" + DEV_DEFAULT_SUMMARY)
@@ -296,23 +306,87 @@ def insert_dev_entry(path, version, summary):
     new = (text[:m.start()] + entry + text[m.start():]) if m else (text.rstrip("\n") + "\n\n" + entry)
     osnorm.write_text(path, new, newline="lf")
 
-def append_dev_ledger(root, version, summary):
-    data = load_dev_ledger(root)
-    round_no = dev_version_tuple(version)[0]
+def append_dev_ledger(root, version, summary, *, round_no=None, entry_date=None):
+    ledger = load_dev_ledger(root)
+    round_no = resolve_dev_round(version, round_no, ledger)
+    require_dev_upgrade(version, ledger, round_no)
     entry = {"version": version, "round": round_no,
-             "date": date.today().isoformat(), "summary": summary,
-             "commit": None, "tag": None,
-             "files_sha256": {"CHANGELOG_DEV.md": sha16(root / DEV_CHANGELOG),
-                              "AGENT_RULES.md": sha16(root / "AGENT_RULES.md")}}
-    # 只在日志存在时**追加**两个字段（不改既有字段的含义与顺序）：有 `iterations` 就写节数，
-    # 有 `iterations_sha256` 就写文件 sha256——它们是 S12 的冻结锚，landed 后回改日志即红。
+             "date": entry_date or date.today().isoformat(), "summary": plan_data.normalize(summary),
+             "commit": None, "tag": None}
     anchor = dev_iterations(root, round_no)
+    if round_no >= dev_version.FIRST_PER_RELEASE_ROUND:
+        if not anchor or not anchor[0]:
+            raise ReleaseError(f"R{round_no} 缺少迭代锚")
+        entry.update(version_rule="per-release", dev_seq=dev_version_tuple(version)[0],
+                     policy_version=version.split(".", 1)[1])
+    else:
+        entry["files_sha256"] = {"CHANGELOG_DEV.md": sha16(root / DEV_CHANGELOG),
+                                 "AGENT_RULES.md": sha16(root / "AGENT_RULES.md")}
     if anchor is not None:
-        entry["iterations"] = anchor[0]
-        entry["iterations_sha256"] = anchor[1]
-    data.append(entry)
-    osnorm.write_text(root / DEV_LEDGER, json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-                      newline="lf")
+        entry["iterations"], entry["iterations_sha256"] = anchor
+    ledger.append(entry)
+    if round_no >= dev_version.FIRST_PER_RELEASE_ROUND:
+        rendered = plan_data.render_ledger(ledger)
+        osnorm.atomic_write_bytes(root / DEV_LEDGER, plan_data.encode_json(ledger))
+        osnorm.atomic_write_bytes(root / DEV_CHANGELOG, rendered)
+    else:
+        osnorm.write_text(root / DEV_LEDGER, json.dumps(ledger, ensure_ascii=False, indent=2) + "\n",
+                          newline="lf")
+
+
+def _fingerprints(root, paths):
+    return {rel: plan_data.digest((root / rel).read_bytes()) if (root / rel).exists() else None
+            for rel in paths}
+
+
+@contextmanager
+def _dev_lock(root):
+    result = osnorm.run_text(["git", "rev-parse", "--git-path", "release-dev.lock"], cwd=root)
+    if result.returncode:
+        raise ReleaseError("dev 发布事务需要 Git 工作区")
+    git_path = result.stdout.strip()
+    lock_path = root / git_path
+    # The OS lock is released on process termination. Leave the inode in place so waiters
+    # always contend on the same lock even when the transaction journal is cleaned up.
+    with lock_path.open("a+b") as lock:
+        lock.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise ReleaseError("另一个 dev 发布事务正在写入") from exc
+        else:
+            import fcntl
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise ReleaseError("另一个 dev 发布事务正在写入") from exc
+        yield lock_path.with_name("release-dev-journal")
+
+
+def _recover_dev(root, journal):
+    marker = journal / "pending.json"
+    if marker.is_file():
+        recorded = plan_data.parse(marker.read_bytes())
+        extra = set(recorded) - set(DEV_MUTABLE)
+        if (not set(DEV_MUTABLE) <= recorded.keys() or len(extra) > 1
+                or any(not re.fullmatch(r"\.workspace/iterations/views/R[1-9][0-9]*\.md", rel) for rel in extra)
+                or _fingerprints(journal, recorded) != recorded):
+            raise ReleaseError(f"dev 备份摘要不符，保留事务 {journal}")
+        failures = restore(root, journal, {path: sha is not None for path, sha in recorded.items()})
+        if failures or _fingerprints(root, recorded) != recorded:
+            rollback_report(root, journal, failures, ReleaseError("dev 事务恢复未全部验证"))
+            raise ReleaseError(f"dev 恢复失败，保留事务 {journal}")
+        marker.unlink()
+    if journal.exists():
+        shutil.rmtree(journal)
+
+
+def recover_dev(root=ROOT):
+    with _dev_lock(root) as journal:
+        _recover_dev(root, journal)
+
 
 def dev_checklist(version):
     rows = [("四段版本格式 + 严格升级", "PASS"), ("CHANGELOG_DEV.md 首条入账", "PASS"),
@@ -327,55 +401,123 @@ def dev_checklist(version):
     print(f"下一步: {sys.executable} -B scripts/release.py --dev --verify")
     print("提测/合流由人工提交（本脚本不 commit、不 push）")
 
-def apply_release_dev(version, summary, root=ROOT):
-    """只写 CHANGELOG_DEV.md + release_dev.json（外加随哈希变动的登记/生成物）。
+def _require_dev_review(plan, entry_date):
+    from plan_check import check_reviews
 
-    与主发版不同，dev 事务**不要求工作树干净**：dev 账本就是开发树里的中间产物；
-    反过来它也不写政策版本链的任何一个事实位，所以 version_check 的三方对账不受影响。
-    """
-    ledger = load_dev_ledger(root)
-    require_dev_upgrade(version, ledger)
-    changelog = root / DEV_CHANGELOG
-    if not changelog.is_file():
-        raise ReleaseError("CHANGELOG_DEV.md 不存在（dev 变更日志由仓库维护，脚本只追加条目）")
-    with tempfile.TemporaryDirectory(prefix="release-dev-backup-") as raw:
-        temp = Path(raw); existed = backup(root, temp, DEV_MUTABLE)
+    landing = dict(plan, status="landed")
+    status, _, findings = check_reviews([landing], [{"round": plan["round"], "date": entry_date}])
+    if status != "PASS":
+        raise ReleaseError("S9 " + plan_data.SEQUENCE + ": " +
+                           "；".join(finding["message"] for finding in findings))
+
+
+def apply_release_dev(version, summary, root=ROOT, *, round_no=None, product_commit=None):
+    """Write the dev ledger, its view and registration as a recoverable transaction."""
+    with _dev_lock(root) as journal:
+        _recover_dev(root, journal)
+        ledger = load_dev_ledger(root)
+        round_no = resolve_dev_round(version, round_no, ledger)
+        require_dev_upgrade(version, ledger, round_no)
+        if version.split(".", 1)[1] != policy_version(root):
+            raise ReleaseError("dev 版本必须等于当前政策版本")
+        structured = round_no >= dev_version.FIRST_PER_RELEASE_ROUND
+        changelog = root / DEV_CHANGELOG
+        mutable = DEV_MUTABLE
+        read_only = ("AGENT_RULES.md",)
+        if structured:
+            iter_json = f"{ITER_DIR.as_posix()}/R{round_no}.json"
+            iter_view = plan_data.iteration_view(round_no)
+            mutable = (*mutable, iter_view)
+            read_only += (iter_json,)
+        snapshots = (*mutable, *read_only)
+        original = _fingerprints(root, snapshots)
+        entry_date = date.today().isoformat()
+        if structured:
+            sequence = plan_data.load(root / plan_data.SEQUENCE, "sequence")
+            plan = next((row for row in sequence["rounds"] if row["round"] == round_no), None)
+            if plan is None or plan["version"] != version:
+                raise ReleaseError(f"R{round_no} 缺少版本匹配的计划")
+            if plan["status"] != "planned":
+                raise ReleaseError(f"R{round_no} 必须从 planned 入账")
+            product = product_commit or plan["commit"]
+            if not product or not re.fullmatch(r"[0-9a-f]{40}", product):
+                raise ReleaseError("需要 --product-commit 完整 Git SHA")
+            run(["git", "merge-base", "--is-ancestor", product, "HEAD"], root)
+            _require_dev_review(plan, entry_date)
+            plan["status"], plan["commit"] = "landed", product
+            iteration = plan_data.load(root / iter_json, "iteration")
+            if not iteration["attempts"]:
+                raise ReleaseError(f"R{round_no} 缺少迭代锚")
+            if changelog.read_bytes() != plan_data.render_ledger(ledger):
+                raise ReleaseError("当前 CHANGELOG_DEV 视图有漂移")
+        journal.mkdir()
+        backup(root, journal, mutable)
+        if _fingerprints(root, snapshots) != original:
+            raise ReleaseError("发布准备期间输入或输出已被修改")
+        osnorm.atomic_write_bytes(journal / "pending.json",
+                                  plan_data.encode_json({rel: original[rel] for rel in mutable}))
         try:
-            insert_dev_entry(changelog, version, summary)
-            append_dev_ledger(root, version, summary)
+            if not structured:
+                insert_dev_entry(changelog, version, summary)
+            append_dev_ledger(root, version, summary, round_no=round_no, entry_date=entry_date)
+            if structured:
+                osnorm.atomic_write_bytes(root / plan_data.SEQUENCE, plan_data.encode_json(sequence))
+                osnorm.atomic_write_bytes(root / ".workspace/SEQUENCE.md", plan_data.render_sequence(sequence))
+                (root / iter_view).parent.mkdir(parents=True, exist_ok=True)
+                osnorm.atomic_write_bytes(root / iter_view, plan_data.render_iteration(iteration))
             py = sys.executable
-            # 两个 dev 文件都在 TEMPLATE_FILES 里：不重建注册表，verify_rules 会立刻
-            # 报 HASH-DIFF。生成块/索引按权威源重渲染（计数没变时是零字节改动）。
             run([py, "-B", "scripts/policy_facts.py", "--write"], root)
             run([py, "-B", "scripts/docs_index.py", "build"], root)
             run([py, "-B", "scripts/mark_rules.py", "registry", "AGENT_RULES.md"], root)
             run([py, "-B", "scripts/version_check.py"], root)
             run([py, "-B", "scripts/policy_facts.py", "--check"], root)
             run([py, "-B", "scripts/verify_rules.py", "--workspace", "."], root)
-        except Exception as exc:  # noqa: BLE001 — 与主发版同一套 best-effort 回滚
-            failures = restore(root, temp, existed)
-            rollback_report(root, temp, failures, exc)
+            if _fingerprints(root, read_only) != {rel: original[rel] for rel in read_only}:
+                raise ReleaseError("发布期间权威输入已变化")
+        except BaseException:
+            _recover_dev(root, journal)
             raise
+        (journal / "pending.json").unlink()
+        shutil.rmtree(journal)
     dev_checklist(version)
 
-def verify_dev(root=ROOT):
+def verify_dev(root=ROOT, *, round_no=None):
     """dev 对账：账本末条 == CHANGELOG_DEV 首个标题；政策版本仍是三段原值。"""
+    from sequence_check import uses_structured_plan
+
     ledger = load_dev_ledger(root)
     if not ledger:
         raise ReleaseError("release_dev.json 为空或不存在：还没有 dev 发版可对账")
-    heads = dev_heading_versions(root / DEV_CHANGELOG)
-    if not heads:
-        raise ReleaseError("CHANGELOG_DEV.md 没有 `## NN.X.Y.Z` 条目")
-    problems = []
-    if ledger[-1]["version"] != heads[0]:
-        problems.append(f"账本末条 {ledger[-1]['version']} ≠ CHANGELOG_DEV 首个标题 {heads[0]}")
-    dup = sorted({v for v in heads if heads.count(v) > 1})
-    if dup:
-        problems.append("CHANGELOG_DEV.md 重复标题：" + ", ".join(dup))
-    if problems:
-        raise ReleaseError("；".join(problems))
-    print(f"dev 账本一致：末条 {ledger[-1]['version']}"
-          f"（round {ledger[-1]['round']}，共 {len(ledger)} 条）= CHANGELOG_DEV 首条 {heads[0]}")
+    structured = uses_structured_plan(root) or (
+        round_no is not None and round_no >= dev_version.FIRST_PER_RELEASE_ROUND)
+    if structured:
+        if round_no not in (None, dev_version.FIRST_PER_RELEASE_ROUND):
+            raise ReleaseError(f"版本对账适用 R54，实得 R{round_no}")
+        try:
+            version = dev_version.check(root)
+        except ValueError as exc:
+            raise ReleaseError(str(exc)) from exc
+        sequence = plan_data.load(root / plan_data.SEQUENCE, "sequence")
+        target = dev_version.FIRST_PER_RELEASE_ROUND
+        plan = next(row for row in sequence["rounds"] if row["round"] == target)
+        booked = next((row for row in ledger if row["round"] == target), None)
+        if booked is not None or plan["review"] is not None:
+            _require_dev_review(plan, booked["date"] if booked is not None else date.today().isoformat())
+        print(f"R54 版本对应：{version}（{len(ledger)} 条账本）")
+    else:
+        heads = dev_heading_versions(root / DEV_CHANGELOG)
+        if not heads:
+            raise ReleaseError("CHANGELOG_DEV.md 没有 `## NN.X.Y.Z` 条目")
+        problems = []
+        if ledger[-1]["version"] != heads[0]:
+            problems.append(f"账本末条 {ledger[-1]['version']} ≠ CHANGELOG_DEV 首个标题 {heads[0]}")
+        dup = sorted({v for v in heads if heads.count(v) > 1})
+        if dup:
+            problems.append("CHANGELOG_DEV.md 重复标题：" + ", ".join(dup))
+        if problems:
+            raise ReleaseError("；".join(problems))
+        print(f"dev 账本一致：末条 {ledger[-1]['version']}"
+              f"（round {ledger[-1]['round']}，共 {len(ledger)} 条）= CHANGELOG_DEV 首条 {heads[0]}")
     run([sys.executable, "-B", "scripts/version_check.py"], root)
     run([sys.executable, "-B", "scripts/policy_facts.py", "--check"], root)
 
@@ -429,15 +571,18 @@ def args_for(argv):
     # `--version/--verify/--list/--tag` 这一组在三段路径里仍是必选，在 --dev 下可省略。
     p.add_argument("--dev",action="store_true",
                    help="dev 四段版本：只写 CHANGELOG_DEV.md + .workspace/release_dev.json（不 push / 不打 tag）")
-    p.add_argument("--round",type=int,help="dev 迭代轮次 NN（默认取账本末条轮次；空账本为 44）")
+    p.add_argument("--round",type=int,help="全局 dev 轮次（试算默认账本下一轮）")
+    p.add_argument("--product-commit", help="新制落地所绑定的完整产品提交 SHA")
+
     a=p.add_mutually_exclusive_group()
+    a.add_argument("--recover", action="store_true")
     a.add_argument("--version"); a.add_argument("--verify",action="store_true"); a.add_argument("--list",action="store_true"); a.add_argument("--tag")
     m=p.add_mutually_exclusive_group(); m.add_argument("--dry-run",action="store_true"); m.add_argument("--apply",action="store_true"); p.add_argument("--summary")
     x=p.parse_args(argv)
     if not x.dev:
         if not (x.version or x.verify or x.list or x.tag):
             p.error("需要 --version / --verify / --list / --tag 之一（或加 --dev 走四段账本）")
-        if x.round is not None: p.error("--round 只用于 --dev")
+        if x.round is not None or x.recover or x.product_commit: p.error("--round / --recover 只用于 --dev")
         if x.version and not x.summary: p.error("--version 需要 --summary")
         if x.tag and not x.apply: p.error("--tag 必须显式搭配 --apply")
         if (x.verify or x.list) and (x.apply or x.dry_run or x.summary): p.error("--verify/--list 不接受写入参数")
@@ -452,13 +597,31 @@ def main(argv=None):
     try:
         a=args_for(sys.argv[1:] if argv is None else argv)
         if a.dev:
+            if dev_version is None:
+                raise ReleaseError("缺少 dev 专用发布工具")
+            if a.recover:
+                recover_dev(); return 0
             if a.list:
                 print(json.dumps(load_dev_ledger(),ensure_ascii=False,indent=2)); return 0
             if a.verify:
-                verify_dev(); return 0
-            version = resolve_dev_version(a.version,a.round)
-            if a.apply: apply_release_dev(version,a.summary or DEV_DEFAULT_SUMMARY)
-            else: dev_plan(version,load_dev_ledger(),a.summary)
+                verify_dev(round_no=a.round); return 0
+            ledger = load_dev_ledger()
+            if a.apply and a.round is None:
+                raise ReleaseError("dev --apply 需要显式 --round")
+            round_no = resolve_dev_round(a.version, a.round, ledger)
+            if not a.apply and round_no == dev_version.FIRST_PER_RELEASE_ROUND:
+                recorded = next((row for row in ledger if row["round"] == round_no), None)
+                if recorded is not None:
+                    version = recorded["version"]
+                    if a.version is not None and a.version != version:
+                        raise ReleaseError(f"R{round_no} dev 版本应为 {version}，实得 {a.version}")
+                    print(f"DRY-RUN（不写盘）：dev 版本 {version}（R{round_no} 已入账）")
+                    return 0
+            version = resolve_dev_version(a.version, round_no)
+            if a.apply:
+                apply_release_dev(version, a.summary or DEV_DEFAULT_SUMMARY, round_no=round_no,
+                                  product_commit=a.product_commit)
+            else: dev_plan(version, ledger, a.summary, round_no=round_no)
             return 0
         if a.list: print(json.dumps(load_ledger(),ensure_ascii=False,indent=2))
         elif a.verify: verify()
@@ -468,6 +631,6 @@ def main(argv=None):
             if a.apply: apply_release(a.version,a.summary)
             else: print("DRY-RUN（不写盘）\n"+"\n".join("- "+x for x in plan(a.version,a.summary)))
         return 0
-    except (ReleaseError,OSError,KeyError,json.JSONDecodeError) as exc: print(f"FAIL {exc}",file=sys.stderr); return 1
+    except (ReleaseError,OSError,KeyError,ValueError) as exc: print(f"FAIL {exc}",file=sys.stderr); return 1
 
 if __name__ == "__main__": raise SystemExit(main())

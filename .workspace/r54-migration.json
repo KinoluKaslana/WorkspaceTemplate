@@ -1,0 +1,899 @@
+{
+  "blobs": [
+    {
+      "first_commit": "b1a6e023d99050339b1633925b85c682f67eac55",
+      "oid": "0554d6cdd996e7ea195553dc5390d2fc683edde0",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "afa1f7a881a9654fd0cac75e6a0d86f1a6a9aa6b3f6b6fabb3e4974d34317a71"
+    },
+    {
+      "first_commit": "8cdf971f4310e48a91dca5215cb51e4d93733897",
+      "oid": "0f7c68a821c5b9b610920031fcbeb93994be749b",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "9237b0ca99479418162d660a3ae910576b370adc85a3bffd8c39dbe61a3469cd"
+    },
+    {
+      "first_commit": "636a70cf7ff8e681180af97046f0560b1c62b668",
+      "oid": "29f916bcec89a5b0b6996bb50e243702c1bea4ec",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "60d7b7e544583b30865561cac78ef1993284b1cdb40be9c211a6bdff5d704bbf"
+    },
+    {
+      "first_commit": "dfeca8b5da2706d07699950924941ab09c1794bc",
+      "oid": "2c6abc6bbb75a49671fa49ef2e95ac266c823829",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "21aa305ce6428eacd5c1100a85e0579de4b5061af97ef6a004a2221a63f0d17b"
+    },
+    {
+      "first_commit": "e1c135397cccb62dce2fb22fc72837469d7ac29b",
+      "oid": "3da21d8692ff7ba6d5447a7530d0667166800f40",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "faf5784ccd254a436cfb112837f25e36d8539470d4b13ada760de23ddacdfd24"
+    },
+    {
+      "first_commit": "2da08ad40536164c1b6e76fd4c4e6b67d60ceb0b",
+      "oid": "41ea7f67c316976339cfdf95957e3e9b1409b9b2",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "193726cfc569528557a44617f0289103e461e13f47de990ecd910017bd50e4c5"
+    },
+    {
+      "first_commit": "be5bf61b26ccfb6279592e0faa75225d272023ee",
+      "oid": "49d4e1028bd03fb48a87d5712066fe88b812f16c",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "ea6fd11fbd2198dcc1bab1744f5639027f3681dc8082adaaf95a047b8c2a144a"
+    },
+    {
+      "first_commit": "47e6791f2c7d1e0bac6f33c02b15af9d9c9505fb",
+      "oid": "5692f943115551538c14b2fbaf73c4670245c1b5",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "ca5bdf1229f2b2f12fb008e401fc44fc1aaf01c4208fc74a40e6df115e3f2ab2"
+    },
+    {
+      "first_commit": "3b2aed6092116261237c408e90712f199b7c87c9",
+      "oid": "710b6e1857cd90da800f1f388bac3eb4e245a01a",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "061cd1c29139212d40964b3138baef9330496657a022289a969b998b7656070c"
+    },
+    {
+      "first_commit": "b68460840a1fc58b5c60c2c15d65375fe167a39e",
+      "oid": "73e27492998867150ea2e9e083bd92a9e72d5966",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "dee1acc116edbebf20b86768d27fd07450f0a8aa6af3cfdcfc6d7401a9c81e47"
+    },
+    {
+      "first_commit": "82e8b04c2383b3d3829c694df68330bd350d5f30",
+      "oid": "7cd966860e2ed35020132aeaaaf6d53a14410f41",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "66fe4f39c613f442bf37fd3fce5d6531b5f2c424341c019b582be333e4712dc4"
+    },
+    {
+      "first_commit": "e895711d6f66ddde6d8de419c53897e755a4ecb4",
+      "oid": "9407ad017bb6e4a46073ec69fff47a1c8361811e",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "e252bab8293cf2f31cb379e7a447087fda025474b1d0c48ed6db0d778fb84639"
+    },
+    {
+      "first_commit": "464e0c995fffef2a684ed7932046192473bfc090",
+      "oid": "aa4b4f17afb2fe1fcdf30afb5699bedf3853bdb5",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "065bead47970533ebc13cf3223e53750312dbbebd03888d478fde62e7e67fe22"
+    },
+    {
+      "first_commit": "93b280ca388cb7ed073b1912051b681c2c5b5c0f",
+      "oid": "b2b809e6a6497dfb9b08dde0801daff6cdc1dfd1",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "7076a4ee47b397fb55c0ef55a49b8f161bec3a651eb5496f7559d05ab6a85102"
+    },
+    {
+      "first_commit": "a827b2af126abe034f78969d810dca5f965d0d44",
+      "oid": "b3843a4aec1d71876c536fb2c8b6247ab7328df6",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "f5c7236b0be18051eef2fd3b61b21dae205891ae66ba57face301c624e0b275d"
+    },
+    {
+      "first_commit": "e7f07f96734ec314a74a522466cdfec86f77364c",
+      "oid": "b43301b343ab121fdda1c2f518af7184d310f23a",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "8ac908d276642a5a47f9d6ba9fb21cd164b55c52ff8fe87f52a0196d05e66f9d"
+    },
+    {
+      "first_commit": "17e3f9a9b5c7c38cad6b4ac87908756f16a7cd3d",
+      "oid": "b66fc507ca2d89e98ae8bc5721d3ea0091760f4e",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "bbd5d788d6337bd1477d20b8cf63ea922319ac17c1876f6a67a78948cb96ee3d"
+    },
+    {
+      "first_commit": "1239d9d0bcfbbd76d0f15b326d5b5c4bbbe0b712",
+      "oid": "ba076545c1187533853b3262b9a978c8e548e9f2",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "3b3236b144b9810b81345f2ce92f43a431ed9f575be2adca5a6e2eff9b14b37b"
+    },
+    {
+      "first_commit": "97a86d421f78499b7d0d8e6a8309c8b5421d45fb",
+      "oid": "cf7c78a7b2c87211c16435eedf839dda180a87e0",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "b8c5004b5f259a48513693f0838dc988f19751159b756fb8d2783fd148ce17b8"
+    },
+    {
+      "first_commit": "7a696e0f8d43c263c9566c3ebf07286f4af9cb4f",
+      "oid": "d2a2d4ab0a3969957c6c5463d8fe3353f652da8b",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "2a0369ff938c9266361f2befd0fb01c82ee642be18313ee5680d253269fddc8d"
+    },
+    {
+      "first_commit": "21ff93750c45eec088d4fc8ac550b83c8c352746",
+      "oid": "dafb4f73479b4aba0759f8d5ae266aa47c78e9b6",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "fad96d8fed29582e83e61ef6558a114882afea7ef553f02c692d14d0a9c5a803"
+    },
+    {
+      "first_commit": "63e9b53d56d77fe41dd48a0d61fae4c28ad428dc",
+      "oid": "df28c0c10e2d9f7762c40cb716b0be150f60754c",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "41fd07d4c421d9ac64251c659dfe807f4503875f72e8081ff362f53a464eb1ef"
+    },
+    {
+      "first_commit": "5c62a9252940c2f086a4d689fc9db3fe8c5a405b",
+      "oid": "e35d3d535c9fc5dcfb1806239c3a036c5c8b003f",
+      "path": ".workspace/SEQUENCE.md",
+      "sha256": "69261d1eee0a3ab5ae2440fcd325b40d15dc8416b0b58b5449812f31f89005a6"
+    },
+    {
+      "first_commit": "8cdf971f4310e48a91dca5215cb51e4d93733897",
+      "oid": "87bd186b2c2d07760a9daf844e55f9ac751b17c6",
+      "path": ".workspace/iterations/R46.md",
+      "sha256": "5d811bb2d1284a4297b4a2b140ce200c16ff85d65a2b8e7e0729d6ee04bbc11c"
+    },
+    {
+      "first_commit": "0d3185d8416b8f8b5cf2467d5f6a85910a14a92d",
+      "oid": "a01e14289029e577c5dd6826143d0daf2b163346",
+      "path": ".workspace/iterations/R46.md",
+      "sha256": "1304c7eb9c874ddf4f1ed727b5a407721b227cb8ec2886e0329e154bae2fe5dc"
+    },
+    {
+      "first_commit": "be5bf61b26ccfb6279592e0faa75225d272023ee",
+      "oid": "b9b00e09d7bfc0dd1cbd424f646a4a1b6ec79cc1",
+      "path": ".workspace/iterations/R46.md",
+      "sha256": "0213770494b023155276d1dd64d1173b19111ae0ffc18648478ab29c84dbe804"
+    },
+    {
+      "first_commit": "d36ae0b7e28d028b4d837dd592689acc0e8ffb6d",
+      "oid": "bb41e08147ebbeab53cbee931599dd4d716c4c32",
+      "path": ".workspace/iterations/R46.md",
+      "sha256": "598bdbf03afb4b0228af4173082d8c998c22abb06126592346e6b53fb4ff8815"
+    },
+    {
+      "first_commit": "b68460840a1fc58b5c60c2c15d65375fe167a39e",
+      "oid": "eabfd84787ad0df6852b99c53b5828f028a87c08",
+      "path": ".workspace/iterations/R46.md",
+      "sha256": "06d002bec3e198a23e30362a8b3aadaedafa8faaac96dc2bf464f652fbbf6a46"
+    },
+    {
+      "first_commit": "93b280ca388cb7ed073b1912051b681c2c5b5c0f",
+      "oid": "08a12c0af402731809b0a6ca012bbce26020c6f8",
+      "path": ".workspace/iterations/R47.md",
+      "sha256": "961310b5f8296606b7c2a70b61877f06da4b7d781efe70b583243c41b6206351"
+    },
+    {
+      "first_commit": "e1c135397cccb62dce2fb22fc72837469d7ac29b",
+      "oid": "3a00b88b6e35cc7bde52b40dc26a48585d2b0a93",
+      "path": ".workspace/iterations/R48.md",
+      "sha256": "9691dc101604c3d3b4483d166b4cf27fa9fad5b19114ce026aa33ad2e5ae3727"
+    },
+    {
+      "first_commit": "17e3f9a9b5c7c38cad6b4ac87908756f16a7cd3d",
+      "oid": "e13e06bf98d14003fd8375c859eb21baafdfac64",
+      "path": ".workspace/iterations/R49.md",
+      "sha256": "7114d0aea3762d42395d71e22e77429aa8e63f30fd6e8bf934bf21b53fa4b9fd"
+    },
+    {
+      "first_commit": "1239d9d0bcfbbd76d0f15b326d5b5c4bbbe0b712",
+      "oid": "9651d0a5aca3f7fa4290cd443bb66f66c5109360",
+      "path": ".workspace/iterations/R50.md",
+      "sha256": "2ae1bf31ccf6b502bdc5c35682798ec00a38dc38270c4233578707a57fd96950"
+    },
+    {
+      "first_commit": "63e9b53d56d77fe41dd48a0d61fae4c28ad428dc",
+      "oid": "b64f63d5f12c5b07019abed2f4aed8d8f66a66a2",
+      "path": ".workspace/iterations/R51.md",
+      "sha256": "289940f7c63525b272cd43352e051776bd9bfb668edde731038a3850ea59e36b"
+    },
+    {
+      "first_commit": "2e943b49d581c7d8131a7395f3315df283d0d720",
+      "oid": "38092f0c788047fd239f16c52bdca1f0ad1c372c",
+      "path": ".workspace/iterations/R53.md",
+      "sha256": "d0a863d0f6dedc685f3c7e05f17ffc36a437ef5c4911cfecc1b3cabde4ace3af"
+    },
+    {
+      "first_commit": "47e6791f2c7d1e0bac6f33c02b15af9d9c9505fb",
+      "oid": "1f4785f56826257c783dcbfb24d2e3893eb2dd8e",
+      "path": ".workspace/release_dev.json",
+      "sha256": "439a61157106703f4c261828bc19be691a9bf5ae4f4537a8d8b0ac74162cadf7"
+    },
+    {
+      "first_commit": "93b280ca388cb7ed073b1912051b681c2c5b5c0f",
+      "oid": "229f8def11d6d3697907c72db183c328c0246ee8",
+      "path": ".workspace/release_dev.json",
+      "sha256": "dff7246093886a629a5994df6d3da42f5092b6cb28f412abc7999b3aa0275b6b"
+    },
+    {
+      "first_commit": "17e3f9a9b5c7c38cad6b4ac87908756f16a7cd3d",
+      "oid": "326555654b4f9ec686eb8d5791c2f0fbdb479a22",
+      "path": ".workspace/release_dev.json",
+      "sha256": "b6ac2fc5b877f12efbe06f836d29272fe16341c3aeeea730fee2d33063394503"
+    },
+    {
+      "first_commit": "b68460840a1fc58b5c60c2c15d65375fe167a39e",
+      "oid": "3fbe1ed20a420e126729db81d077495bd0e59744",
+      "path": ".workspace/release_dev.json",
+      "sha256": "3825fd12d9e3a7eac4fd36a2838017b02d1133463875ad11d1435300eeacd08e"
+    },
+    {
+      "first_commit": "1239d9d0bcfbbd76d0f15b326d5b5c4bbbe0b712",
+      "oid": "68b4260cecfa990f122a56ce9c6b0dbdf2578ddf",
+      "path": ".workspace/release_dev.json",
+      "sha256": "cd677aa33a2b1c626fb4b68d060e417b25db46a2deda2e393281fecf4c57865a"
+    },
+    {
+      "first_commit": "f0ed3fd7701f4346807ddfdc1c6186ec286ae369",
+      "oid": "92c7c7e3057476bdad13b77f851de54b8be0080f",
+      "path": ".workspace/release_dev.json",
+      "sha256": "52369ee967ead16b95693e07c0ad23d400200ad45944d80468c28aa17b5ce0d7"
+    },
+    {
+      "first_commit": "63e9b53d56d77fe41dd48a0d61fae4c28ad428dc",
+      "oid": "9302125a5cb5ce5a48a21cdfaf786f6a9394d1eb",
+      "path": ".workspace/release_dev.json",
+      "sha256": "2b534714a404556267ecb15a7c3fa87cfa8fc7b0f9c82515c916c147870892af"
+    },
+    {
+      "first_commit": "e1c135397cccb62dce2fb22fc72837469d7ac29b",
+      "oid": "c624015a438c88d4ccbcb361874eba6857f1ebc2",
+      "path": ".workspace/release_dev.json",
+      "sha256": "34ef00f8e91960df6ee103a82e2cdf5a1cedc3a3a329acdfc3681facecc42b15"
+    },
+    {
+      "first_commit": "17e3f9a9b5c7c38cad6b4ac87908756f16a7cd3d",
+      "oid": "1c83005368c08f9fc858fe03b3a990a5b3b50fda",
+      "path": "CHANGELOG_DEV.md",
+      "sha256": "a02f6304b8ecde6e8b8d150651b6b73372d15c0f137e8a968fcfbf4fd4199067"
+    },
+    {
+      "first_commit": "f0ed3fd7701f4346807ddfdc1c6186ec286ae369",
+      "oid": "2bda08e7601ac98b89e4d7c4e92c64836a57917e",
+      "path": "CHANGELOG_DEV.md",
+      "sha256": "2054f994a36890f04b99fa9a34b9dd3b36c3c3a8f087045f32d44f21c0ea65b3"
+    },
+    {
+      "first_commit": "47e6791f2c7d1e0bac6f33c02b15af9d9c9505fb",
+      "oid": "79a637c1fffba563cd5d81893196d6d0ac6d70bb",
+      "path": "CHANGELOG_DEV.md",
+      "sha256": "644d06646f1aeb6b5dd6bdffee0f8e590c9b19632c2153a85e06a1f3902ed0ab"
+    },
+    {
+      "first_commit": "b68460840a1fc58b5c60c2c15d65375fe167a39e",
+      "oid": "86dc9297f0410c5593b4ff4c8133c7c19558a876",
+      "path": "CHANGELOG_DEV.md",
+      "sha256": "a59ba0f035eab01aeaa812e1ee3af39ab5c82913238eb0c229a46f3f8d1dd087"
+    },
+    {
+      "first_commit": "93b280ca388cb7ed073b1912051b681c2c5b5c0f",
+      "oid": "bede2fcd1a703cf9b07da89fcba39d361c40f472",
+      "path": "CHANGELOG_DEV.md",
+      "sha256": "dfbfffb3c1ddbe1218b54b35cd7bd5485ac87addd0a7a7d6f67dba7f030b4e23"
+    },
+    {
+      "first_commit": "e1c135397cccb62dce2fb22fc72837469d7ac29b",
+      "oid": "c674e43661e2ec9dfbd2a4b8abab34685f388c66",
+      "path": "CHANGELOG_DEV.md",
+      "sha256": "bbd57ffe4e3872f4762b23399ee15995b6f755244ac56dc7cb80b8ab0c5364ac"
+    },
+    {
+      "first_commit": "63e9b53d56d77fe41dd48a0d61fae4c28ad428dc",
+      "oid": "db710217761a048b44d84b3d3a5643fbafe0b4a0",
+      "path": "CHANGELOG_DEV.md",
+      "sha256": "702ea836cd605a49805567d0d7b22e1d2aa3d50e0b9e4c1c6d4e60f9a1139473"
+    },
+    {
+      "first_commit": "1239d9d0bcfbbd76d0f15b326d5b5c4bbbe0b712",
+      "oid": "e757ac670fadaf39de40744641e9c3e57c4ab7c2",
+      "path": "CHANGELOG_DEV.md",
+      "sha256": "102db0433f291eff9ab2d5fd2a5f825cafae52678076e2f705b2487eb2f42ba3"
+    }
+  ],
+  "changelog_titles": [
+    "## 53.3.8.2（2026-11-28）",
+    "## 51.3.8.0（2026-11-27）",
+    "## 50.3.8.0（2026-11-26）",
+    "## 49.3.8.0（2026-11-26）",
+    "## 48.3.8.0（2026-11-25）",
+    "## 47.3.8.0（2026-11-25）",
+    "## 46.3.8.0（2026-11-24）",
+    "## 44.3.8.0（2026-11-23）"
+  ],
+  "cutoff": "47e6791f2c7d1e0bac6f33c02b15af9d9c9505fb",
+  "dag_sha256": "b58817eb4bf1df7852569ae773e7a0a92eb155a8e509ffdb5e23de6a2fff75c6",
+  "dev_cutoff": "f59180d1b3439069ca1ed88f18fbe36647b50c80",
+  "iteration_coverage": {
+    ".workspace/iterations/R46.md": {
+      "characters": 9800,
+      "context_characters": 525,
+      "sections": [
+        {
+          "characters": 955,
+          "context_characters": 1,
+          "it": 1,
+          "sha256": "46becf89dc7205a55267afda5d4153703f82a21a5a1a90bb6f99fcc589b1a9e6"
+        },
+        {
+          "characters": 808,
+          "context_characters": 1,
+          "it": 2,
+          "sha256": "47a6c0461b50550416adc48e994a75bcf95d98f4f6c93bb4d59c06224acf1044"
+        },
+        {
+          "characters": 804,
+          "context_characters": 1,
+          "it": 3,
+          "sha256": "e84a27ed78085aff2697ffdec513eb884117a8d5db6ded6420c5348ea07e7bf8"
+        },
+        {
+          "characters": 662,
+          "context_characters": 1,
+          "it": 4,
+          "sha256": "108f62eb309758d3db13fe8a28b368dbcb766578488649706c0997bbdda5d5a1"
+        },
+        {
+          "characters": 951,
+          "context_characters": 1,
+          "it": 5,
+          "sha256": "70eeebf218ae5b8c931523554ac071397fbb3db6285ae90c85de898d83952a23"
+        },
+        {
+          "characters": 2040,
+          "context_characters": 1,
+          "it": 6,
+          "sha256": "a66115bafdd267da95459a548d517b6edbb93744d57bb92ce77af2f70bae795c"
+        },
+        {
+          "characters": 3055,
+          "context_characters": 1,
+          "it": 7,
+          "sha256": "5b3b9da90349f5f43efa032e319abd8ef872aae4753651b584a99168bc2bd6f1"
+        }
+      ]
+    },
+    ".workspace/iterations/R47.md": {
+      "characters": 1781,
+      "context_characters": 325,
+      "sections": [
+        {
+          "characters": 644,
+          "context_characters": 1,
+          "it": 1,
+          "sha256": "9de9a9ce7c5bbeff4175eaac7eebee1868358a9fa976cb78029ec4bcf1188705"
+        },
+        {
+          "characters": 416,
+          "context_characters": 1,
+          "it": 2,
+          "sha256": "41cfe371711091f32d69fb8772f813735b084f671f7c2468a942e90fba77320e"
+        },
+        {
+          "characters": 396,
+          "context_characters": 1,
+          "it": 3,
+          "sha256": "379654309dbb73747a012d79dabfd02549488c8398276c4f2ffc1764ce3fa1e7"
+        }
+      ]
+    },
+    ".workspace/iterations/R48.md": {
+      "characters": 2123,
+      "context_characters": 328,
+      "sections": [
+        {
+          "characters": 692,
+          "context_characters": 1,
+          "it": 1,
+          "sha256": "9d9abf308768006ab0083a95d6859477bb7050b8e169764f7a431c63eaf27d99"
+        },
+        {
+          "characters": 345,
+          "context_characters": 1,
+          "it": 2,
+          "sha256": "1daad5f94111243b1ee2b7a284c617485bc0ee063ac4fc1f9e2b675ec5904f31"
+        },
+        {
+          "characters": 321,
+          "context_characters": 1,
+          "it": 3,
+          "sha256": "b77efe24b7a4194c1da057906dc31b7e5a1fa3268d42232449b50b48babd8dbc"
+        },
+        {
+          "characters": 437,
+          "context_characters": 1,
+          "it": 4,
+          "sha256": "beb232a5f5107f7eb0a1ecb11369eaf1bfb4d042ea8f68e0ac5a37255b84346f"
+        }
+      ]
+    },
+    ".workspace/iterations/R49.md": {
+      "characters": 2005,
+      "context_characters": 322,
+      "sections": [
+        {
+          "characters": 738,
+          "context_characters": 1,
+          "it": 1,
+          "sha256": "61e5648c9fe4d83618f3187c673e29a0f4845767eca5d3ded8f8726d5ef72963"
+        },
+        {
+          "characters": 687,
+          "context_characters": 1,
+          "it": 2,
+          "sha256": "633554418d33749f8655be699d84bf5046ce7746f91adcfb66d93e9451b38f77"
+        },
+        {
+          "characters": 258,
+          "context_characters": 1,
+          "it": 3,
+          "sha256": "ddb6360ee57b7d57f9ebced52ce24a4031fff5287d151f4fc844c16f3afd0680"
+        }
+      ]
+    },
+    ".workspace/iterations/R50.md": {
+      "characters": 2204,
+      "context_characters": 320,
+      "sections": [
+        {
+          "characters": 585,
+          "context_characters": 1,
+          "it": 1,
+          "sha256": "76374f92217dac7a2ff82ca2ca2f8db85e7443b9449fc220ef97febc8ea8e7e0"
+        },
+        {
+          "characters": 463,
+          "context_characters": 1,
+          "it": 2,
+          "sha256": "32ea86be0793a4c31a84cfb26d4478a782e8f883f8c81be1f4427ff0a7d69f58"
+        },
+        {
+          "characters": 319,
+          "context_characters": 1,
+          "it": 3,
+          "sha256": "c65017e1281a83ac51270f097a0749f45de2f8890b8baab7ea780ff57ebc742c"
+        },
+        {
+          "characters": 517,
+          "context_characters": 1,
+          "it": 4,
+          "sha256": "ba8193a402246ef94ec06b1e2d066379442c72841c6bd3f63d4a7a208df72862"
+        }
+      ]
+    },
+    ".workspace/iterations/R51.md": {
+      "characters": 2411,
+      "context_characters": 327,
+      "sections": [
+        {
+          "characters": 489,
+          "context_characters": 1,
+          "it": 1,
+          "sha256": "f93944ef7276ecb803c60a1d7489e986025836576a8472125d18317d71da82f4"
+        },
+        {
+          "characters": 314,
+          "context_characters": 1,
+          "it": 2,
+          "sha256": "798fca024ad666712c8125c0c112b08e1b7da5f9f37a0105a3954a5ba906a807"
+        },
+        {
+          "characters": 324,
+          "context_characters": 1,
+          "it": 3,
+          "sha256": "767009fc7f39e4da112bd6ce17450236b76e40aad28a40a3bf63f944e6d06779"
+        },
+        {
+          "characters": 339,
+          "context_characters": 1,
+          "it": 4,
+          "sha256": "eb40ffa3d62ac4cd0a0365b92dfbd100df2f72cc8ab3f09b860077ae75b20291"
+        },
+        {
+          "characters": 348,
+          "context_characters": 1,
+          "it": 5,
+          "sha256": "0f9d85b2eb9fd5f29f7ab80ef1e2e9c9a71b6538590b3e8b2eb09c0d4be1d690"
+        },
+        {
+          "characters": 270,
+          "context_characters": 1,
+          "it": 6,
+          "sha256": "5fe520b96eca7439369c48f955ebc3511e8c22f86b3dbb6f7bbcf1d66af56c71"
+        }
+      ]
+    },
+    ".workspace/iterations/R53.md": {
+      "characters": 2269,
+      "context_characters": 340,
+      "sections": [
+        {
+          "characters": 410,
+          "context_characters": 1,
+          "it": 1,
+          "sha256": "f050abd97bfaaad64e2e5ac257782a389055ed36df8a312155086c1aa3364bff"
+        },
+        {
+          "characters": 389,
+          "context_characters": 1,
+          "it": 2,
+          "sha256": "6c98e5021cfd560260b7c5afb786e39097e1072d8173bcb9a7e0a1918d8248e2"
+        },
+        {
+          "characters": 465,
+          "context_characters": 1,
+          "it": 3,
+          "sha256": "8fffdeba1b0201a2cbbc1f9f6459d0695cfea57df3ca413e9933fa57154dd3f9"
+        },
+        {
+          "characters": 665,
+          "context_characters": 1,
+          "it": 4,
+          "sha256": "da34bf1369aececff6fc243a26eefb277e4caa097c67bec30fb7e1dd5d2ef34f"
+        }
+      ]
+    }
+  },
+  "iterations": {
+    ".workspace/iterations/R46.json": "6d1a95e806b42f98f466179305a124ed4935829c071a2ca8967a0b187a36e906",
+    ".workspace/iterations/R47.json": "2ae707b77e26f5acd964d31d1f9429aff3998f056df8a4096a146ba87afa8c8e",
+    ".workspace/iterations/R48.json": "b0e29d7698f7deda2a38ff271cd1ac1bf14374d7baa108ded65c6e77fff67c9a",
+    ".workspace/iterations/R49.json": "d13e1b2f1d38fef4b65ea26c32b8b81c7541c97b09ff110ce8ef2e041da96b6f",
+    ".workspace/iterations/R50.json": "936f7ec8888143c432eb61e8cf53497e0d9950f44cff6b902210103d6f8f40ea",
+    ".workspace/iterations/R51.json": "267497419dd7108333b0cc471b9959f39554cc445d49cae0b2237f00cab77b9d",
+    ".workspace/iterations/R53.json": "c10387f0809191642d4baabdab52cd67d21679a25eb568a06c25aba36c3e8862"
+  },
+  "landed": {
+    "44": "09dbf21ac374c59a0d74a5f9a7884d3c62875608a709b35ff6e505710a72ed19",
+    "45": "4966b2b5a7f89e58843aeab394c7b54bee219309eeb03746186b9ee2c3abb748",
+    "46": "b9a28befeab4f161cdbf946bbafa10e541ce9848568ba8d25dacc67efc6f2f02",
+    "47": "041e81268a4c651c5a7cc7b62eb95a933055b60544db35a7a7056aa914ff011b",
+    "48": "9ab9a40de3259cf6282ba36b8b4fcc745eeb95a05c403ed70527b701a1fdb944",
+    "49": "e49b4efe7ec2985983525be18aa49e9defc052ae38085357480c1fb381addc9a",
+    "50": "bf1aadfbb72946ac15b1738932c7c258f5fd68e69cb48b4befe3b0be30eb6fcd",
+    "51": "6a3fadb3d6f92d6ea8b4b0e0fbff6a5c5e32510bf777a4ccc51e7405accffe98",
+    "53": "64c6144e5e9d8f3501c8dcf820cb10fd4febf98d6b74132228cf9fa71090f54a"
+  },
+  "landed_rows": [
+    {
+      "commit": "e3ec3a58507f08712c719710225719d7e5060b19",
+      "criteria": "",
+      "depends_on": [],
+      "dev_seq": 44,
+      "note": "首条 dev 版本；同时承接原 `CHANGELOG.md` 的 `## Unreleased`",
+      "policy_version": "3.8.0",
+      "review": {
+        "kind": "historical-s9-legacy",
+        "legacy_cell": "`legacy`（机制建立前，未做轮次级三席确认；R44a 为双修复席产出 + 控制席复验）",
+        "reason": "首条 dev 版本；同时承接原 `CHANGELOG.md` 的 `## Unreleased`"
+      },
+      "risk": "",
+      "round": 44,
+      "scope": "R35–R44 全集（见 `CHANGELOG_DEV.md` §1–§10）",
+      "status": "landed",
+      "version": "44.3.8.0",
+      "worklist_refs": []
+    },
+    {
+      "commit": "f0ed3fd7701f4346807ddfdc1c6186ec286ae369",
+      "criteria": "",
+      "depends_on": [],
+      "dev_seq": null,
+      "note": "机制轮不单独占版本号：它写的正是 `44.3.8.0` 这一条",
+      "policy_version": null,
+      "review": {
+        "kind": "historical-s9-legacy",
+        "legacy_cell": "`legacy`（机制建立前；本副本以完整树基线提交为 git 对象锚）",
+        "reason": "机制轮不单独占版本号：它写的正是 `44.3.8.0` 这一条"
+      },
+      "risk": "",
+      "round": 45,
+      "scope": "dev 四段版本机制本身（`release.py --dev`、双账本、`policy_facts` dev 判据）",
+      "status": "landed-no-ledger",
+      "version": null,
+      "worklist_refs": []
+    },
+    {
+      "commit": "0d3185d8416b8f8b5cf2467d5f6a85910a14a92d",
+      "criteria": "",
+      "depends_on": [],
+      "dev_seq": 46,
+      "note": "迭代粒度机制：每轮一次尝试一节（it1–it7）；v54 三席唯一必修已修 `0d3185d` + v54b 复核通过",
+      "policy_version": "3.8.0",
+      "review": {
+        "kind": "historical-s9-seats",
+        "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-24",
+        "notes": "",
+        "verdict": "pass",
+        "verified_at": "2026-11-24",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
+      "risk": "",
+      "round": 46,
+      "scope": "R46 计划互校机制：S1–S13（R46a–R46g；含 S12 迭代日志冻结锚、S13 §1 行冻结与建前改写白名单、放行 WARN）",
+      "status": "landed",
+      "version": "46.3.8.0",
+      "worklist_refs": []
+    },
+    {
+      "commit": "a6e86201b17104572452ae5baad196aa45075c2c",
+      "criteria": "",
+      "depends_on": [],
+      "dev_seq": 47,
+      "note": "迭代日志 it1–it3（R46f 机制）",
+      "policy_version": "3.8.0",
+      "review": {
+        "kind": "historical-s9-seats",
+        "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass-with-notes verified_at=2026-11-25 notes=候选②冷启动可于定位前拒非法字节，已装载时由 strict 拒，两条路径都 deny；真 Windows ①②④ 原生复跑全过",
+        "notes": "候选②冷启动可于定位前拒非法字节，已装载时由 strict 拒，两条路径都 deny",
+        "verdict": "pass-with-notes",
+        "verified_at": "2026-11-25",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
+      "risk": "",
+      "round": 47,
+      "scope": "stdio 三件套（R4 归零）：osnorm read_stdin_text/emit_stdout/emit_stderr、OSNORM_API 3、hook.py 收敛、entries 归零",
+      "status": "landed",
+      "version": "47.3.8.0",
+      "worklist_refs": []
+    },
+    {
+      "commit": "949b470ab6b414fe929ab2adad87a45f3618e91f",
+      "criteria": "",
+      "depends_on": [],
+      "dev_seq": 48,
+      "note": "迭代日志 it1–it4（R46f 机制）",
+      "policy_version": "3.8.0",
+      "review": {
+        "kind": "historical-s9-seats",
+        "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass-with-notes verified_at=2026-11-25 notes=SOL 必修 illegal 子例已由二修席补入，三态配方验证；S7 三条 commit:null 为基线遗留",
+        "notes": "SOL 必修 illegal 子例已由二修席补入，三态配方验证",
+        "verdict": "pass-with-notes",
+        "verified_at": "2026-11-25",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
+      "risk": "",
+      "round": 48,
+      "scope": "R5 迁移前置（只建判据不改调用点）：比较基准统一开关、sidecar 三段兼容读、gate_key oracle 四条、12 条 a 类 subdomain、expires=R39 过期判定、C5/C8 收敛",
+      "status": "landed",
+      "version": "48.3.8.0",
+      "worklist_refs": [
+        "C5",
+        "C8"
+      ]
+    },
+    {
+      "commit": "20ef01cf29c6766ed54087d4b8dc51e6839e49a3",
+      "criteria": "",
+      "depends_on": [],
+      "dev_seq": 49,
+      "note": "迭代日志 it1–it3（R46f 机制）",
+      "policy_version": "3.8.0",
+      "review": {
+        "kind": "historical-s9-seats",
+        "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-26 notes=真 Windows SidecarCompatR48 10/10，双端键集合 11 项逐字相同；二修为测试层自适应（零产品代码）",
+        "notes": "真 Windows SidecarCompatR48 10/10，双端键集合 11 项逐字相同",
+        "verdict": "pass",
+        "verified_at": "2026-11-26",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
+      "risk": "",
+      "round": 49,
+      "scope": "R5 语义迁移（账本归零）：15 处迁移（12 normpath_join→交换形态 + 3 relpath_sep_key→新键）、逐项删 structural、比较两侧统一口径、wtarget 无盘契约",
+      "status": "landed",
+      "version": "49.3.8.0",
+      "worklist_refs": []
+    },
+    {
+      "commit": "b1a6e023d99050339b1633925b85c682f67eac55",
+      "criteria": "",
+      "depends_on": [],
+      "dev_seq": 50,
+      "note": "迭代日志 it1–it4（R46f 机制）",
+      "policy_version": "3.8.0",
+      "review": {
+        "kind": "historical-s9-seats",
+        "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-26 notes=Windows 原生五项+GBK 字节一致复跑，dsh 双证与 Windows 原生 dsh 端到端，三端对照一致，证据归档 ~/.cache/seat-logs/r50-50.3.8.0/",
+        "notes": "Windows 原生五项+GBK 字节一致复跑，dsh 双证与 Windows 原生 dsh 端到端，三端对照一致，证据归档 ~/.cache/seat-logs/r50-50.3.8.0/",
+        "verdict": "pass",
+        "verified_at": "2026-11-26",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
+      "risk": "",
+      "round": 50,
+      "scope": "真机闭环+治理单源：C6 Windows 五项复验、C10 dsh 双证（glob 修复）、C2 bootstrap.gate 化石块可恢复迁移、C3/C4/C7/C9 治理收敛",
+      "status": "landed",
+      "version": "50.3.8.0",
+      "worklist_refs": [
+        "C2",
+        "C3",
+        "C4",
+        "C6",
+        "C7",
+        "C9",
+        "C10"
+      ]
+    },
+    {
+      "commit": "ee02480977105735011fd7bcff84b0b39d7b2394",
+      "criteria": "",
+      "depends_on": [],
+      "dev_seq": 51,
+      "note": "迭代日志 it1–it6（R46f 机制）",
+      "policy_version": "3.8.0",
+      "review": {
+        "kind": "historical-s9-seats",
+        "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass-with-notes verified_at=2026-11-27 notes=v60/v61/v62/v63 四轮核验+Astra 完备性审查四必修闭环，Windows 原生复跑，守护链边界随裁决入账",
+        "notes": "v60/v61/v62/v63 四轮核验+Astra 完备性审查四必修闭环，Windows 原生复跑，守护链边界随裁决入账",
+        "verdict": "pass-with-notes",
+        "verified_at": "2026-11-27",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
+      "risk": "",
+      "round": 51,
+      "scope": "闸门转 blocking（空白名单）：新增违规直接红且逐处定位、allowlist 空白名单、抬 baseline 不可解红",
+      "status": "landed",
+      "version": "51.3.8.0",
+      "worklist_refs": []
+    },
+    {
+      "commit": "0df25f3d4eb6f4a6e2af55d5d7e96d795ddd4fc2",
+      "criteria": "",
+      "depends_on": [],
+      "dev_seq": 53,
+      "note": "迭代日志 it1–it4（R46f 机制）",
+      "policy_version": "3.8.2",
+      "review": {
+        "kind": "historical-s9-seats",
+        "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-28 notes=取版=修补后取 flash；热修锚 dfeca8b、二修 0df25f3；Windows 3.12 同配置全量留 CI 验收",
+        "notes": "取版=修补后取 flash",
+        "verdict": "pass",
+        "verified_at": "2026-11-28",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
+      "risk": "",
+      "round": 53,
+      "scope": "R53 hotfix：Windows CI 六红归零——no-git 夹具 onexc、gitignore 恒 LF、原子写写侧预算、S5 双拼写、8.3 短名四修、hooks 九项断言对齐",
+      "status": "landed",
+      "version": "53.3.8.2",
+      "worklist_refs": []
+    }
+  ],
+  "ledger_sha256": "babb954ca9b002f545232d8f87c2bc152c09f5178331d007a08bc70459ad8473",
+  "legacy_ledger_origins": {
+    "44": [
+      {
+        "commit": "f0ed3fd7701f4346807ddfdc1c6186ec286ae369",
+        "policy_sha256": "0ffb5264ca8382d1c8ccf15d3bf1d170f52b20d89c3d27b70773eb3d2015cfdc"
+      }
+    ],
+    "46": [
+      {
+        "commit": "b68460840a1fc58b5c60c2c15d65375fe167a39e",
+        "policy_sha256": "0ffb5264ca8382d1c8ccf15d3bf1d170f52b20d89c3d27b70773eb3d2015cfdc"
+      }
+    ],
+    "47": [
+      {
+        "commit": "93b280ca388cb7ed073b1912051b681c2c5b5c0f",
+        "policy_sha256": "0ffb5264ca8382d1c8ccf15d3bf1d170f52b20d89c3d27b70773eb3d2015cfdc"
+      }
+    ],
+    "48": [
+      {
+        "commit": "e1c135397cccb62dce2fb22fc72837469d7ac29b",
+        "policy_sha256": "0ffb5264ca8382d1c8ccf15d3bf1d170f52b20d89c3d27b70773eb3d2015cfdc"
+      }
+    ],
+    "49": [
+      {
+        "commit": "17e3f9a9b5c7c38cad6b4ac87908756f16a7cd3d",
+        "policy_sha256": "0ffb5264ca8382d1c8ccf15d3bf1d170f52b20d89c3d27b70773eb3d2015cfdc"
+      }
+    ],
+    "50": [
+      {
+        "commit": "1239d9d0bcfbbd76d0f15b326d5b5c4bbbe0b712",
+        "policy_sha256": "c84751c0a66dfe46ee5ff414c897be4eb9bdf78d6be4d6055018ab5e50f4ba3a"
+      }
+    ],
+    "51": [
+      {
+        "commit": "63e9b53d56d77fe41dd48a0d61fae4c28ad428dc",
+        "policy_sha256": "c84751c0a66dfe46ee5ff414c897be4eb9bdf78d6be4d6055018ab5e50f4ba3a"
+      }
+    ],
+    "53": [
+      {
+        "commit": "47e6791f2c7d1e0bac6f33c02b15af9d9c9505fb",
+        "policy_sha256": "5b15291bc715f58a8eb921fe9e15a9d7ace382be839b330a74b6caba5f9c5a90"
+      }
+    ]
+  },
+  "r45": [
+    {
+      "blob": "9407ad017bb6e4a46073ec69fff47a1c8361811e",
+      "commit": "e895711d6f66ddde6d8de419c53897e755a4ecb4",
+      "row": "| 45 | （并入 44 条） | `f0ed3fd` | dev 四段版本机制本身（`release.py --dev`、双账本、`policy_facts` dev 判据） | `legacy`（同上） | 机制轮不单独占版本号：它写的正是 `44.3.8.0` 这一条 |",
+      "sha256": "00b1277e17991779849cf5373ba5b61ab80bd91d85d9777eebc4cb0010749f1f"
+    },
+    {
+      "blob": "aa4b4f17afb2fe1fcdf30afb5699bedf3853bdb5",
+      "commit": "464e0c995fffef2a684ed7932046192473bfc090",
+      "row": "| 45 | （并入 44 条） | `f0ed3fd` | dev 四段版本机制本身（`release.py --dev`、双账本、`policy_facts` dev 判据） | `legacy`（机制建立前；本副本以完整树基线提交为 git 对象锚） | 机制轮不单独占版本号：它写的正是 `44.3.8.0` 这一条 |",
+      "sha256": "929550b2bfbc87096c91de086a51b3ba9d3f0872166fcad4cb4b1c2eeb4dcff7"
+    }
+  ],
+  "r52_history": [
+    {
+      "blob": "9407ad017bb6e4a46073ec69fff47a1c8361811e",
+      "block": "### R52 · 发布里程碑（非 dev 轮次）\n- **范围**：D3 — main 重新发版/合并，windows-latest CI 34 例历史红全部重跑清零；dev/main 账本对账\n- **依赖**：R47–R51 全绿\n- **判据**：CI 绿 + 政策头/`CHANGELOG.md`/`bootstrap` 三方一致 + dev 账本与 SEQUENCE 互校通过\n- **说明**：正式版本号（3.8.1 / 3.9.0）与 tag/push/合并由用户另行授权；脚本永不自动 push\n\n",
+      "first_commit": "e895711d6f66ddde6d8de419c53897e755a4ecb4",
+      "sha256": "c117145249985aaed17cf2a42b423a396a60920e635ba328847ee62e5e9ad561"
+    },
+    {
+      "blob": "e35d3d535c9fc5dcfb1806239c3a036c5c8b003f",
+      "block": "### R52 · 发布里程碑（非 dev 轮次）——**已发布 3.8.1**（2026-11-27；main 收尾提交 010611f）\n- **范围**：D3 — main 重新发版/合并（3.8.1 已 tag/push/合并；_DEV 两件套与计划文件已按 §0 移出 main）\n- **遗留**：main CI 红——`tests.test_check_all` 三个 dev 上下文用例（MainWiring×2 + ReleaseHint）\n  在 main 上结构性必红（main 无 _DEV/SEQUENCE）→ 转 R53 hotfix\n- **说明**：正式版本号与 tag/push/合并由用户授权；脚本永不自动 push\n\n",
+      "first_commit": "5c62a9252940c2f086a4d689fc9db3fe8c5a405b",
+      "sha256": "b1c9876b786a7dc80d869391a5b054eff0d1fd3a5d85c3c82f27227db52c92b6"
+    },
+    {
+      "blob": "2c6abc6bbb75a49671fa49ef2e95ac266c823829",
+      "block": "### R52 · 发布里程碑（非 dev 轮次）——**已发布**（2026-11-27；main 收尾提交 010611f；正式版本见 CHANGELOG）\n- **范围**：D3 — main 重新发版/合并（3.8.1 已 tag/push/合并；_DEV 两件套与计划文件已按 §0 移出 main）\n- **遗留**：main CI 红——`tests.test_check_all` 三个 dev 上下文用例（MainWiring×2 + ReleaseHint）\n  在 main 上结构性必红（main 无 _DEV/SEQUENCE）→ 转 R53 hotfix\n- **说明**：正式版本号与 tag/push/合并由用户授权；脚本永不自动 push\n\n",
+      "first_commit": "dfeca8b5da2706d07699950924941ab09c1794bc",
+      "sha256": "58f391fa1033f4279b6767fd874c3f1817dab4b399c3ec56dfc0026a470b61ab"
+    }
+  ],
+  "schema_version": 1,
+  "source": {
+    ".workspace/SEQUENCE.md": "5692f943115551538c14b2fbaf73c4670245c1b5",
+    ".workspace/iterations/R46.md": "eabfd84787ad0df6852b99c53b5828f028a87c08",
+    ".workspace/iterations/R47.md": "08a12c0af402731809b0a6ca012bbce26020c6f8",
+    ".workspace/iterations/R48.md": "3a00b88b6e35cc7bde52b40dc26a48585d2b0a93",
+    ".workspace/iterations/R49.md": "e13e06bf98d14003fd8375c859eb21baafdfac64",
+    ".workspace/iterations/R50.md": "9651d0a5aca3f7fa4290cd443bb66f66c5109360",
+    ".workspace/iterations/R51.md": "b64f63d5f12c5b07019abed2f4aed8d8f66a66a2",
+    ".workspace/iterations/R53.md": "38092f0c788047fd239f16c52bdca1f0ad1c372c",
+    ".workspace/release_dev.json": "1f4785f56826257c783dcbfb24d2e3893eb2dd8e",
+    "CHANGELOG_DEV.md": "79a637c1fffba563cd5d81893196d6d0ac6d70bb"
+  },
+  "worklist_sha256": "1ceaab54db575f46964965d4715f315e4e666a9a2858b3209963cda7eb93e024"
+}
