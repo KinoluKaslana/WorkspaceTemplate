@@ -318,7 +318,7 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "a8f6166286982e978cfb6746c9509d3187f40e40014cb4006bd147cf8a2f6046",
+    "file_sha256": "d53a9a45d6c83a887f44820da542750c2c342ca45c8b73ea86284dd0d148d757",
     "marked": 0
   },
   "docs/skills.md": {
@@ -328,7 +328,7 @@
   },
   "docs/tools.md": {
     "clauses": {},
-    "file_sha256": "4b239a318cb0dfa7431d1ebba4e45c837582a182c06ff13e5ded06400f17136b",
+    "file_sha256": "aa9f34c9f963538e515dc5bdb6ce12ab68fba578a28aed7b49b4b3dd1a09f992",
     "marked": 0
   },
   "docs/hooks-guide.md": {
