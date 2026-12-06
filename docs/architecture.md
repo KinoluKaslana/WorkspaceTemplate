@@ -7,7 +7,7 @@
 <!-- doc-fact:arch-template-files -->
 <!-- doc-fact:arch-skills -->
 <!-- doc-fact:arch-scripts -->
-> 当前对应：政策 **3.8.2** · 插件 **1.9.0** · `TEMPLATE_FILES` **108** 项 · skills **10** 个 · scripts **23** 个 · 条款 **R1..R136**。
+> 当前对应：政策 **3.8.2** · 插件 **1.9.0** · `TEMPLATE_FILES` **107** 项 · skills **10** 个 · scripts **30** 个 · 条款 **R1..R136**。
 <!-- gen:policy-facts:end -->
 
 ## 1. 四层模型
@@ -118,3 +118,10 @@ Agent 决定写 X
 | 新 skill | 按 `.workspace/skills/_TEMPLATE.md` 落盘 + `skill_audit --sync-registry` | 不要在 skill 里写义务句 |
 | 新工具 | `scripts/` + `TOOLS.md` 登记 + `TEMPLATE_FILES`（若是模板层） | 不要绕过 `--json`/退出码约定 |
 | 新政策 | 改 `AGENT_RULES.md`（R 号只增）+ `CHANGELOG.md` + 重建注册表 | 不要在 docs 里定义务 |
+
+
+### 计划数据与发布边界
+
+模板 dev 仓保存 `.workspace/SEQUENCE.json`、`.workspace/release_dev.json` 和逐轮迭代 JSON。
+Dev 工作区保存 `WORKLIST.json`。SEQUENCE.md、CHANGELOG_DEV.md 和 iterations/views/ 中的 Markdown 是确定性视图。七份旧迭代 Markdown 原件保留原路径。切换校验从保护 checkout 重放 Git
+截点及原始 WORKLIST，并核对配对前后提交。运行期按全父边检查账本增长及落地对象冻结。

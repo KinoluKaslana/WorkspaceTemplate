@@ -1,6 +1,6 @@
 <!-- gen:policy-facts:begin -->
 <!-- doc-fact:tools-md-heading -->
-# 工具（scripts/，23 个）
+# 工具（scripts/，30 个）
 <!-- gen:policy-facts:end -->
 
 > 实现说明，不构成政策。所有脚本只依赖标准库，要求 Python ≥ 3.10。**`--json` 语义各脚本不同**：`verify_rules.py` 的 `--json` 是**输出文件路径**，`skill_audit.py`/`workspace_preflight.py`/`docs_*.py`/`template_sync.py`/`pyenv_init.py` 的 `--json` 是「打印 JSON 到 stdout」，`check_all.py --json` 同样是「stdout 只放 JSON，人读进度走 stderr」，`mark_rules.py` 无此参数——以各条示例与 `--help` 为准。
@@ -13,8 +13,8 @@
 | `mark_rules.py` | 给条款打稳定 ID（`<!-- id:Rn -->`）并重建注册表 | `registry AGENT_RULES.md` | 0 / 1 |
 | `inspect_skills.py` | 只读盘点 skills 目录（入口、name/description、嵌套） | `<skills-dir> [--include-nested]` | 0 / 1 |
 | `version_check.py` | 版本三元组：政策 ↔ CHANGELOG ↔ bootstrap | `[--json]` | 0 / 1 |
-| `policy_facts.py` | 政策事实生成器：从权威源渲染「生成块」（政策/插件版本、`TEMPLATE_FILES`/skills/scripts 计数、条款范围），并判「未登记的政策版本文面量」（历史标记只豁免它声明的版本、不得登记当前版本；`CHANGELOG` 条目须为 `## x.y.z`）。另有 dev 双账本判据：`.workspace/release_dev.json` 末条 == `CHANGELOG_DEV.md` 首个四段标题、两文件必须成对、dev 版本严格递增；**三段判据不套 `CHANGELOG_DEV.md`**（否则四段版本被误杀） | `[--check] \| [--write] \| [--print]` | 0 一致 / 1 有 finding（`--write` 缺标记时为 2） |
-| `release.py` | 发版事务：版本/CHANGELOG/bootstrap/生成块/账本同步，失败整体回滚；tag 单独执行，绝不 push。`--dev` 走**四段 dev 账本**（`NN.X.Y.Z`）：只写 `CHANGELOG_DEV.md` + `.workspace/release_dev.json`，不写 `releases.json`、不改政策头、不 tag/push；若 `.workspace/iterations/R<round>.md` 存在，条目追加 `iterations`（节数）与 `iterations_sha256`（文件 sha256）作为 S12 冻结锚 | `--version X.Y.Z --summary "…" [--dry-run\|--apply]`；`--verify`；`--tag X.Y.Z --apply`；`--dev [--round NN\|--version NN.X.Y.Z] [--dry-run\|--apply]`；`--dev --verify`；`--dev --list` | 0 / 1 |
+| `policy_facts.py` | 政策事实和生成块校验。dev 账本版本两制与 CHANGELOG_DEV 生成字节也在此核验。 | `--check` / `--write` / `--print` | 0 / 1 / 2 |
+| `release.py` | 正式发布事务与独立 dev 入账。 | `--dev --round 54 --dry-run` / `--dev --recover` | 0 / 1 |
 | `notes_index_check.py` | notes 索引与重建结果一致（防手改/过期） | `[--json]` | 0 / 1 |
 | `secret_scan.py` | 高置信度明文凭据扫描（只打印脱敏片段） | `[--root PATH] [--json]` | 0 / 1 |
 | `clause_lint.py` | 条款属性门：正文用词 ↔ `clauses.meta.json` 声明一致；附带条款引用门（E12/E13：仓内文档 `§<n> R<m>` 的条款须存在且章节号对得上） | `[--strict] [--report] [--json]` | 0 / 1 |
@@ -31,7 +31,7 @@
 | `local_state.py` | 本机状态按 context 分片（库，无 CLI）：`read_state` / `read_status` / `bind` / `resolve_identity` / `detect_platform_info` | `import local_state` | 库：不变量失败抛 `ValueError`/`TypeError`；判读结果在返回字典的 `status`/`reason` |
 | `osnorm.py` | 路径交换格式与文本 I/O 的**唯一实现**（库，无 CLI）：`canonical_path` / `family` / `read_text` / `write_text` / `run_text` / `atomic_write_text` / `replace_retry` / `configure_stdio` / `BOM_POLICY` | `import osnorm` | 库：路径形式不可接受抛 `PathFormError`（`ValueError` 子类） |
 | `encoding_guard.py` | 文本编码机械统一：扫模板层 + 用户可编辑清单的 BOM / 纯 CRLF / 混合换行；`--fix` 备份后剥 BOM + 统一 LF（幂等） | `--check [--json]`；`--fix`；`[--root PATH]` | `--check`：0 干净 / 1 有发现；`--fix`：0 全部修好 / 1 有文件修复失败 |
-| `sequence_check.py` | 计划侧 ↔ 事实侧互校：`.workspace/SEQUENCE.md` §4 的 S1–S13（轮次递增；**模板仓 dev 缺计划文件 = 红**（SKIP 只留给实例侧/非模板仓）/ 版本首段==轮次 / landed↔账本双向+`land_status` 三值+§1↔§2 一致+**历史锚**（含 `landed-no-ledger` 轮次）+**落地即入账**（首次标 landed 的提交必须已含该轮账本）/ 依赖不倒置 / 范围引用 WORKLIST（无文件 = 声明过的 SKIP；**显式 `--worklist` 指错/不可读 = 红**）/ 计数+历史下界 / 每条账本 summary 与 `CHANGELOG_DEV.md` 逐字**且**与 git 锚一致（`commit: null` → 独立 `DEGRADED`）/ 已落地版本不可变 + **已提交历史版本全字段严格 append-only**（summary 改写也红）/ **`landed` 与 `landed-no-ledger` 都要三席确认**（`legacy` 白名单 + 未知席位必红；中英文方括号/全角逗号都解析）/ `_DEV` 文件分支归属（**模板身份只用 git 锚**，改 `bootstrap.json` 关不掉；非模板仓只 WARN）/ **S11 远端锚**：`origin/<分支>` 是 HEAD 祖先，不可用时 WARN 并明示「仅有本地锚」/ **S12 迭代日志冻结锚**：账本 `iterations_sha256` 必须等于 `.workspace/iterations/R<round>.md` 当前 sha256（落地后回改 = 红）、`iterations` 必须等于 `## it<N>` 节数且编号 1..N 连续，两者都无 = 不判 / **S13 §1 landed 行整行冻结**：`git log -- .workspace/SEQUENCE.md` 各历史 blob 的 §1 **数据行**并集必须在当前版本里**逐字**仍在（`范围`/`备注`/`确认` 说明文字改写、`提交` 换成另一真实提交、整行删除 → 红并打印缺行原文与来源提交；当前**追加**新行不红；判据建立前已发生的改写走代码白名单 `S13_PREEXISTING_EDITS`））。**S10/S11 无论是否 skip 都执行**；`--json` 在任何结局都只输出一个 JSON 对象（`ok`/`checks[]`/`counts`/`degraded`/`warned`/`skipped`） | `[--json] [--root DIR] [--worklist PATH]` | 0 全绿或显式 skip（可含 DEGRADED/WARN）/ 1 有 findings / 2 用法或 IO |
+| `sequence_check.py` | S1–S13 校验计划、账本、迭代 JSON 与 Markdown 视图及 Git 全父历史。 | `--check` / `--fix` / `--worklist PATH` | 0 / 1 / 2 |
 | `check_all.py` | 提交前统一门禁：check 模式 11 段（sequence 是第 10）；`--fix` 模式共 15 段（4 修复 + 11 检查；`--full` 再加 tests / hooks-tests）。全部阶段跑完后若有未推送提交且 dev 账本非空，打一行「尚未由用户放行（未 push）」WARN，**不改退出码** | `[--fix] [--check] [--full] [--json] [--only a,b]` | 0 全绿 / 1 任一阶段失败 / 2 用法错误 |
 
 ## 1. 完整性：`verify_rules.py` + `mark_rules.py`
@@ -116,22 +116,11 @@ python3 scripts/workspace_preflight.py  # R11：MCP 模式不得同时存在本�
 
 ## 4.7 dev 四段版本账本（`CHANGELOG_DEV.md` + `.workspace/release_dev.json`）
 
-政策版本（`X.Y.Z`）只在正式发布时变；dev 迭代用**四段** `NN.X.Y.Z`，两条版本链物理分文件：
-
-| 链 | 事实位 | 写入者 | 对账 |
-|---|---|---|---|
-| 政策 | `AGENT_RULES.md:4` / `CHANGELOG.md` 顶层 / `bootstrap.current_policy_version` / `.workspace/releases.json` 末条 | `release.py --apply`（事务） | `version_check.py`、`policy_facts.py --check` |
-| dev | `CHANGELOG_DEV.md` 首个四段标题 / `.workspace/release_dev.json` 末条 | `release.py --dev --apply`（事务） | `release.py --dev --verify`、`policy_facts.py --check` 的 `dev_offenders()` |
-
-- `NN` = 迭代轮次，`X.Y.Z` = 本轮预计发布的正式版本，必须等于当前政策版本的后三段；
-  **dev 版本不改政策版本**——头部、徽章、`version_check` 仍只认三段号。
-- 判据（`policy_facts.dev_offenders()`）：两文件必须成对存在；账本末条 == 变更日志首个四段标题；
-  账本版本严格递增；`round` 字段必须等于版本首段；dev 文件的版本型标题必须是四段。
-- `CHANGELOG_DEV.md` **不在** `_doc_files()` 扫描面内：三段判据（当前政策版本字面量、历史标记、
-  标题版本）套上去会把合法的四段标题判成三段而误杀——这条边界的唯一出口是 `dev_offenders()`。
-- **已知边界（未在本轮改动）**：CI 的 `.github/scripts/release_anchor.py` 仍只认 `CHANGELOG.md`
-  作为「模板层改动必须进账本」的合法落点，因此 dev 分支上「只写 `CHANGELOG_DEV.md`」的提交会被它判红。
-  dev 合流到 main 前必须先按 `release.py --apply` 正式发版（写 `CHANGELOG.md`），否则该 CI job 不会放过。
+正式发布使用三段政策版本。旧八条 dev 版本首段等于全局轮次。
+从 R54 起，四段版本首段是在同一政策版本下的 dev 序号，换政策版后从 1 开始。
+`.workspace/release_dev.json` 按全局轮次追加，`CHANGELOG_DEV.md` 逆物理顺序生成。
+`release.py --dev --apply --round N --product-commit SHA` 绑定真实产品提交和同轮迭代 JSON。
+`release.py --dev --recover` 从 Git 本机事务目录恢复中断前的快照。
 
 ## 5. 跨设备：`workspace_preflight.py`
 
@@ -355,7 +344,7 @@ python3 scripts/encoding_guard.py --check --root /path/to/ws   # 诊断别的树
 ## 6.7 提交前统一门禁：`check_all.py`
 
 ```bash
-<venv-python> scripts/check_all.py            # = --check：只跑检查（阶段 5–15）
+<venv-python> scripts/check_all.py            # = --check：只跑检查（阶段 5–17）
 <venv-python> scripts/check_all.py --fix      # 先修（1–4），再查（5–15）
 <venv-python> scripts/check_all.py --full     # 再加 tests + hooks-tests（16–17，约 2 分钟）
 <venv-python> scripts/check_all.py --check --json | head -c 400
@@ -426,3 +415,38 @@ CI 治理 job 跑**同一条命令**。
 
 带 `--json` 的脚本把机器可读结果放 stdout；`verify_rules.py --json <path>` 写文件；人类提示在同段 JSON 的 `hint` 字段或 stderr。
 
+
+
+## 8. 计划数据检查与迁移
+
+`scripts/sequence_check.py --check` 校验 JSON 权威源、Markdown 视图和 Git 历史。显式传入
+`--worklist /path/to/WORKLIST.json` 校验 Dev 工作清单。只需更新视图时可运行
+`--fix`。新制 dev 版本按政策版本分别计数，迭代日志用全局轮次定位。
+
+在保护 checkout 中执行 `scripts/plan_migrate.py --check` 重放历史。
+`scripts/plan_cutover.py --help` 列出配对仓、原始 WORKLIST、保护摘要和部署指针参数。
+
+- `dev_version.py` 提供两个 dev 版本制及物理轮序校验。
+- `plan_data.py` 提供严格 JSON 解析、schema 和确定性 Markdown 渲染。
+- `plan_check.py` 执行结构化数据校验和视图对账。
+- `plan_history.py` 检查所有 Git 父边和首次入账来源。
+- `plan_migrate.py` 重放历史截点，转换受绑定的工作清单。
+- `plan_cutover.py` 核验固定迁移输入、完整影子重放与同仓回退。
+
+七份旧迭代 Markdown 保留在 `.workspace/iterations/R<round>.md`，S12 同时检查工作树和截点原字节。
+迭代 JSON 视图位于 `.workspace/iterations/views/`。 `.workspace/SEQUENCE.md` 是生成视图，迁移前原件由截点 Git 对象定位。
+研发数据与视图不进入模板分发清单。
+
+R54 一次切换由 `plan_cutover.py --check --worklist <原WORKLIST.md>` 核验。
+封存凭证从固定截点 Git 对象与转换器独立重建。旧侧从固定提交提取旧检查器，在旧 Git 树和原 WORKLIST 上重跑。
+`--output <仓外报告>` 保存确定路径归一后的完整报告，`--old-report <仓外报告>` 将存档与完整重放对照。
+判据状态允许的差异只有 S12 的历史降级。
+
+本地整体回退以一次切换的单父提交为单位。在干净候选副本用
+`plan_cutover.py --rollback-patch <切换SHA> --output <仓外补丁>` 生成完整反向补丁。
+`git apply --index --check <补丁>` 验证整份补丁，应用后用 `git write-tree` 与切换父提交的 tree SHA 对账。
+回退覆盖数据、视图、脚本和登记。旧 WORKLIST 的原附件始终按固定摘要保全。
+
+`dev_version.py --check` 核对 R54 政策头、计划与账本的版本字段、CHANGELOG_DEV 字节及两个发布试算。
+`main_boundary.py --check` 检查 main 不含 dev-only 路径，在 dev 明示 SKIP。
+`check_all.py --check` 调度两个检查，main CI 另传受事件约束的 `--branch main`。

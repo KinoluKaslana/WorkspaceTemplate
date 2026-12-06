@@ -55,7 +55,6 @@ EXTENDS_RE = re.compile(r"extends:\s*(R\d+)")
 # user homepage (reported as REPLACED, not TAMPERED).
 TEMPLATE_FILES = [
     "AGENT_RULES.md",
-    "CHANGELOG_DEV.md",
     "LICENSE",
     "SECURITY.md",
     "CONTRIBUTING.md",
@@ -109,7 +108,6 @@ TEMPLATE_FILES = [
     "scripts/release.py",
     ".workspace/skills/release/SKILL.md",
     ".workspace/releases.json",
-    ".workspace/release_dev.json",
     "tests/test_release.py",
     "scripts/notes_index_check.py",
     "scripts/secret_scan.py",
@@ -166,6 +164,7 @@ TEMPLATE_FILES = [
     "tests/test_encoding_guard.py",
     # 提交前统一门禁：单一入口（阶段顺序固定），CI 治理 job 跑同一条命令
     "scripts/check_all.py",
+    "scripts/main_boundary.py",
     ".workspace/skills/commit-gate/SKILL.md",
     # R46：计划侧 ↔ 事实侧互校（S1–S8）。依赖 osnorm（本表中已在其前）；`.workspace/SEQUENCE.md`
     # **刻意不进**本表 —— 研发路线图是 dev 专用，实例不该继承。

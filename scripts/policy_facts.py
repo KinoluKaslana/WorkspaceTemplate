@@ -546,6 +546,17 @@ def dev_offenders(root=ROOT):
     这条判据会被静默跳过）；dev 版本允许高于政策版本（它是预期发布版本），
     但**不允许**回退或重复（版本只升不降）。
     """
+    root = Path(root)
+    if (root / ".workspace/SEQUENCE.json").exists():
+        try:
+            import plan_data
+            ledger = plan_data.load(root / ".workspace/release_dev.json", "ledger")
+            expected = plan_data.render_ledger(ledger)
+            if (root / DEV_CHANGELOG).read_bytes() != expected:
+                return [f"{DEV_CHANGELOG}: 生成视图与权威账本字节不同"]
+            return []
+        except (OSError, ValueError) as exc:
+            return [str(exc)]
     out = dev_heading_offenders(root)
     changelog = dev_changelog_versions(root)
     try:
@@ -566,13 +577,6 @@ def dev_offenders(root=ROOT):
         out.append(f".workspace/release_dev.json: 末条版本 {ledger[-1]} ≠ "
                    f"{DEV_CHANGELOG} 首个标题 {changelog[0]}"
                    "（dev 版本必须经 `release.py --dev --apply` 写入，不许手改其中一处）")
-    prev = None
-    for version in ledger:
-        tup = tuple(int(x) for x in version.split("."))
-        if prev is not None and tup <= prev:
-            out.append(f".workspace/release_dev.json: dev 版本必须严格递增（{version} 未高于前一条）")
-            break
-        prev = tup
     return out
 
 

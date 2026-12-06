@@ -54,7 +54,6 @@
                                                 当前 §1 数据行**逐字**比对；历史行缺任一 = 红（贴出缺行
                                                 原文与来源提交）。当前**多出新行**（追加）不红。
                                                 判据建立前已发生的合法改写由代码内白名单
-                                                （`S13_PREEXISTING_EDITS`）豁免，改它必须改代码、diff 留痕
 
 状态取值：`PASS` / `FAIL` / `SKIP`（声明过的豁免）/ `DEGRADED`（锚不可用，已降级但可见）/ `WARN`
 （不构成失败）。**只有 FAIL 影响退出码**；DEGRADED 与 WARN 会逐行打印并在汇总里计数。
@@ -145,20 +144,6 @@ LEGAL_VERDICTS = ("pass", "pass-with-notes")
 # 扩白名单这件事在 diff 里留痕、要过评审；写成可编辑的名单文件等于给了一条静默旁路，
 # 新轮次只要往文件里加一行就绕过了三席确认。R46 起的新轮次自称 `legacy` 一律红。
 LEGACY_ROUNDS = frozenset({44, 45})
-
-# S13 的「判据建立前已发生的合法改写」白名单：键 = §1 数据行**原文**的 sha256[:16]。
-#
-# 来由（真实历史，不是随口列的）：`e895711`（计划首次落盘）的 R45 行确认列写 `` `legacy`（同上） ``，
-# `464e0c9`（R46c）把它改成 `` `legacy`（机制建立前；本副本以完整树基线提交为 git 对象锚） ``——
-# 这次改写发生在 S13 存在之前，性质是**说明变清楚**，不是结论漂移。S13 若对「历史全集」无条件判，
-# 真实树在判据落地当天就红，判据一上线就被迫破例。
-# 写成代码常量而不是可编辑名单（与 LEGACY_ROUNDS 同理）：扩白名单必须改代码、在 diff 里留痕。
-# 豁免只作用于「这条**旧行原文**不在当前版本里」的缺行判定——当前行自身被改写仍会红
-# （新文本不在白名单里），所以它不是一条可用来放行新改写的旁路。
-S13_PREEXISTING_EDITS = {
-    "00b1277e17991779": "e895711 的 R45 行确认列在 464e0c9 被改写"
-                        "（`legacy`（同上）→ `legacy`（机制建立前；…））；S13 建立前的说明澄清",
-}
 
 PASS, FAIL, SKIP, DEGRADED, WARN = "PASS", "FAIL", "SKIP", "DEGRADED", "WARN"
 
@@ -717,9 +702,13 @@ def check_s2(rounds: list[Round]) -> tuple[str, str, list[dict]]:
         if not tup:
             findings.append(_fail(f"R{r.round} 版本 {r.version} 不是合法 NN.X.Y.Z（四段、无前导零）", r, r.line))
             continue
-        if int(tup.group(1)) != r.round:
+        if (not hasattr(r, "dev_seq") or r.round < 54) and int(tup.group(1)) != r.round:
             findings.append(_fail(f"R{r.round} 版本 {r.version} 首段 {tup.group(1)} ≠ 轮次 {r.round}", r, r.line))
-    detail = f"{checked} 个带版本轮次的首段 == 轮次（非法形态 0 个）"
+        if hasattr(r, "dev_seq"):
+            seq, policy = r.version.split(".", 1)
+            if int(seq) != r.dev_seq or policy != r.policy_version:
+                findings.append(_fail(f"R{r.round} 版本与 dev_seq/policy_version 不符", r, r.line))
+    detail = f"{checked} 个版本通过两制首段校验"
     return (PASS if not findings else FAIL), detail, findings
 
 
@@ -1163,6 +1152,9 @@ def check_s10(root: Path, is_template: bool | None) -> tuple[str, str, list[dict
                       f"（两份 _DEV 文件只在 dev 分支存在，dev 上必须齐）")]
         return PASS, f"dev 分支：{len(present)}/{len(DEV_FILES)} 个 _DEV 文件齐备", []
     if branch == "main":
+        present += [path for path in (".workspace/SEQUENCE.json", ".workspace/r54-migration.json")
+                    if (root / path).is_file()]
+        present += [str(path.relative_to(root)) for path in (root / ITER_DIR_REL).glob("*.json")]
         if present:
             return FAIL, f"main 分支上存在 _DEV 文件：{', '.join(present)}", [
                 _fail(f"当前分支 main，但存在 {', '.join(present)}"
@@ -1296,17 +1288,7 @@ def _row_fingerprint(row: str) -> str:
 
 
 def check_s13(history: dict, current_rows: list[str]) -> tuple[str, str, list[dict]]:
-    """§1 landed 数据行整行冻结（append-only rows）。
-
-    为什么要有它：R46f 之前 §1 只有 `version` 列被 S2/S8 钉住、`提交` 列只有「该提交真在 git 里」
-    的存在性校验，于是 `范围` / `备注` / `确认` 列的说明文字改写、把提交号换成**另一个真实提交**
-    都能 rc=0（v51/v52 三席实跑）。S13 把 §1 数据行当 append-only **行集合**：历史版本里出现过的
-    任何一行，必须在当前版本里**逐字**仍在；当前新增行（追加）不算漂移。
-
-    锚必须是 git 历史（`git log -- .workspace/SEQUENCE.md` 的各 blob），不能是当前文件：
-    否则「改完当前文件再提交」就自证一致。判据建立前已发生的合法改写见 `S13_PREEXISTING_EDITS`
-    （只豁免旧行原文缺失，当前行被改写仍红），豁免条数在 detail 里打印。
-    """
+    """Compare legacy Markdown snapshots in the shadow checker."""
     if not history["is_repo"]:
         return DEGRADED, ("无法判定：不是 git 仓库（或缺 git / 游离 HEAD）——"
                           "§1 历史行没有锚可比，S13 不冒充通过"), []
@@ -1319,12 +1301,8 @@ def check_s13(history: dict, current_rows: list[str]) -> tuple[str, str, list[di
         for row in rows:
             first_seen.setdefault(row, sha)
     findings: list[dict] = []
-    exempt = 0
     for row, sha in first_seen.items():
         if row in current:
-            continue
-        if _row_fingerprint(row) in S13_PREEXISTING_EDITS:
-            exempt += 1
             continue
         rnd = row.strip().strip("|").split("|")[0].strip()
         findings.append({
@@ -1339,8 +1317,6 @@ def check_s13(history: dict, current_rows: list[str]) -> tuple[str, str, list[di
         return FAIL, (f"历史 §1 行 {len(first_seen)} 条中有 {len(findings)} 条在当前缺失"
                       f"（{len(versions)} 个历史版本）"), findings
     detail = f"历史 §1 行 {len(first_seen)} 条全部逐字在位（{len(versions)} 个历史版本）"
-    if exempt:
-        detail += f"；判据建立前已发生的改写 {exempt} 条（代码白名单，不判）"
     return PASS, detail, findings
 
 
@@ -1384,7 +1360,28 @@ def check_plan_missing(history: dict) -> tuple[str, str, list[dict]]:
                   f"计划侧未判红，但也没有计划可校验"), []
 
 
-def run(root: Path, worklist_arg: str | None) -> dict:
+def uses_structured_plan(root: Path) -> bool:
+    cutoff = "47e6791f2c7d1e0bac6f33c02b15af9d9c9505fb"
+    sequence = ".workspace/SEQUENCE.json"
+    if (root / sequence).exists() or (root / sequence).is_symlink():
+        return True
+    branch = git_branch(root)
+    return ((branch != "main"
+             and bool(_git(root, "log", "--full-history", "-1", "--format=%H", "HEAD",
+                           "--", sequence)[1].strip()))
+            or (branch == "dev" and _git(root, "merge-base", "--is-ancestor", cutoff, "HEAD")[0] == 0))
+
+
+def run(root: Path, worklist_arg: str | None, *, fix=False) -> dict:
+    if uses_structured_plan(root):
+        from plan_check import run as run_structured
+        return run_structured(root, worklist_arg, fix=fix)
+    if fix:
+        raise OSError("缺少 .workspace/SEQUENCE.json")
+    return run_legacy(root, worklist_arg)
+
+
+def run_legacy(root: Path, worklist_arg: str | None) -> dict:
     seq_path = root / SEQ_REL
     seq_exists = seq_path.is_file()
     ledger, ledger_errs = load_ledger(root)
@@ -1490,7 +1487,7 @@ def _print_human(result: dict) -> None:
         # 锚的来源必须在摘要里明示：远端可用 = 「本地 + 远端锚」；否则明确写「仅有本地锚」，
         # 免得读者把「远端没对过账」误当成「远端也对上了」。
         anchor = ("本地 + 远端锚" if s11 is not None and s11["status"] == PASS else "仅有本地锚")
-        print(f"sequence_check: {SEQ_REL} · {len(result['rounds'])} 轮"
+        print(f"sequence_check: {result['sequence']} · {len(result['rounds'])} 轮"
               f"（landed {counts[LANDED]} / landed-no-ledger {counts[LANDED_NO_LEDGER]} / "
               f"planned {counts[PLANNED]}）· 账本 {result['ledger_entries']} 条"
               f" · 分支 {result['branch'] or '?'} · 锚 {anchor}")
@@ -1520,12 +1517,15 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description="SEQUENCE.md（计划）↔ dev 账本/CHANGELOG_DEV/git 历史（事实）互校")
     ap.add_argument("--json", action="store_true", help="stdout 只输出机器可读 JSON（任何结局）")
     ap.add_argument("--root", metavar="DIR", help="树根（默认 = 本脚本所在仓）")
-    ap.add_argument("--worklist", metavar="PATH", help="WORKLIST.md 路径（默认按候选路径查找）")
+    ap.add_argument("--worklist", metavar="PATH", help="WORKLIST.json 路径（预检也接受绑定的旧 Markdown）")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="比较权威源与视图字节（默认）")
+    mode.add_argument("--fix", action="store_true", help="从 JSON 原子重渲染视图")
     a = ap.parse_args(argv)
 
     root = Path(a.root).resolve() if a.root else ROOT
     try:
-        result = run(root, a.worklist)
+        result = run(root, a.worklist, fix=a.fix)
     except OSError as exc:                          # IO 异常不崩：按用法/IO 退出
         if a.json:
             print(json.dumps({"ok": False, "skipped": True, "reason": f"{type(exc).__name__}: {exc}",
