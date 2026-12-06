@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 1.3.8.2（2026-12-06，R54）
+
+R54 四文件结构化计划一次切换 + dev 版本号对应 + dev/main 边界（P0.4b 三席通过，必修 0）。
+
 ## 53.3.8.2（2026-11-28，R53）
 
 R53 hotfix：Windows CI 六红归零——no-git 夹具 onexc（WinError 5 只读对象）、gitignore 恒 LF 追加（产品侧 CRLF 缺陷）、原子写并发定性（写侧 replace 预算耗尽，无撕裂读，原地写负控必红）、S5 显式工作清单双拼写（绝对缺失必红不弱化）、CI 8.3 短名四修、hooks 九项路径断言对齐。取版=修补后取 flash（用户裁决）；热修锚 dfeca8b、二修 0df25f3；v65 三席 pass 必修 0；Windows 3.12 同配置全量留 CI 验收。
@@ -148,6 +152,32 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R54
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-06"`
+
+- **dev_seq** `1`
+
+- **files_sha256** `null`
+
+- **iterations** `1`
+
+- **iterations_sha256** `"ec2cf54e03d69d55f3b6b59515ed11b31ed096b721a749cec6a669ec40c2e9c5"`
+
+- **policy_version** `"3.8.2"`
+
+- **round** `54`
+
+- **tag** `null`
+
+- **version** `"1.3.8.2"`
+
+- **version_rule** `"per-release"`
 
 ### R53
 

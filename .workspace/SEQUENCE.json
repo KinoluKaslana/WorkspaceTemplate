@@ -232,7 +232,7 @@
       "worklist_refs": []
     },
     {
-      "commit": null,
+      "commit": "c4763eca8159ed9ce96c9337518f2071e72fa0dd",
       "criteria": "独立重建迁移封存与旧检查器完整影子报告；全父首次入账、整轮冻结和全历史落地整值校验；核验 R54=1.3.8.2、拒绝 54.3.8.2、main 路径泄漏判红，以及四视图可重生和整体回退。全量 tests/hooks/check_all 通过。",
       "depends_on": [
         53
@@ -240,11 +240,21 @@
       "dev_seq": 1,
       "note": "用户 2026-12-05 裁决 v4。R54=1.3.8.2（round=54、dev_seq=1）；切换同批从 TEMPLATE_FILES 摘除 CHANGELOG_DEV.md 和 .workspace/release_dev.json（R43 哈希锚口径改为 dev Git 证据）；保留旧 WORKLIST 附件供迁移与影子重放。",
       "policy_version": "3.8.2",
-      "review": null,
+      "review": {
+        "kind": "seats",
+        "notes": "复核席1号 SOL / 复核席2号 deepseek-flash（兼容键 GPT-SOL-6）/ 复核席3号 PRO：P0.4b 必修 0；测试夹具隔离修复，pre/post 685 通过；main 清理与 docs 残留为发布前置。",
+        "verdict": "pass-with-notes",
+        "verified_at": "2026-12-06",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
       "risk": "四文件在同一变更切换。通过截点重放、权威源与视图字节对账及同仓整体回退复验。",
       "round": 54,
       "scope": "按用户裁决 v4 一次切换 SEQUENCE、WORKLIST、dev 账本与迭代日志。S1–S13 读取结构化数据，R45 行级例外只在迁移封存中留证。新增 R54 dev 版本对应和 dev/main 边界。",
-      "status": "planned",
+      "status": "landed",
       "version": "1.3.8.2",
       "worklist_refs": []
     }
