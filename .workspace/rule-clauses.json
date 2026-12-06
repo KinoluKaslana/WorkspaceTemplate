@@ -663,7 +663,7 @@
   },
   "tests/test_sequence_check.py": {
     "clauses": {},
-    "file_sha256": "037f966c48b7d85954686f553bf515c42ab733a49e1ed319fe2a15646c20482f",
+    "file_sha256": "6e78df468773a942e2df9875bd1d96e858a3f94a8552f535d6e88cc866b370cc",
     "marked": 0
   }
 }

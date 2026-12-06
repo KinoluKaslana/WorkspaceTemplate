@@ -1312,7 +1312,7 @@ class S13Rows(Base):
         self.assertIn("缺行原文", p.stdout)
         self.assertIn(f"首次出现 {plan_head[:7]}", p.stdout)      # 来源提交
         self.assertIn("[R44]", p.stdout)                        # 点名轮次
-        self.assertIn(".workspace/SEQUENCE.md", p.stdout)       # 点名文件
+        self.assertIn(os.path.join(".workspace", "SEQUENCE.md"), p.stdout)       # 点名文件（Windows 反斜杠）
 
     def test_note_column_rewrite_is_red(self):
         """② 改「备注」列（R44「首条 dev 版本…」）。"""

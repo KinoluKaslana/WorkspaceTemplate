@@ -5,6 +5,10 @@
 
 ## Unreleased
 
+### Windows CI：S13 路径断言
+
+- `tests/test_sequence_check.py` 的 S13 人类输出路径断言改用 `os.path.join`，兼容 windows-latest 的反斜杠；无政策语义变化。
+
 ### R54 计划数据迁移
 
 - 研发账本保留旧八条，R54 起四段版本首段按政策版本独立计数；全局轮次继续作为顺序与迭代日志键。
