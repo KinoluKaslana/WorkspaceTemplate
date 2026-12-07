@@ -94,6 +94,59 @@
       ],
       "type": "object"
     },
+    "depRef": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "pattern": "^R[1-9][0-9]*@(?:legacy|(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*))$",
+          "type": "string"
+        }
+      ]
+    },
+    "epoch": {
+      "anyOf": [
+        {
+          "const": "legacy"
+        },
+        {
+          "$ref": "#/$defs/policy"
+        }
+      ]
+    },
+    "epochHeader": {
+      "additionalProperties": false,
+      "properties": {
+        "epoch": {
+          "$ref": "#/$defs/policy"
+        },
+        "from_release": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/policy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "$ref": "#/$defs/markdown"
+        },
+        "started_at": {
+          "$ref": "#/$defs/date"
+        }
+      },
+      "required": [
+        "epoch",
+        "started_at",
+        "from_release",
+        "note"
+      ],
+      "type": "object"
+    },
     "iteration": {
       "additionalProperties": false,
       "properties": {
@@ -105,6 +158,9 @@
         },
         "context": {
           "$ref": "#/$defs/markdown"
+        },
+        "epoch": {
+          "$ref": "#/$defs/policy"
         },
         "round": {
           "minimum": 1,
@@ -218,6 +274,9 @@
         "dev_seq": {
           "minimum": 1,
           "type": "integer"
+        },
+        "epoch": {
+          "$ref": "#/$defs/policy"
         },
         "iterations": {
           "minimum": 1,
@@ -443,8 +502,7 @@
         },
         "depends_on": {
           "items": {
-            "minimum": 1,
-            "type": "integer"
+            "$ref": "#/$defs/depRef"
           },
           "type": "array",
           "uniqueItems": true
@@ -459,6 +517,9 @@
               "type": "null"
             }
           ]
+        },
+        "epoch": {
+          "$ref": "#/$defs/policy"
         },
         "note": {
           "$ref": "#/$defs/markdown"
@@ -545,6 +606,15 @@
     "sequence": {
       "additionalProperties": false,
       "properties": {
+        "active_epoch": {
+          "$ref": "#/$defs/epoch"
+        },
+        "epochs": {
+          "items": {
+            "$ref": "#/$defs/epochHeader"
+          },
+          "type": "array"
+        },
         "rounds": {
           "items": {
             "$ref": "#/$defs/round"

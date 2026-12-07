@@ -164,8 +164,9 @@ _COL_ALIASES = {
 class Round:
     """SEQUENCE.md 里的一个轮次条目（§1 表格行或 §2 小标题块）。"""
 
-    def __init__(self, round_no: int, line: int, source: str):
+    def __init__(self, round_no: int, line: int, source: str, epoch: str = "legacy"):
         self.round = round_no
+        self.epoch = epoch or "legacy"
         self.line = line
         self.source = source
         self.version: str | None = None
@@ -173,7 +174,7 @@ class Round:
         self.commit: str | None = None
         self.status = PLANNED
         self.status_invalid: str | None = None       # §2 里出现非法 land_status 取值时记原文
-        self.deps: list[int] = []
+        self.deps: list[int | str] = []
         self.scope = ""
         self.criteria = ""
         self.confirm_raw = ""                        # §1「确认」列的原文
@@ -183,8 +184,16 @@ class Round:
         self.verified_at: str | None = None
         self.notes = ""                              # pass-with-notes / legacy 的说明
 
+    @property
+    def key(self) -> tuple[str, int]:
+        return (self.epoch, self.round)
+
+    @property
+    def label(self) -> str:
+        return f"R{self.round}" if self.epoch == "legacy" else f"R{self.round}@{self.epoch}"
+
     def __repr__(self) -> str:                      # 调试用
-        return f"<Round R{self.round} {self.status} {self.version}>"
+        return f"<Round {self.label} {self.status} {self.version}>"
 
     @property
     def legacy(self) -> bool:
@@ -665,24 +674,38 @@ def find_worklist(root: Path, explicit: str | None) -> tuple[Path | None, list[s
 
 def _fail(msg: str, rnd: Round | None = None, line: int | None = None,
           file: str | None = None) -> dict:
-    return {"round": f"R{rnd.round}" if rnd else None, "line": line, "file": file, "message": msg}
+    return {"round": rnd.label if rnd else None, "line": line, "file": file, "message": msg}
 
 
 def check_s1(rounds: list[Round]) -> tuple[str, str, list[dict]]:
     if not rounds:
         return "FAIL", "解析不出任何轮次", [_fail("SEQUENCE.md 解析出 0 个轮次（表格/小标题格式漂移？）")]
     findings: list[dict] = []
-    seen: dict[int, Round] = {}
+    seen: dict[tuple[str, int], Round] = {}
+    closed_epochs: set[str] = set()
+    last_epoch: str | None = None
     for r in rounds:
-        if r.round in seen:
-            findings.append(_fail(f"R{r.round} 重复出现（{seen[r.round].source} / {r.source}）", r, r.line))
+        if last_epoch is not None and r.epoch != last_epoch:
+            closed_epochs.add(last_epoch)
+            if r.epoch == "legacy":
+                findings.append(_fail(f"{r.label} 进入命名 epoch 后不得回退到 legacy", r, r.line))
+            elif last_epoch != "legacy":
+                prev_tup = tuple(int(p) for p in last_epoch.split("."))
+                cur_tup = tuple(int(p) for p in r.epoch.split("."))
+                if cur_tup <= prev_tup:
+                    findings.append(_fail(f"{r.label} epoch 未严格递增：{last_epoch} → {r.epoch}", r, r.line))
+        if r.epoch in closed_epochs:
+            findings.append(_fail(f"{r.label} 所在 epoch {r.epoch} 已关闭，不得回开", r, r.line))
+        last_epoch = r.epoch
+        if r.key in seen:
+            findings.append(_fail(f"{r.label} 重复出现（{seen[r.key].source} / {r.source}）", r, r.line))
         else:
-            seen[r.round] = r
+            seen[r.key] = r
     for prev, cur in zip(rounds, rounds[1:]):
-        if cur.round <= prev.round:
-            findings.append(_fail(f"轮次未严格递增：R{prev.round}（{prev.source}）→ "
-                                  f"R{cur.round}（{cur.source}）", cur, cur.line))
-    detail = (f"轮次严格递增：R{rounds[0].round} → R{rounds[-1].round}"
+        if cur.epoch == prev.epoch and cur.round <= prev.round:
+            findings.append(_fail(f"轮次未严格递增：{prev.label}（{prev.source}）→ "
+                                  f"{cur.label}（{cur.source}）", cur, cur.line))
+    detail = (f"轮次严格递增：{rounds[0].label} → {rounds[-1].label}"
               f"（{len(rounds)} 轮，无重复）") if not findings else "见下"
     return (PASS if not findings else FAIL), detail, findings
 
@@ -694,20 +717,22 @@ def check_s2(rounds: list[Round]) -> tuple[str, str, list[dict]]:
         if r.version is None:
             # 版本形态不合法（如三段）不能被当成「本轮不带版本」放过 —— fail-closed
             if r.version_raw and VERSIONISH_RE.search(r.version_raw):
-                findings.append(_fail(f"R{r.round} 版本 {r.version_raw} 不是合法 NN.X.Y.Z"
+                findings.append(_fail(f"{r.label} 版本 {r.version_raw} 不是合法 NN.X.Y.Z"
                                       f"（四段、无前导零）", r, r.line))
             continue
         checked += 1
         tup = VER_RE.match(r.version)
         if not tup:
-            findings.append(_fail(f"R{r.round} 版本 {r.version} 不是合法 NN.X.Y.Z（四段、无前导零）", r, r.line))
+            findings.append(_fail(f"{r.label} 版本 {r.version} 不是合法 NN.X.Y.Z（四段、无前导零）", r, r.line))
             continue
         if not hasattr(r, "dev_seq") and int(tup.group(1)) != r.round:
-            findings.append(_fail(f"R{r.round} 版本 {r.version} 首段 {tup.group(1)} ≠ 轮次 {r.round}", r, r.line))
+            findings.append(_fail(f"{r.label} 版本 {r.version} 首段 {tup.group(1)} ≠ 轮次 {r.round}", r, r.line))
         if hasattr(r, "dev_seq"):
             seq, policy = r.version.split(".", 1)
             if int(seq) != r.dev_seq or policy != r.policy_version:
-                findings.append(_fail(f"R{r.round} 版本与 dev_seq/policy_version 不符", r, r.line))
+                findings.append(_fail(f"{r.label} 版本与 dev_seq/policy_version 不符", r, r.line))
+            if r.epoch != "legacy" and (policy != r.epoch or int(seq) != r.round):
+                findings.append(_fail(f"{r.label} epoch 轮次须满足 version=={r.round}.{r.epoch}", r, r.line))
     detail = f"{checked} 个版本通过两制首段校验"
     return (PASS if not findings else FAIL), detail, findings
 
@@ -830,15 +855,30 @@ def check_s3(rounds: list[Round], ledger: list[dict], ledger_errs: list[str],
     return (PASS if not findings else FAIL), detail, findings
 
 
+DEP_EPOCH_RE = re.compile(
+    r"^R([1-9][0-9]*)@(legacy|(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$"
+)
+
+
 def check_s4(rounds: list[Round]) -> tuple[str, str, list[dict]]:
     findings: list[dict] = []
-    pos = {r.round: i for i, r in enumerate(rounds)}
+    pos = {r.key: i for i, r in enumerate(rounds)}
     for i, r in enumerate(rounds):
         for dep in r.deps:
-            if dep not in pos:
-                findings.append(_fail(f"R{r.round} 依赖 R{dep} 悬空（依赖目标不在 SEQUENCE 中）", r, r.line))
-            elif pos[dep] >= i:
-                findings.append(_fail(f"R{r.round} 依赖倒置：R{dep}（{rounds[pos[dep]].source}）"
+            if isinstance(dep, int):
+                target = (r.epoch, dep)
+                dep_label = f"R{dep}" if r.epoch == "legacy" else f"R{dep}@{r.epoch}"
+            else:
+                m = DEP_EPOCH_RE.fullmatch(str(dep))
+                if not m:
+                    findings.append(_fail(f"{r.label} 依赖格式非法：{dep!r}", r, r.line))
+                    continue
+                target = (m.group(2), int(m.group(1)))
+                dep_label = str(dep)
+            if target not in pos:
+                findings.append(_fail(f"{r.label} 依赖 {dep_label} 悬空（依赖目标不在 SEQUENCE 中）", r, r.line))
+            elif pos[target] >= i:
+                findings.append(_fail(f"{r.label} 依赖倒置：{dep_label}（{rounds[pos[target]].source}）"
                                       f"排在其后或同一轮", r, r.line))
     pulled = sum(len(r.deps) for r in rounds)
     detail = f"{pulled} 条依赖都指向排在其前的既有轮次"
@@ -1073,19 +1113,20 @@ def check_s9(rounds: list[Round], ledger: list[dict]) -> tuple[str, str, list[di
     legacy 仍豁免，但只有白名单轮次可自称且必须写原因。
     """
     findings: list[dict] = []
-    ledger_by_round = {e.get("round"): e for e in ledger if isinstance(e.get("round"), int)}
+    ledger_by_key = {(e.get("epoch") or "legacy", e.get("round")): e
+                     for e in ledger if isinstance(e.get("round"), int)}
     seats_ok = legacy_ok = 0
     for r in rounds:
         if r.status not in (LANDED, LANDED_NO_LEDGER) or r.status_invalid is not None:
             continue
         if r.legacy:
-            if r.round not in LEGACY_ROUNDS:
-                findings.append(_fail(f"R{r.round} 自称 legacy，但不在 legacy 白名单 "
+            if r.epoch != "legacy" or r.round not in LEGACY_ROUNDS:
+                findings.append(_fail(f"{r.label} 自称 legacy，但不在 legacy 白名单 "
                                       f"{sorted(LEGACY_ROUNDS)} 里——新轮次必须走三席确认"
                                       f"（verified_by=[SOL, GPT-SOL-6, PRO] + verdict + verified_at）",
                                       r, r.line))
             elif not r.legacy_note:
-                findings.append(_fail(f"R{r.round} 标 legacy 豁免，但没有写原因"
+                findings.append(_fail(f"{r.label} 标 legacy 豁免，但没有写原因"
                                       f"（SEQUENCE.md §1 备注 / §2 notes 至少一处非空）", r, r.line))
             else:
                 legacy_ok += 1
@@ -1094,31 +1135,31 @@ def check_s9(rounds: list[Round], ledger: list[dict]) -> tuple[str, str, list[di
         missing = [s for s in SEATS if s.casefold() not in got]
         unknown = [s for s in r.verified_by if s.casefold() not in {x.casefold() for x in SEATS}]
         if not r.verified_by:
-            findings.append(_fail(f"R{r.round} 标 {r.status} 但没有任何 verified_by 记录"
+            findings.append(_fail(f"{r.label} 标 {r.status} 但没有任何 verified_by 记录"
                                   f"（§1 确认列 / §2 verified_by 为空）", r, r.line))
         elif missing:
-            findings.append(_fail(f"R{r.round} 三席不全：缺 {', '.join(missing)}"
+            findings.append(_fail(f"{r.label} 三席不全：缺 {', '.join(missing)}"
                                   f"（实测 verified_by={r.verified_by}）", r, r.line))
         if unknown:
-            findings.append(_fail(f"R{r.round} verified_by 含未知席位：{', '.join(unknown)}"
+            findings.append(_fail(f"{r.label} verified_by 含未知席位：{', '.join(unknown)}"
                                   f"（只认 {' / '.join(SEATS)}）", r, r.line))
         verdict = (r.verdict or "").strip().strip("`")
         if not verdict:
-            findings.append(_fail(f"R{r.round} 缺 verdict（pass / pass-with-notes）", r, r.line))
+            findings.append(_fail(f"{r.label} 缺 verdict（pass / pass-with-notes）", r, r.line))
         elif verdict not in LEGAL_VERDICTS:
-            findings.append(_fail(f"R{r.round} verdict 取值非法：{verdict!r}"
+            findings.append(_fail(f"{r.label} verdict 取值非法：{verdict!r}"
                                   f"（只接受 pass / pass-with-notes）", r, r.line))
         elif verdict == "pass-with-notes" and not r.notes:
-            findings.append(_fail(f"R{r.round} verdict=pass-with-notes 但 notes 为空", r, r.line))
+            findings.append(_fail(f"{r.label} verdict=pass-with-notes 但 notes 为空", r, r.line))
         when = (r.verified_at or "").strip()
         if not when or not ISO_DATE_RE.match(when):
-            findings.append(_fail(f"R{r.round} 缺 verified_at（YYYY-MM-DD）或形态非法：{when!r}",
+            findings.append(_fail(f"{r.label} 缺 verified_at（YYYY-MM-DD）或形态非法：{when!r}",
                                   r, r.line))
         else:
-            e = ledger_by_round.get(r.round)
+            e = ledger_by_key.get(r.key)
             date = str((e or {}).get("date") or "")
             if e is not None and ISO_DATE_RE.match(date) and when > date:
-                findings.append(_fail(f"R{r.round} 先记账后确认：verified_at {when} 晚于账本条目 date "
+                findings.append(_fail(f"{r.label} 先记账后确认：verified_at {when} 晚于账本条目 date "
                                       f"{date}（②必须在④之前）", r, r.line))
         if not missing and not unknown and verdict in LEGAL_VERDICTS:
             seats_ok += 1

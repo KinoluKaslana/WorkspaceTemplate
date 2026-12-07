@@ -38,12 +38,31 @@ class ReleaseTests(unittest.TestCase):
         shutil.copytree(ROOT, self.repo, ignore=shutil.ignore_patterns(
             ".git", ".venv", ".venv-*", "__pycache__", ".hook-state"))
         # 正式发版夹具模拟 main：R46 S10 规定 main 不携带 dev 专属三文件。
-        for rel in main_boundary.violations(self.repo):
+        removed = main_boundary.violations(self.repo)
+        for rel in removed:
             path = self.repo / rel
             if path.is_dir():
                 shutil.rmtree(path)
-            else:
+            elif path.exists():
                 path.unlink()
+        if removed:
+            release_skill_dir = self.repo / ".workspace/skills/release"
+            if release_skill_dir.is_dir() and not any(release_skill_dir.iterdir()):
+                release_skill_dir.rmdir()
+            if ".workspace/skills/release/SKILL.md" in removed:
+                for doc in ("README.md", "docs/skills.md"):
+                    p = self.repo / doc
+                    lines = [line for line in osnorm.read_text(p).splitlines(keepends=True)
+                             if "skills/release/SKILL.md" not in line]
+                    osnorm.write_text(p, "".join(lines), newline="lf")
+            py = str(Path(sys.executable))
+            for cmd in (
+                [py, "-B", "scripts/skill_audit.py", "--sync-registry"],
+                [py, "-B", "scripts/policy_facts.py", "--write"],
+                [py, "-B", "scripts/mark_rules.py", "registry", "AGENT_RULES.md"],
+                [py, "-B", "scripts/docs_index.py", "build"],
+            ):
+                osnorm.run_text(cmd, cwd=self.repo, check=True, errors="replace")
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.name", "test")
         self.git("config", "user.email", "test@example.invalid")

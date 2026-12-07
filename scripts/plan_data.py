@@ -17,6 +17,10 @@ CUTOFF = "47e6791f2c7d1e0bac6f33c02b15af9d9c9505fb"
 LEGACY_LEDGER_SHA = "babb954ca9b002f545232d8f87c2bc152c09f5178331d007a08bc70459ad8473"
 SEATS = ["SOL", "GPT-SOL-6", "PRO"]
 WORK_ID = re.compile(r"\b[PECD][0-9]{1,3}\b")
+LEGACY_EPOCH = "legacy"
+EPOCH_REF = re.compile(
+    r"^R([1-9][0-9]*)@(legacy|(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$"
+)
 
 CRITERIA = (
     ("轮序", "全计划"), ("版本两制", "带版本轮次"), ("落地与账本双向对账", "落地轮次"),
@@ -63,6 +67,44 @@ def normalize(text):
 
 def work_key(token):
     return token[0], int(token[1:])
+
+
+def round_epoch(obj):
+    return obj.get("epoch") or LEGACY_EPOCH
+
+
+def round_key(obj):
+    return round_epoch(obj), obj["round"]
+
+
+def active_epoch(sequence):
+    return sequence.get("active_epoch") or LEGACY_EPOCH
+
+
+def format_round(round_no, epoch=None):
+    if not epoch or epoch == LEGACY_EPOCH:
+        return f"R{round_no}"
+    return f"R{round_no}@{epoch}"
+
+
+def parse_dep(dep, current_epoch=LEGACY_EPOCH):
+    if type(dep) is int:
+        return current_epoch, dep
+    match = EPOCH_REF.fullmatch(dep)
+    if not match:
+        raise ValueError(f"非法依赖引用 {dep!r}")
+    return match[2], int(match[1])
+
+
+def dep_sort_key(dep):
+    if type(dep) is int:
+        return 0, "", dep
+    epoch, number = parse_dep(dep)
+    return 1, epoch, number
+
+
+def semver_tuple(value):
+    return tuple(int(part) for part in value.split("."))
 
 
 def _validate(value, schema, definitions, path):
@@ -127,8 +169,8 @@ def _validate(value, schema, definitions, path):
         _validate(value, clause["then"], definitions, path)
 
 
-def schema_definitions():
-    return json.loads(SCHEMA.read_bytes())["$defs"]
+def schema_definitions(schema_path=None):
+    return json.loads((SCHEMA if schema_path is None else Path(schema_path)).read_bytes())["$defs"]
 
 def _text_lf(value, path):
     if isinstance(value, str) and "\r" in value:
@@ -145,11 +187,11 @@ def validate(data, kind, *, definitions=None, protected_prefix=True):
     defs = schema_definitions() if definitions is None else definitions
     _validate(data, defs[kind], defs, kind)
     if kind == "iteration":
-        _text_lf(data, f"R{data['round']}")
+        _text_lf(data, format_round(data["round"], data.get("epoch")))
     if kind == "ledger":
         for entry in data:
             if dev_version.is_per_release(entry):
-                _text_lf(entry, f"R{entry['round']}")
+                _text_lf(entry, format_round(entry["round"], entry.get("epoch")))
         dev_version.validate_versions(data)
         old = [entry for entry in data if not dev_version.is_per_release(entry)]
         if protected_prefix and digest(encode_json(old)) != LEGACY_LEDGER_SHA:
@@ -157,25 +199,61 @@ def validate(data, kind, *, definitions=None, protected_prefix=True):
         if [item["date"] for item in data] != sorted(item["date"] for item in data):
             raise ValueError("ledger dates must be chronological")
     elif kind == "sequence":
+        declared_epochs = []
+        for header in data.get("epochs", []):
+            _text_lf(header, f"epochs[{header['epoch']}]")
+            if header["epoch"] in declared_epochs:
+                raise ValueError(f"重复 epoch 头 {header['epoch']!r}")
+            if declared_epochs and semver_tuple(header["epoch"]) <= semver_tuple(declared_epochs[-1]):
+                raise ValueError(f"epoch 头未严格递增：{declared_epochs[-1]} -> {header['epoch']}")
+            declared_epochs.append(header["epoch"])
+        act = data.get("active_epoch")
+        if declared_epochs:
+            if act is None or act == LEGACY_EPOCH:
+                raise ValueError("已存在命名 epoch 时，active_epoch 不得缺失或回退到 legacy")
+            if act != declared_epochs[-1]:
+                raise ValueError(f"active_epoch {act!r} 必须等于 epochs 末项")
+        elif act is not None and act != LEGACY_EPOCH:
+            raise ValueError(f"active_epoch {act!r} 未在 epochs 中登记")
+        epoch_rank = {LEGACY_EPOCH: -1, **{ep: idx for idx, ep in enumerate(declared_epochs)}}
+        max_rank = -1
+        effective_active = active_epoch(data)
         for row in data["rounds"]:
-            _text_lf(row, f"R{row['round']}")
+            ep = round_epoch(row)
+            label = format_round(row["round"], row.get("epoch"))
+            _text_lf(row, label)
+            if ep != LEGACY_EPOCH and ep not in declared_epochs:
+                raise ValueError(f"{label}: epoch {ep!r} 未在 epochs 中登记")
+            rank = epoch_rank[ep]
+            if rank < max_rank:
+                raise ValueError(f"{label}: epoch {ep!r} 顺序倒置或已关闭不得回开")
+            max_rank = rank
+            if row["status"] == "planned" and ep != effective_active:
+                raise ValueError(f"{label}: planned 轮次只能排入当前 active_epoch ({effective_active})")
             if len({row[key] is None for key in ("version", "dev_seq", "policy_version")}) != 1:
-                raise ValueError(f"R{row['round']}: incomplete version assignment")
+                raise ValueError(f"{label}: incomplete version assignment")
+            if ep != LEGACY_EPOCH and row["version"] is not None:
+                if row["policy_version"] != ep or row["dev_seq"] != row["round"]:
+                    raise ValueError(f"{label}: epoch 轮次须满足 policy_version==epoch 且 dev_seq==round")
             if row["worklist_refs"] != sorted(row["worklist_refs"], key=work_key):
-                raise ValueError(f"R{row['round']}: worklist_refs order")
+                raise ValueError(f"{label}: worklist_refs order")
             if len({work_key(ref) for ref in row["worklist_refs"]}) != len(row["worklist_refs"]):
-                raise ValueError(f"R{row['round']}: conflicting worklist ID spellings")
-            if row["depends_on"] != sorted(row["depends_on"]):
-                raise ValueError(f"R{row['round']}: depends_on order")
+                raise ValueError(f"{label}: conflicting worklist ID spellings")
+            if row["depends_on"] != sorted(row["depends_on"], key=dep_sort_key):
+                raise ValueError(f"{label}: depends_on order")
+            resolved_deps = [parse_dep(dep, ep) for dep in row["depends_on"]]
+            if len(set(resolved_deps)) != len(resolved_deps):
+                raise ValueError(f"{label}: duplicate dependency target")
             if (row["review"] or {}).get("kind") in ("historical-s9-seats", "seats"):
                 if row["review"]["verified_by"] != SEATS:
-                    raise ValueError(f"R{row['round']}: review seat order")
+                    raise ValueError(f"{label}: review seat order")
     elif kind == "iteration":
+        label = format_round(data["round"], data.get("epoch"))
         attempts = data["attempts"]
         if [it["it"] for it in attempts] != list(range(1, len(attempts) + 1)):
-            raise ValueError(f"R{data['round']}: it must be consecutive from 1")
+            raise ValueError(f"{label}: it must be consecutive from 1")
         if [it["date"] for it in attempts] != sorted(it["date"] for it in attempts):
-            raise ValueError(f"R{data['round']}: iteration dates must be chronological")
+            raise ValueError(f"{label}: iteration dates must be chronological")
     elif kind == "worklist":
         _text_lf(data, "worklist")
         items = data["items"]
@@ -203,15 +281,23 @@ def validate(data, kind, *, definitions=None, protected_prefix=True):
     return data
 
 
-def load(path, kind):
+def load(path, kind, *, definitions=None):
     try:
-        return validate(parse(path.read_bytes()), kind)
+        return validate(parse(path.read_bytes()), kind, definitions=definitions)
     except (ValueError, OSError) as exc:
         raise ValueError(f"{path}: {exc}") from exc
 
 
-def iteration_view(number):
-    return f"{ITERATIONS}/views/R{number}.md"
+def iteration_relpath(number, epoch=None):
+    if not epoch or epoch == LEGACY_EPOCH:
+        return f"{ITERATIONS}/R{number}.json"
+    return f"{ITERATIONS}/{epoch}/R{number}.json"
+
+
+def iteration_view(number, epoch=None):
+    if not epoch or epoch == LEGACY_EPOCH:
+        return f"{ITERATIONS}/views/R{number}.md"
+    return f"{ITERATIONS}/views/{epoch}/R{number}.md"
 
 
 def _value(value):
@@ -236,25 +322,41 @@ def _fields(row, markdown=()):
 
 def render_sequence(data):
     validate(data, "sequence")
+    act = active_epoch(data)
+    epochs = data.get("epochs", [])
     lines = ["# SEQUENCE — 交付顺序与版本号", "", "生成视图，权威源为 `.workspace/SEQUENCE.json`。迁移前原件位于截点 Git blob。",
-             "", f"schema_version: {data['schema_version']}", "", "## 0. 文件归属", "",
+             "", f"schema_version: {data['schema_version']}",
+             f"active_epoch: {act}",
+             f"epochs: {len(epochs)}" if epochs else "epochs: `[]`",
+             "", "## 0. 文件归属", "",
              "**边界**：`README_DEV.md`、`CHANGELOG_DEV.md` 与 `.workspace/release_dev.json` 均不在 `TEMPLATE_FILES` 清单内，只存在于 dev 分支。",
              "", "`SEQUENCE.md`、`.workspace/SEQUENCE.json` 与 `.workspace/iterations/` 不在 `TEMPLATE_FILES`。",
              "", "## 1. 已落地（landed）", ""]
+    if epochs:
+        lines[-3:-3] = [
+            "", "### 0.1 Epoch 记录", "",
+            "| epoch | started_at | from_release | note |",
+            "|---|---|---|---|",
+            *[f"| {_cell(h['epoch'])} | {_cell(h['started_at'])} | {_cell(h['from_release'] or 'null')} | {_cell(h['note'])} |"
+              for h in epochs],
+        ]
     rows = data["rounds"]
     lines += [f"rounds: {len(rows)}" if rows else "rounds: `[]`", ""]
-    keys = list(schema_definitions()["round"]["required"])
+    keys = ["epoch", *schema_definitions()["round"]["required"]]
     lines += ["| " + " | ".join(keys) + " |", "|" + "---|" * len(keys)]
     for row in rows:
         if row["status"] != "planned":
-            fields = [_cell(row[key] if type(row[key]) is str and row[key] else _value(row[key]))
+            values = {**row, "epoch": round_epoch(row)}
+            fields = [_cell(values[key] if type(values[key]) is str and values[key] else _value(values[key]))
                       for key in keys]
             lines.append("| " + " | ".join(fields) + " |")
     lines += ["", "## 2. 计划（planned）"]
     for row in rows:
         if row["status"] == "planned":
-            lines += ["", f"### R{row['round']} · `{row['version'] or '未设置'}`", "",
-                      _fields({key: row[key] for key in keys}, ("scope", "criteria", "risk", "note"))]
+            label = format_round(row["round"], row.get("epoch"))
+            values = {**row, "epoch": round_epoch(row)}
+            lines += ["", f"### {label} · `{row['version'] or '未设置'}`", "",
+                      _fields({key: values[key] for key in keys}, ("scope", "criteria", "risk", "note"))]
     lines += ["", "## 4. 机械校验判据", "", "| 判据 | 摘要 | 适用域 |", "|---|---|---|"]
     lines += [f"| S{index} | {name} | {domain} |"
               for index, (name, domain) in enumerate(CRITERIA, 1)]
@@ -267,27 +369,34 @@ def render_sequence(data):
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def render_ledger(data):
-    validate(data, "ledger")
+def render_ledger(data, *, definitions=None):
+    defs = schema_definitions() if definitions is None else definitions
+    validate(data, "ledger", definitions=defs)
     lines = ["# CHANGELOG_DEV — dev 迭代记录", "",
              "由 `.workspace/release_dev.json` 生成。"]
-    keys = sorted(set(schema_definitions()["legacyLedgerEntry"]["properties"]) |
-                  set(schema_definitions()["newLedgerEntry"]["properties"]))
+    keys = sorted(set(defs["legacyLedgerEntry"]["properties"]) |
+                  set(defs["newLedgerEntry"]["properties"]))
     for entry in reversed(data):
-        lines += ["", f"## {entry['version']}（{entry['date']}，R{entry['round']}）", "",
+        label = format_round(entry["round"], entry.get("epoch"))
+        lines += ["", f"## {entry['version']}（{entry['date']}，{label}）", "",
                   normalize(entry["summary"])]
     lines += ["", "## 账本字段", ""]
     for entry in reversed(data):
-        lines += [f"### R{entry['round']}", "", "- **summary** 同上对应版本正文", "",
-                  _fields({key: entry.get(key) for key in keys if key != "summary"}), ""]
+        label = format_round(entry["round"], entry.get("epoch"))
+        entry_keys = [key for key in keys if key != "summary" and (key != "epoch" or "epoch" in entry)]
+        lines += [f"### {label}", "", "- **summary** 同上对应版本正文", "",
+                  _fields({key: entry.get(key) for key in entry_keys}), ""]
     lines.pop()
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
 def render_iteration(data):
     validate(data, "iteration")
-    lines = [f"# R{data['round']} 迭代日志", "",
-             _fields({key: data[key] for key in ("schema_version", "round", "context")}, ("context",))]
+    label = format_round(data["round"], data.get("epoch"))
+    header = {"schema_version": data["schema_version"], "round": data["round"],
+              "epoch": round_epoch(data), "context": data["context"]}
+    lines = [f"# {label} 迭代日志", "",
+             _fields(header, ("context",))]
     lines += ["", f"attempts: {len(data['attempts'])}" if data["attempts"] else "attempts: `[]`"]
     keys = schema_definitions()["attempt"]["required"]
     for attempt in data["attempts"]:

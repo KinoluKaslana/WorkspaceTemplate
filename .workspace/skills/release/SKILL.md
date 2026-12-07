@@ -1,7 +1,7 @@
 ---
 name: release
 description: "Use when any request asks to raise the policy version, create a release tag, publish WorkspaceTemplate, or record a dev iteration version (NN.X.Y.Z). 任何升政策版本、打 tag、发版、记 dev 四段版本的请求都必须使用。"
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Release — 模板发版机械闭环
@@ -9,6 +9,7 @@ version: 1.1.0
 ## 职责边界
 
 - **归本 skill**：政策版本、CHANGELOG、bootstrap、生成物、账本和 tag 的顺序化发布。
+- **维护者边界**：本 skill 属于 **dev-only 模板维护者流程**，不进入 `TEMPLATE_FILES`，不向用户实例分发；`main` 发布态必须移除本文件（由 `main_boundary.py` 守卫）。
 - **不归**：push 与实例同步；二者由人工在本地事务全绿后执行。
 - **不动**：remote、分支和提交历史；脚本绝不 push。
 
@@ -45,19 +46,34 @@ git push origin HEAD && git push origin vX.Y.Z
 
 ## dev 发版（四段版本）
 
-R53 及以前的八条账本保留全局轮次作为版本首段。从 R54 起，版本首段按政策版本独立计数，换版重置为 1。
-全局轮次独立递增，决定计划条目与迭代日志路径。
+R44–R56 属于 `legacy` epoch（不回填 `epoch` 字段；R44–R53 保留全局轮次为版本首段，R54–R56 按政策版本重置 `dev_seq`）。
+R56（`1.3.8.4`）占用 `3.8.4`，故 `3.8.4` 不得开启为命名 epoch；待 R56 合入 `main` 发布更高正式版本（如 `3.8.5`）并选择性同步回 `dev` 后，每个新 `epoch` 等于当前正式政策版本 `X.Y.Z`（严格高于既有已占用政策版本），轮次在 epoch 内从 `1` 起连续编号（`R1@X.Y.Z` ↔ `1.X.Y.Z`、`R2@X.Y.Z` ↔ `2.X.Y.Z`），迭代日志位于 `.workspace/iterations/<epoch>/R<n>.json`（视图位于 `.workspace/iterations/views/<epoch>/R<n>.md`）。
 
 ```bash
-python3 scripts/release.py --dev --round 54 --dry-run
-python3 scripts/release.py --dev --round 54 --apply --product-commit <完整产品提交SHA> --summary "…"
-python3 scripts/release.py --dev --verify --round 54
+python3 scripts/release.py --dev --round <轮次> [--epoch <X.Y.Z>] --dry-run
+python3 scripts/release.py --dev --round <轮次> [--epoch <X.Y.Z>] --apply --product-commit <完整产品提交SHA> --summary "…"
+python3 scripts/release.py --dev --verify --round <轮次> [--epoch <X.Y.Z>]
 ```
 
 apply 读取计划内评审记录，冻结同轮迭代 JSON 的节数与整轮摘要，写权威计划和账本并生成视图。
 中断后可用 `--dev --recover` 校验备份并恢复前态。
-`--dev --verify` 用与 `check_all` 相同的版本对应检查核对 R54。切换前用
-`plan_cutover.py --check --worklist <旧WORKLIST.md>` 重放迁移和影子对照。
+`--dev --verify` 用与 `check_all` 相同的版本对应检查核对目标轮次（未传 `--epoch` 时默认取 `SEQUENCE.json` 的 `active_epoch`）。
+
+## main 发布后同步 dev（禁止 `git merge main`）与 epoch 启动
+
+`main` 正式发布（CI 绿 + tag + push）后，回 `dev` 开启下一阶段必须按以下顺序执行，**禁止 `git merge main`**（防止将 `main` 删除 dev-only 文件的提交引入 `dev` 祖先，触发 S13 红灯）：
+
+1. 选择性同步 `main` 的发布元数据到 `dev`：`AGENT_RULES.md` 政策头、`CHANGELOG.md`、`.workspace/bootstrap.json`、`.workspace/releases.json` 以及必要的 `main` 边界/生成物同步，完整保留全部 dev-only 文件。
+2. 运行 `python3 scripts/policy_facts.py --write`、`python3 scripts/mark_rules.py registry AGENT_RULES.md`、`python3 scripts/docs_index.py build` 刷新派生文件。
+3. 确认上一 epoch 已无未落地 `planned` 轮次后，执行 epoch 启动脚本（先 `--dry-run`，再 `--apply`）：
+
+```bash
+python3 scripts/epoch_start.py --epoch X.Y.Z --note "承接 vX.Y.Z 发布" --dry-run
+python3 scripts/epoch_start.py --epoch X.Y.Z --note "承接 vX.Y.Z 发布" --apply
+```
+
+`epoch_start.py` 只在 `.workspace/SEQUENCE.json` 写入 `active_epoch` 与新 epoch 头并重建 `SEQUENCE.md`，**不自动创建空 `R1` planned 占位**；新任务仍按 `README_DEV.md` 从 `WORKLIST` 分流排期后再建 `R1@X.Y.Z`。
+`epoch_start.py` 写盘前会用 `release_dev.json` 预检首轮 `1.<epoch>` 不重号且严格高于既有轮次已占用的最高政策版本（例如 R56 落地后直接跑 `--epoch 3.8.4` 会被拒绝）。
 
 ## 发版前 dev/main 对账（5 项，逐条跑，任一不成立就不发）
 
@@ -81,7 +97,7 @@ apply 读取计划内评审记录，冻结同轮迭代 JSON 的节数与整轮�
 ```bash
 .venv/bin/python -B scripts/release.py --verify  # 期望 exit 0
 .venv/bin/python -B scripts/release.py --list    # 期望末条版本等于政策头
-.venv/bin/python -B scripts/release.py --dev --verify --round 54
+.venv/bin/python -B scripts/release.py --dev --verify --round <轮次> [--epoch <X.Y.Z>]
 ```
 
 ## 维护

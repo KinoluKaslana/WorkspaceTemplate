@@ -105,12 +105,19 @@ class CheckAllFixRecheck(unittest.TestCase):
             shutil.copytree(ROOT, root, ignore=_COPY_IGNORE, symlinks=True)
             # 派生实例按正式分发边界收文件，sequence 应声明式 SKIP。
             from main_boundary import violations
-            for rel in violations(root):
+            removed = violations(root)
+            for rel in removed:
                 path = root / rel
                 if path.is_dir():
                     shutil.rmtree(path)
-                else:
+                elif path.exists():
                     path.unlink()
+            if ".workspace/skills/release/SKILL.md" in removed:
+                rel_dir = root / ".workspace" / "skills" / "release"
+                if rel_dir.is_dir() and not any(rel_dir.iterdir()):
+                    rel_dir.rmdir()
+                sync = _run(root / "scripts" / "skill_audit.py", "--sync-registry", cwd=root)
+                self.assertEqual(sync.returncode, 0, sync.stdout + sync.stderr)
             _, findings = pf.write_blocks(root)
             self.assertFalse(findings, findings)
             script = root / "scripts" / "check_all.py"

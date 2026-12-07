@@ -3,6 +3,8 @@
 生成视图，权威源为 `.workspace/SEQUENCE.json`。迁移前原件位于截点 Git blob。
 
 schema_version: 1
+active_epoch: legacy
+epochs: `[]`
 
 ## 0. 文件归属
 
@@ -12,23 +14,61 @@ schema_version: 1
 
 ## 1. 已落地（landed）
 
-rounds: 11
+rounds: 12
 
-| round | status | version | dev_seq | policy_version | scope | worklist_refs | depends_on | criteria | risk | commit | review | note |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 44 | landed | 44.3.8.0 | 44 | 3.8.0 | R35–R44 全集（见 `CHANGELOG_DEV.md` §1–§10） | [] | [] | "" | "" | e3ec3a58507f08712c719710225719d7e5060b19 | {"kind": "historical-s9-legacy", "legacy_cell": "`legacy`（机制建立前，未做轮次级三席确认；R44a 为双修复席产出 + 控制席复验）", "reason": "首条 dev 版本；同时承接原 `CHANGELOG.md` 的 `## Unreleased`"} | 首条 dev 版本；同时承接原 `CHANGELOG.md` 的 `## Unreleased` |
-| 45 | landed-no-ledger | null | null | null | dev 四段版本机制本身（`release.py --dev`、双账本、`policy_facts` dev 判据） | [] | [] | "" | "" | f0ed3fd7701f4346807ddfdc1c6186ec286ae369 | {"kind": "historical-s9-legacy", "legacy_cell": "`legacy`（机制建立前；本副本以完整树基线提交为 git 对象锚）", "reason": "机制轮不单独占版本号：它写的正是 `44.3.8.0` 这一条"} | 机制轮不单独占版本号：它写的正是 `44.3.8.0` 这一条 |
-| 46 | landed | 46.3.8.0 | 46 | 3.8.0 | R46 计划互校机制：S1–S13（R46a–R46g；含 S12 迭代日志冻结锚、S13 §1 行冻结与建前改写白名单、放行 WARN） | [] | [] | "" | "" | 0d3185d8416b8f8b5cf2467d5f6a85910a14a92d | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-24", "notes": "", "verdict": "pass", "verified_at": "2026-11-24", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代粒度机制：每轮一次尝试一节（it1–it7）；v54 三席唯一必修已修 `0d3185d` + v54b 复核通过 |
-| 47 | landed | 47.3.8.0 | 47 | 3.8.0 | stdio 三件套（R4 归零）：osnorm read_stdin_text/emit_stdout/emit_stderr、OSNORM_API 3、hook.py 收敛、entries 归零 | [] | [] | "" | "" | a6e86201b17104572452ae5baad196aa45075c2c | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass-with-notes verified_at=2026-11-25 notes=候选②冷启动可于定位前拒非法字节，已装载时由 strict 拒，两条路径都 deny；真 Windows ①②④ 原生复跑全过", "notes": "候选②冷启动可于定位前拒非法字节，已装载时由 strict 拒，两条路径都 deny", "verdict": "pass-with-notes", "verified_at": "2026-11-25", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it3（R46f 机制） |
-| 48 | landed | 48.3.8.0 | 48 | 3.8.0 | R5 迁移前置（只建判据不改调用点）：比较基准统一开关、sidecar 三段兼容读、gate_key oracle 四条、12 条 a 类 subdomain、expires=R39 过期判定、C5/C8 收敛 | ["C5", "C8"] | [] | "" | "" | 949b470ab6b414fe929ab2adad87a45f3618e91f | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass-with-notes verified_at=2026-11-25 notes=SOL 必修 illegal 子例已由二修席补入，三态配方验证；S7 三条 commit:null 为基线遗留", "notes": "SOL 必修 illegal 子例已由二修席补入，三态配方验证", "verdict": "pass-with-notes", "verified_at": "2026-11-25", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it4（R46f 机制） |
-| 49 | landed | 49.3.8.0 | 49 | 3.8.0 | R5 语义迁移（账本归零）：15 处迁移（12 normpath_join→交换形态 + 3 relpath_sep_key→新键）、逐项删 structural、比较两侧统一口径、wtarget 无盘契约 | [] | [] | "" | "" | 20ef01cf29c6766ed54087d4b8dc51e6839e49a3 | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-26 notes=真 Windows SidecarCompatR48 10/10，双端键集合 11 项逐字相同；二修为测试层自适应（零产品代码）", "notes": "真 Windows SidecarCompatR48 10/10，双端键集合 11 项逐字相同", "verdict": "pass", "verified_at": "2026-11-26", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it3（R46f 机制） |
-| 50 | landed | 50.3.8.0 | 50 | 3.8.0 | 真机闭环+治理单源：C6 Windows 五项复验、C10 dsh 双证（glob 修复）、C2 bootstrap.gate 化石块可恢复迁移、C3/C4/C7/C9 治理收敛 | ["C2", "C3", "C4", "C6", "C7", "C9", "C10"] | [] | "" | "" | b1a6e023d99050339b1633925b85c682f67eac55 | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-26 notes=Windows 原生五项+GBK 字节一致复跑，dsh 双证与 Windows 原生 dsh 端到端，三端对照一致，证据归档 ~/.cache/seat-logs/r50-50.3.8.0/", "notes": "Windows 原生五项+GBK 字节一致复跑，dsh 双证与 Windows 原生 dsh 端到端，三端对照一致，证据归档 ~/.cache/seat-logs/r50-50.3.8.0/", "verdict": "pass", "verified_at": "2026-11-26", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it4（R46f 机制） |
-| 51 | landed | 51.3.8.0 | 51 | 3.8.0 | 闸门转 blocking（空白名单）：新增违规直接红且逐处定位、allowlist 空白名单、抬 baseline 不可解红 | [] | [] | "" | "" | ee02480977105735011fd7bcff84b0b39d7b2394 | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass-with-notes verified_at=2026-11-27 notes=v60/v61/v62/v63 四轮核验+Astra 完备性审查四必修闭环，Windows 原生复跑，守护链边界随裁决入账", "notes": "v60/v61/v62/v63 四轮核验+Astra 完备性审查四必修闭环，Windows 原生复跑，守护链边界随裁决入账", "verdict": "pass-with-notes", "verified_at": "2026-11-27", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it6（R46f 机制） |
-| 53 | landed | 53.3.8.2 | 53 | 3.8.2 | R53 hotfix：Windows CI 六红归零——no-git 夹具 onexc、gitignore 恒 LF、原子写写侧预算、S5 双拼写、8.3 短名四修、hooks 九项断言对齐 | [] | [] | "" | "" | 0df25f3d4eb6f4a6e2af55d5d7e96d795ddd4fc2 | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-28 notes=取版=修补后取 flash；热修锚 dfeca8b、二修 0df25f3；Windows 3.12 同配置全量留 CI 验收", "notes": "取版=修补后取 flash", "verdict": "pass", "verified_at": "2026-11-28", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it4（R46f 机制） |
-| 54 | landed | 1.3.8.2 | 1 | 3.8.2 | 按用户裁决 v4 一次切换 SEQUENCE、WORKLIST、dev 账本与迭代日志。S1–S13 读取结构化数据，R45 行级例外只在迁移封存中留证。新增 R54 dev 版本对应和 dev/main 边界。 | [] | [53] | 独立重建迁移封存与旧检查器完整影子报告；全父首次入账、整轮冻结和全历史落地整值校验；核验 R54=1.3.8.2、拒绝 54.3.8.2、main 路径泄漏判红，以及四视图可重生和整体回退。全量 tests/hooks/check_all 通过。 | 四文件在同一变更切换。通过截点重放、权威源与视图字节对账及同仓整体回退复验。 | c4763eca8159ed9ce96c9337518f2071e72fa0dd | {"kind": "seats", "notes": "复核席1号 SOL / 复核席2号 deepseek-flash（兼容键 GPT-SOL-6）/ 复核席3号 PRO：P0.4b 必修 0；测试夹具隔离修复，pre/post 685 通过；main 清理与 docs 残留为发布前置。", "verdict": "pass-with-notes", "verified_at": "2026-12-06", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 用户 2026-12-05 裁决 v4。R54=1.3.8.2（round=54、dev_seq=1）；切换同批从 TEMPLATE_FILES 摘除 CHANGELOG_DEV.md 和 .workspace/release_dev.json（R43 哈希锚口径改为 dev Git 证据）；保留旧 WORKLIST 附件供迁移与影子重放。 |
-| 55 | landed | 1.3.8.3 | 1 | 3.8.3 | P7：dev 同步 3.8.3、版本校准与开发指南。 | ["P7"] | [54] | check_all、两种 WORKLIST 输入、dev 版本对账与完整测试通过。 | 选择性同步需要在保留 dev 历史的前提下重新生成发布元数据。 | 64fb9e634d9f79d27e0cc538bd38533fb4708030 | {"kind": "seats", "notes": "复核席1号 SOL pass / 复核席2号 deepseek-flash（兼容键 GPT-SOL-6）pass-with-notes / 复核席3号 PRO pass-with-notes：R55a2 必修 0；README_DEV 终态 archived、WORKLIST JSON/MD 成对纪律；无 epoch/release skill 删除。", "verdict": "pass-with-notes", "verified_at": "2026-12-07", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R55a。epoch、release skill 边界和 main 3.8.4 迁至 R56。 |
+| epoch | round | status | version | dev_seq | policy_version | scope | worklist_refs | depends_on | criteria | risk | commit | review | note |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| legacy | 44 | landed | 44.3.8.0 | 44 | 3.8.0 | R35–R44 全集（见 `CHANGELOG_DEV.md` §1–§10） | [] | [] | "" | "" | e3ec3a58507f08712c719710225719d7e5060b19 | {"kind": "historical-s9-legacy", "legacy_cell": "`legacy`（机制建立前，未做轮次级三席确认；R44a 为双修复席产出 + 控制席复验）", "reason": "首条 dev 版本；同时承接原 `CHANGELOG.md` 的 `## Unreleased`"} | 首条 dev 版本；同时承接原 `CHANGELOG.md` 的 `## Unreleased` |
+| legacy | 45 | landed-no-ledger | null | null | null | dev 四段版本机制本身（`release.py --dev`、双账本、`policy_facts` dev 判据） | [] | [] | "" | "" | f0ed3fd7701f4346807ddfdc1c6186ec286ae369 | {"kind": "historical-s9-legacy", "legacy_cell": "`legacy`（机制建立前；本副本以完整树基线提交为 git 对象锚）", "reason": "机制轮不单独占版本号：它写的正是 `44.3.8.0` 这一条"} | 机制轮不单独占版本号：它写的正是 `44.3.8.0` 这一条 |
+| legacy | 46 | landed | 46.3.8.0 | 46 | 3.8.0 | R46 计划互校机制：S1–S13（R46a–R46g；含 S12 迭代日志冻结锚、S13 §1 行冻结与建前改写白名单、放行 WARN） | [] | [] | "" | "" | 0d3185d8416b8f8b5cf2467d5f6a85910a14a92d | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-24", "notes": "", "verdict": "pass", "verified_at": "2026-11-24", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代粒度机制：每轮一次尝试一节（it1–it7）；v54 三席唯一必修已修 `0d3185d` + v54b 复核通过 |
+| legacy | 47 | landed | 47.3.8.0 | 47 | 3.8.0 | stdio 三件套（R4 归零）：osnorm read_stdin_text/emit_stdout/emit_stderr、OSNORM_API 3、hook.py 收敛、entries 归零 | [] | [] | "" | "" | a6e86201b17104572452ae5baad196aa45075c2c | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass-with-notes verified_at=2026-11-25 notes=候选②冷启动可于定位前拒非法字节，已装载时由 strict 拒，两条路径都 deny；真 Windows ①②④ 原生复跑全过", "notes": "候选②冷启动可于定位前拒非法字节，已装载时由 strict 拒，两条路径都 deny", "verdict": "pass-with-notes", "verified_at": "2026-11-25", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it3（R46f 机制） |
+| legacy | 48 | landed | 48.3.8.0 | 48 | 3.8.0 | R5 迁移前置（只建判据不改调用点）：比较基准统一开关、sidecar 三段兼容读、gate_key oracle 四条、12 条 a 类 subdomain、expires=R39 过期判定、C5/C8 收敛 | ["C5", "C8"] | [] | "" | "" | 949b470ab6b414fe929ab2adad87a45f3618e91f | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass-with-notes verified_at=2026-11-25 notes=SOL 必修 illegal 子例已由二修席补入，三态配方验证；S7 三条 commit:null 为基线遗留", "notes": "SOL 必修 illegal 子例已由二修席补入，三态配方验证", "verdict": "pass-with-notes", "verified_at": "2026-11-25", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it4（R46f 机制） |
+| legacy | 49 | landed | 49.3.8.0 | 49 | 3.8.0 | R5 语义迁移（账本归零）：15 处迁移（12 normpath_join→交换形态 + 3 relpath_sep_key→新键）、逐项删 structural、比较两侧统一口径、wtarget 无盘契约 | [] | [] | "" | "" | 20ef01cf29c6766ed54087d4b8dc51e6839e49a3 | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-26 notes=真 Windows SidecarCompatR48 10/10，双端键集合 11 项逐字相同；二修为测试层自适应（零产品代码）", "notes": "真 Windows SidecarCompatR48 10/10，双端键集合 11 项逐字相同", "verdict": "pass", "verified_at": "2026-11-26", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it3（R46f 机制） |
+| legacy | 50 | landed | 50.3.8.0 | 50 | 3.8.0 | 真机闭环+治理单源：C6 Windows 五项复验、C10 dsh 双证（glob 修复）、C2 bootstrap.gate 化石块可恢复迁移、C3/C4/C7/C9 治理收敛 | ["C2", "C3", "C4", "C6", "C7", "C9", "C10"] | [] | "" | "" | b1a6e023d99050339b1633925b85c682f67eac55 | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-26 notes=Windows 原生五项+GBK 字节一致复跑，dsh 双证与 Windows 原生 dsh 端到端，三端对照一致，证据归档 ~/.cache/seat-logs/r50-50.3.8.0/", "notes": "Windows 原生五项+GBK 字节一致复跑，dsh 双证与 Windows 原生 dsh 端到端，三端对照一致，证据归档 ~/.cache/seat-logs/r50-50.3.8.0/", "verdict": "pass", "verified_at": "2026-11-26", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it4（R46f 机制） |
+| legacy | 51 | landed | 51.3.8.0 | 51 | 3.8.0 | 闸门转 blocking（空白名单）：新增违规直接红且逐处定位、allowlist 空白名单、抬 baseline 不可解红 | [] | [] | "" | "" | ee02480977105735011fd7bcff84b0b39d7b2394 | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass-with-notes verified_at=2026-11-27 notes=v60/v61/v62/v63 四轮核验+Astra 完备性审查四必修闭环，Windows 原生复跑，守护链边界随裁决入账", "notes": "v60/v61/v62/v63 四轮核验+Astra 完备性审查四必修闭环，Windows 原生复跑，守护链边界随裁决入账", "verdict": "pass-with-notes", "verified_at": "2026-11-27", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it6（R46f 机制） |
+| legacy | 53 | landed | 53.3.8.2 | 53 | 3.8.2 | R53 hotfix：Windows CI 六红归零——no-git 夹具 onexc、gitignore 恒 LF、原子写写侧预算、S5 双拼写、8.3 短名四修、hooks 九项断言对齐 | [] | [] | "" | "" | 0df25f3d4eb6f4a6e2af55d5d7e96d795ddd4fc2 | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-28 notes=取版=修补后取 flash；热修锚 dfeca8b、二修 0df25f3；Windows 3.12 同配置全量留 CI 验收", "notes": "取版=修补后取 flash", "verdict": "pass", "verified_at": "2026-11-28", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it4（R46f 机制） |
+| legacy | 54 | landed | 1.3.8.2 | 1 | 3.8.2 | 按用户裁决 v4 一次切换 SEQUENCE、WORKLIST、dev 账本与迭代日志。S1–S13 读取结构化数据，R45 行级例外只在迁移封存中留证。新增 R54 dev 版本对应和 dev/main 边界。 | [] | [53] | 独立重建迁移封存与旧检查器完整影子报告；全父首次入账、整轮冻结和全历史落地整值校验；核验 R54=1.3.8.2、拒绝 54.3.8.2、main 路径泄漏判红，以及四视图可重生和整体回退。全量 tests/hooks/check_all 通过。 | 四文件在同一变更切换。通过截点重放、权威源与视图字节对账及同仓整体回退复验。 | c4763eca8159ed9ce96c9337518f2071e72fa0dd | {"kind": "seats", "notes": "复核席1号 SOL / 复核席2号 deepseek-flash（兼容键 GPT-SOL-6）/ 复核席3号 PRO：P0.4b 必修 0；测试夹具隔离修复，pre/post 685 通过；main 清理与 docs 残留为发布前置。", "verdict": "pass-with-notes", "verified_at": "2026-12-06", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 用户 2026-12-05 裁决 v4。R54=1.3.8.2（round=54、dev_seq=1）；切换同批从 TEMPLATE_FILES 摘除 CHANGELOG_DEV.md 和 .workspace/release_dev.json（R43 哈希锚口径改为 dev Git 证据）；保留旧 WORKLIST 附件供迁移与影子重放。 |
+| legacy | 55 | landed | 1.3.8.3 | 1 | 3.8.3 | P7：dev 同步 3.8.3、版本校准与开发指南。 | ["P7"] | [54] | check_all、两种 WORKLIST 输入、dev 版本对账与完整测试通过。 | 选择性同步需要在保留 dev 历史的前提下重新生成发布元数据。 | 64fb9e634d9f79d27e0cc538bd38533fb4708030 | {"kind": "seats", "notes": "复核席1号 SOL pass / 复核席2号 deepseek-flash（兼容键 GPT-SOL-6）pass-with-notes / 复核席3号 PRO pass-with-notes：R55a2 必修 0；README_DEV 终态 archived、WORKLIST JSON/MD 成对纪律；无 epoch/release skill 删除。", "verdict": "pass-with-notes", "verified_at": "2026-12-07", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R55a。epoch、release skill 边界和 main 3.8.4 迁至 R56。 |
 
 ## 2. 计划（planned）
+
+### R56 · `1.3.8.4`
+
+- **epoch** `"legacy"`
+
+- **round** `56`
+
+- **status** `"planned"`
+
+- **version** `"1.3.8.4"`
+
+- **dev_seq** `1`
+
+- **policy_version** `"3.8.4"`
+
+**scope**
+
+P8：3.8.4 基线选择性同步、SEQUENCE/iterations/ledger/S1–S13 epoch 重构、epoch_start.py 与 dev-only/main 边界加固。
+
+- **worklist_refs** `["P8"]`
+
+- **depends_on** `[55]`
+
+**criteria**
+
+dev 选择性同步 3.8.4（不 merge main）；单文件 SEQUENCE + 可选 epoch 字段且不改写 R44–R55 既有对象；iterations 新 epoch 落 <epoch>/R<n>.json；epoch_start.py 只写 epoch 头；S1–S13、dev_version、release --dev、main_boundary 与全量 tests/hooks/check_all 全绿。
+
+**risk**
+
+历史 R44–R55 落地对象与 CHANGELOG_DEV 字节受全父 S7/S8/S12/S13 冻结锚保护，须保持省略 epoch 时渲染与校验零破坏。
+
+- **commit** `null`
+
+- **review** `null`
+
+**note**
+
+R56（P8）：R56a/R56b/R56c 分段实现，共用一个 1.3.8.4 账本；R56 发布后下一 epoch 从 R1@<policy> 起步。
 
 ## 4. 机械校验判据
 

@@ -194,6 +194,8 @@ class MainBoundary(unittest.TestCase):
             self.assertEqual(clean.returncode, 0, clean.stdout)
             self.assertIn("PASS main_boundary", clean.stdout)
             for rel in (".workspace/iterations/R54.json", "scripts/plan_future.py",
+                        "scripts/epoch_start.py", ".workspace/skills/release/SKILL.md",
+                        "WORKLIST.json", "WORKLIST.md",
                         "CHANGELOG_DEV.md", ".workspace/release_dev.json", "README_DEV.md"):
                 path = root / rel
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -201,6 +203,8 @@ class MainBoundary(unittest.TestCase):
             dirty = osnorm.run_text(command)
             self.assertEqual(dirty.returncode, 1, dirty.stdout)
             for rel in (".workspace/iterations", "scripts/plan_future.py",
+                        "scripts/epoch_start.py", ".workspace/skills/release/SKILL.md",
+                        "WORKLIST.json", "WORKLIST.md",
                         "CHANGELOG_DEV.md", ".workspace/release_dev.json", "README_DEV.md"):
                 self.assertIn(rel, dirty.stdout)
             osnorm.run_text(["git", "-C", str(root), "symbolic-ref", "HEAD", "refs/heads/dev"], check=True)

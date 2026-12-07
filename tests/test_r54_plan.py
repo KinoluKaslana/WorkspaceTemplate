@@ -14,6 +14,7 @@ HISTORY_ROOT = Path(os.environ.get("R54_TEST_HISTORY", ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import dev_version
+import epoch_start
 import osnorm
 import plan_check
 import plan_cutover
@@ -29,28 +30,38 @@ def review():
             "verdict": "pass", "notes": ""}
 
 
-def planned(number, version):
+def planned(number, version, *, epoch=None, depends_on=None):
     seq, suffix = version.split(".", 1)
-    return dict(round=number, status="planned", version=version, dev_seq=int(seq),
-                policy_version=suffix, scope="中文 | 反斜线 \\", worklist_refs=[],
-                depends_on=[53], criteria="围栏\n\n```md\n## 3.8.2\n```", risk="", commit=None,
-                review=None, note="")
+    row = dict(round=number, status="planned", version=version, dev_seq=int(seq),
+               policy_version=suffix, scope="中文 | 反斜线 \\", worklist_refs=[],
+               depends_on=[53] if depends_on is None else depends_on,
+               criteria="围栏\n\n```md\n## 3.8.2\n```", risk="", commit=None,
+               review=None, note="")
+    if epoch is not None:
+        row["epoch"] = epoch
+    return row
 
 
-def iteration(number=54):
-    return dict(round=number, schema_version=1, context="中文\n", attempts=[
+def iteration(number=54, *, epoch=None):
+    log = dict(round=number, schema_version=1, context="中文\n", attempts=[
         dict(it=1, date="2026-11-28", title="双端", trigger="", changes="", falsification="证伪",
              conclusion="通过", remaining="", evidence=["一", "二"], context=""),
     ])
+    if epoch is not None:
+        log["epoch"] = epoch
+    return log
 
 
-def entry(number, version, log=None):
+def entry(number, version, log=None, *, epoch=None):
     seq, suffix = version.split(".", 1)
-    log = log or iteration(number)
-    return dict(round=number, version=version, dev_seq=int(seq), policy_version=suffix,
-                version_rule="per-release", date="2026-12-05", tag=None, commit=None,
-                summary="中文\n\n```md\n## 3.8.2\n```", iterations=len(log["attempts"]),
-                iterations_sha256=data.digest(data.encode_json(log)))
+    log = log or iteration(number, epoch=epoch)
+    row = dict(round=number, version=version, dev_seq=int(seq), policy_version=suffix,
+               version_rule="per-release", date="2026-12-05", tag=None, commit=None,
+               summary="中文\n\n```md\n## 3.8.2\n```", iterations=len(log["attempts"]),
+               iterations_sha256=data.digest(data.encode_json(log)))
+    if epoch is not None:
+        row["epoch"] = epoch
+    return row
 
 
 class Versions(unittest.TestCase):
@@ -110,7 +121,7 @@ class Versions(unittest.TestCase):
             rendered = renderer(value).decode()
             for name in names:
                 for field in defs[name]["properties"]:
-                    if field != label:
+                    if field != label and (field != "epoch" or label != "summary"):
                         self.assertIn(field, rendered)
             self.assertEqual(rendered.count("## 3.8.2"), 0 if label == "attempts" or label == "items" else 1)
             self.assertEqual(renderer(value), renderer(data.parse(data.encode_json(value))))
@@ -118,6 +129,58 @@ class Versions(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "extra_note"):
                 renderer(value)
             del nested["extra_note"]
+        epoch_ledger = [*ledger, entry(1, "1.3.8.5", epoch="3.8.5")]
+        epoch_rendered = data.render_ledger(epoch_ledger).decode()
+        self.assertIn("## 1.3.8.5（2026-12-05，R1@3.8.5）", epoch_rendered)
+        self.assertIn("### R1@3.8.5", epoch_rendered)
+        self.assertIn('- **epoch** `"3.8.5"`', epoch_rendered)
+
+    def test_epoch_version_rules_and_cross_epoch_uniqueness(self):
+        old = data.parse(plan_migrate.object_at(HISTORY_ROOT, data.CUTOFF, data.LEDGER))
+        r54 = entry(54, "1.3.8.2")
+        e1 = entry(1, "1.3.8.5", epoch="3.8.5")
+        e2 = entry(2, "2.3.8.5", epoch="3.8.5")
+        e3 = entry(1, "1.3.9.0", epoch="3.9.0")
+        data.validate([*old, r54, e1, e2, e3], "ledger")
+        # round != dev_seq in named epoch rejected
+        with self.assertRaises(ValueError):
+            dev_version.validate_versions([*old, r54, entry(2, "1.3.8.5", epoch="3.8.5")])
+        # reopening closed epoch rejected
+        with self.assertRaisesRegex(ValueError, "已关闭"):
+            dev_version.validate_versions([*old, r54, e1, e3, entry(2, "2.3.8.5", epoch="3.8.5")])
+        # falling back to legacy after named epoch rejected
+        with self.assertRaisesRegex(ValueError, "回退到 legacy"):
+            dev_version.validate_versions([*old, r54, e1, entry(55, "1.3.8.6")])
+        # inverted named epoch order in ledger rejected
+        with self.assertRaisesRegex(ValueError, "未严格递增"):
+            dev_version.validate_versions([*old, r54, e3, entry(1, "1.3.8.5", epoch="3.8.5")])
+        # undeclared epoch in sequence rejected
+        bad_seq = {"schema_version": 1, "rounds": [planned(1, "1.3.8.5", epoch="3.8.5", depends_on=[])]}
+        with self.assertRaisesRegex(ValueError, "未在 epochs 中登记"):
+            data.validate(bad_seq, "sequence")
+        # active_epoch missing or reverted to legacy when named epochs exist rejected
+        hdr385 = {"epoch": "3.8.5", "started_at": "2026-12-07", "from_release": "3.8.5", "note": ""}
+        hdr390 = {"epoch": "3.9.0", "started_at": "2026-12-07", "from_release": "3.9.0", "note": ""}
+        for bad_act in (None, "legacy"):
+            seq_bad = {"schema_version": 1, "epochs": [hdr385],
+                       "rounds": [planned(1, "1.3.8.5", epoch="3.8.5", depends_on=[])]}
+            if bad_act is not None:
+                seq_bad["active_epoch"] = bad_act
+            with self.assertRaisesRegex(ValueError, "active_epoch"):
+                data.validate(seq_bad, "sequence")
+        # inverted epoch round blocks (3.9.0 -> 3.8.5) rejected
+        r1_390 = dict(planned(1, "1.3.9.0", epoch="3.9.0", depends_on=[]),
+                      status="landed", commit="a" * 40, review=review())
+        r1_385 = dict(planned(1, "1.3.8.5", epoch="3.8.5", depends_on=[]),
+                      status="landed", commit="a" * 40, review=review())
+        with self.assertRaisesRegex(ValueError, "顺序倒置"):
+            data.validate({"schema_version": 1, "active_epoch": "3.9.0",
+                           "epochs": [hdr385, hdr390], "rounds": [r1_390, r1_385]}, "sequence")
+        # planned round added to closed epoch rejected
+        with self.assertRaisesRegex(ValueError, "active_epoch"):
+            data.validate({"schema_version": 1, "active_epoch": "3.9.0",
+                           "epochs": [hdr385, hdr390],
+                           "rounds": [planned(1, "1.3.8.5", epoch="3.8.5", depends_on=[])]}, "sequence")
 
     def test_changelog_direct_summary_and_separate_metadata(self):
         old = data.parse(plan_migrate.object_at(HISTORY_ROOT, data.CUTOFF, data.LEDGER))
@@ -602,6 +665,224 @@ class GitContract(unittest.TestCase):
         release.recover_dev(self.root)
         self.assertEqual((self.root / path).read_bytes(), original)
         self.assertFalse(journal.exists())
+
+    def _bump_fixture_policy(self, version):
+        policy_bytes = (self.root / "AGENT_RULES.md").read_bytes()
+        old_ver = plan_history.policy(policy_bytes)
+        self.write("AGENT_RULES.md", policy_bytes.replace(
+            f"模板政策版本：`{old_ver}`".encode(), f"模板政策版本：`{version}`".encode()))
+        bp = data.parse((self.root / ".workspace/bootstrap.json").read_bytes())
+        bp["template"]["current_policy_version"] = version
+        self.write(".workspace/bootstrap.json", data.encode_json(bp))
+        releases = data.parse((self.root / ".workspace/releases.json").read_bytes())
+        releases.append({
+            "version": version, "date": "2026-12-07", "summary": f"release {version}",
+            "commit": None, "tag": None,
+            "files_sha256": {"AGENT_RULES.md": "0" * 16, "CHANGELOG.md": "0" * 16},
+        })
+        self.write(".workspace/releases.json", data.encode_json(releases))
+
+    def _install_current_scripts(self):
+        for name in ("release.py", "dev_version.py", "plan_data.py", "plan_history.py",
+                     "plan_check.py", "plan_migrate.py", "sequence_check.py", "epoch_start.py",
+                     "main_boundary.py", "skill_audit.py", "verify_rules.py", "policy_facts.py"):
+            shutil.copy2(ROOT / "scripts" / name, self.root / "scripts" / name)
+        self.write(".workspace/plan.schema.json", data.SCHEMA.read_bytes())
+
+    def test_epoch_start_and_multi_epoch_s1_s4_s12_and_release_cycle(self):
+        self._install_current_scripts()
+        # While R54 is still planned, epoch_start must fail-closed.
+        self._bump_fixture_policy("3.8.5")
+        with self.assertRaisesRegex(ValueError, "未落地 planned"):
+            epoch_start.start_epoch(self.root, "3.8.5", apply=True)
+        # Land R54 on 3.8.2 first, then bump policy to 3.8.5.
+        self.git("checkout", "--", "AGENT_RULES.md", ".workspace/bootstrap.json", ".workspace/releases.json")
+        self.land()
+        self.commit("land r54")
+        # Policy mismatch fails closed.
+        with self.assertRaisesRegex(ValueError, "与目标 epoch 3.8.5 不符"):
+            epoch_start.start_epoch(self.root, "3.8.5", apply=True)
+        # Same policy version already occupied by legacy R54 (1.3.8.2) must fail-closed without writing.
+        before_same = (self.root / data.SEQUENCE).read_bytes()
+        with self.assertRaisesRegex(ValueError, "严格高于|重号"):
+            epoch_start.start_epoch(self.root, "3.8.2", apply=True)
+        self.assertEqual((self.root / data.SEQUENCE).read_bytes(), before_same)
+        self._bump_fixture_policy("3.8.5")
+        # Invalid/unknown from_release rejected cleanly.
+        with self.assertRaisesRegex(ValueError, "from_release"):
+            epoch_start.start_epoch(self.root, "3.8.5", from_release="", apply=False)
+        with self.assertRaisesRegex(ValueError, "from_release"):
+            epoch_start.start_epoch(self.root, "3.8.5", from_release="9.9.9", apply=False)
+        before_seq = (self.root / data.SEQUENCE).read_bytes()
+        # Dry-run writes nothing.
+        epoch_start.start_epoch(self.root, "3.8.5", note="start 3.8.5", apply=False)
+        self.assertEqual((self.root / data.SEQUENCE).read_bytes(), before_seq)
+        # Apply writes only epoch header (no phantom R1 planned).
+        epoch_start.start_epoch(self.root, "3.8.5", note="start 3.8.5", apply=True)
+        seq_after = data.load(self.root / data.SEQUENCE, "sequence")
+        self.assertEqual(seq_after["active_epoch"], "3.8.5")
+        self.assertEqual(len(seq_after["epochs"]), 1)
+        self.assertEqual(len(seq_after["rounds"]), len(self.seq["rounds"]))
+        # Empty active epoch header must pass dev_version, release --dev --verify and --dry-run!
+        changelog_385 = (self.root / "CHANGELOG.md").read_bytes()
+        self.write(
+            "CHANGELOG.md",
+            changelog_385.replace(b"## 3.8.2", "## 3.8.5（2026-12-07）\n\nrelease 3.8.5\n\n## 3.8.2".encode(), 1),
+        )
+        osnorm.run_text([sys.executable, "-B", "scripts/policy_facts.py", "--write"], cwd=self.root, check=True)
+        osnorm.run_text([sys.executable, "-B", "scripts/mark_rules.py", "registry", "AGENT_RULES.md"], cwd=self.root, check=True)
+        osnorm.run_text([sys.executable, "-B", "scripts/docs_index.py", "build"], cwd=self.root, check=True)
+        self.assertEqual(dev_version.check(self.root), "1.3.8.5")
+        empty_verify = osnorm.run_text(
+            [sys.executable, "-B", "scripts/release.py", "--dev", "--verify"],
+            cwd=self.root, errors="replace",
+        )
+        self.assertEqual(empty_verify.returncode, 0, empty_verify.stdout + empty_verify.stderr)
+        empty_dry = osnorm.run_text(
+            [sys.executable, "-B", "scripts/release.py", "--dev", "--dry-run"],
+            cwd=self.root, errors="replace",
+        )
+        self.assertEqual(empty_dry.returncode, 0, empty_dry.stdout + empty_dry.stderr)
+        self.assertIn("dev 版本 1.3.8.5", empty_dry.stdout)
+        # Explicit legacy verification must still pass while active_epoch == 3.8.5.
+        self.assertEqual(dev_version.check(self.root, 54, epoch="legacy"), "1.3.8.2")
+        legacy_verify = osnorm.run_text(
+            [sys.executable, "-B", "scripts/release.py", "--dev", "--verify", "--epoch", "legacy", "--round", "54"],
+            cwd=self.root, errors="replace",
+        )
+        self.assertEqual(legacy_verify.returncode, 0, legacy_verify.stdout + legacy_verify.stderr)
+        # Real policy header mismatch on empty active epoch must fail.
+        rules_385 = (self.root / "AGENT_RULES.md").read_bytes()
+        self.write("AGENT_RULES.md", rules_385.replace("模板政策版本：`3.8.5`".encode(), "模板政策版本：`3.9.0`".encode()))
+        with self.assertRaisesRegex(ValueError, "active_epoch 期望 3.8.5"):
+            dev_version.check(self.root)
+        self.write("AGENT_RULES.md", rules_385)
+        # Duplicate epoch rejected.
+        with self.assertRaisesRegex(ValueError, "已存在"):
+            epoch_start.start_epoch(self.root, "3.8.5", apply=True)
+
+        # Plan R1@3.8.5 depending on R54@legacy and write its subdirectory iteration log.
+        self.seq = seq_after
+        r1 = planned(1, "1.3.8.5", epoch="3.8.5", depends_on=["R54@legacy"])
+        r1["review"] = review()
+        self.seq["rounds"].append(r1)
+        log1 = iteration(1, epoch="3.8.5")
+        self.write(data.SEQUENCE, data.encode_json(self.seq))
+        self.write(".workspace/SEQUENCE.md", data.render_sequence(self.seq))
+        self.write(data.iteration_relpath(1, "3.8.5"), data.encode_json(log1))
+        self.write(data.iteration_view(1, "3.8.5"), data.render_iteration(log1))
+        self.assert_status("S1", "PASS")
+        self.assert_status("S2", "PASS")
+        self.assert_status("S4", "PASS")
+        self.assert_status("S13", "PASS")
+        self.assertEqual(dev_version.check(self.root), "1.3.8.5")
+        # Explicit legacy verification still passes after R1@3.8.5 is planned.
+        self.assertEqual(dev_version.check(self.root, 54, epoch="legacy"), "1.3.8.2")
+        # Orphan iteration log for an undeclared epoch/round must fail S12.
+        orphan_log = iteration(1, epoch="3.9.0")
+        self.write(data.iteration_relpath(1, "3.9.0"), data.encode_json(orphan_log))
+        self.write(data.iteration_view(1, "3.9.0"), data.render_iteration(orphan_log))
+        self.assert_status("S12", "FAIL")
+        (self.root / data.iteration_relpath(1, "3.9.0")).unlink()
+        (self.root / data.iteration_view(1, "3.9.0")).unlink()
+
+        # Mismatched path vs JSON epoch fails S12.
+        bad_log = iteration(1, epoch="3.9.0")
+        self.write(data.iteration_relpath(1, "3.8.5"), data.encode_json(bad_log))
+        self.assert_status("S12", "FAIL")
+        self.write(data.iteration_relpath(1, "3.8.5"), data.encode_json(log1))
+
+        # Dangling & inverted cross-epoch dependencies fail S4.
+        self.seq["rounds"][-1]["depends_on"] = ["R99@legacy"]
+        self.write(data.SEQUENCE, data.encode_json(self.seq))
+        self.write(".workspace/SEQUENCE.md", data.render_sequence(self.seq))
+        self.assert_status("S4", "FAIL")
+        self.seq["rounds"][-1]["depends_on"] = ["R1@3.8.5"]
+        self.write(data.SEQUENCE, data.encode_json(self.seq))
+        self.write(".workspace/SEQUENCE.md", data.render_sequence(self.seq))
+        self.assert_status("S4", "FAIL")
+        self.seq["rounds"][-1]["depends_on"] = ["R54@legacy"]
+        self.write(data.SEQUENCE, data.encode_json(self.seq))
+        self.write(".workspace/SEQUENCE.md", data.render_sequence(self.seq))
+        self.commit("plan R1@3.8.5")
+
+        # Full release.py --dev --epoch 3.8.5 --round 1 dry-run / apply / verify / recover.
+        product_sha = self.commit("product for R1@3.8.5")
+
+        dry = osnorm.run_text(
+            [sys.executable, "-B", "scripts/release.py", "--dev", "--epoch", "3.8.5", "--round", "1", "--dry-run"],
+            cwd=self.root, errors="replace",
+        )
+        self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+        self.assertIn("1.3.8.5", dry.stdout)
+
+        applied = osnorm.run_text(
+            [sys.executable, "-B", "scripts/release.py", "--dev", "--epoch", "3.8.5", "--round", "1",
+             "--apply", "--product-commit", product_sha, "--summary", "R1@3.8.5 landed"],
+            cwd=self.root, errors="replace",
+        )
+        self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+        self.assertTrue((self.root / ".workspace/iterations/views/3.8.5/R1.md").is_file())
+        verified = osnorm.run_text(
+            [sys.executable, "-B", "scripts/release.py", "--dev", "--epoch", "3.8.5", "--round", "1", "--verify"],
+            cwd=self.root, errors="replace",
+        )
+        self.assertEqual(verified.returncode, 0, verified.stdout + verified.stderr)
+        self.commit("land R1@3.8.5")
+
+        # Plan R2@3.8.5 (same-epoch int dep [1]) and then a second epoch 3.9.0 with R1@3.9.0 (same round=1, no collision).
+        self.seq = data.load(self.root / data.SEQUENCE, "sequence")
+        self.entries = data.load(self.root / data.LEDGER, "ledger")
+        r2 = planned(2, "2.3.8.5", epoch="3.8.5", depends_on=[1])
+        r2.update(status="landed", commit=product_sha, review=review())
+        log2 = iteration(2, epoch="3.8.5")
+        self.seq["rounds"].append(r2)
+        e2 = entry(2, "2.3.8.5", log2, epoch="3.8.5")
+        e2["date"] = self.entries[-1]["date"]
+        self.entries.append(e2)
+        self.write(data.SEQUENCE, data.encode_json(self.seq))
+        self.write(".workspace/SEQUENCE.md", data.render_sequence(self.seq))
+        self.write(data.LEDGER, data.encode_json(self.entries))
+        self.write(data.CHANGELOG, data.render_ledger(self.entries))
+        self.write(data.iteration_relpath(2, "3.8.5"), data.encode_json(log2))
+        self.write(data.iteration_view(2, "3.8.5"), data.render_iteration(log2))
+        self.commit("land R2@3.8.5")
+
+        self._bump_fixture_policy("3.9.0")
+        epoch_start.start_epoch(self.root, "3.9.0", note="start 3.9.0", apply=True)
+        self.seq = data.load(self.root / data.SEQUENCE, "sequence")
+        r1_390 = planned(1, "1.3.9.0", epoch="3.9.0", depends_on=["R2@3.8.5"])
+        log_390 = iteration(1, epoch="3.9.0")
+        self.seq["rounds"].append(r1_390)
+        self.write(data.SEQUENCE, data.encode_json(self.seq))
+        self.write(".workspace/SEQUENCE.md", data.render_sequence(self.seq))
+        self.write(data.iteration_relpath(1, "3.9.0"), data.encode_json(log_390))
+        self.write(data.iteration_view(1, "3.9.0"), data.render_iteration(log_390))
+        self.assert_status("S1", "PASS")
+        self.assert_status("S2", "PASS")
+        self.assert_status("S4", "PASS")
+        self.assert_status("S8", "PASS")
+        self.assert_status("S13", "PASS")
+
+        # Mutating landed 3.8.5/R1.json fails S12.
+        tampered = copy.deepcopy(log1)
+        tampered["attempts"][0]["conclusion"] = "篡改"
+        self.write(data.iteration_relpath(1, "3.8.5"), data.encode_json(tampered))
+        self.assert_status("S12", "FAIL")
+        self.write(data.iteration_relpath(1, "3.8.5"), data.encode_json(log1))
+
+        # Recover accepts epoch view paths under .workspace/iterations/views/<epoch>/R<n>.md.
+        view_rel = ".workspace/iterations/views/3.8.5/R1.md"
+        original_view = (self.root / view_rel).read_bytes()
+        with release._dev_lock(self.root) as journal:
+            journal.mkdir()
+            mutable = (*release.DEV_MUTABLE, view_rel)
+            release.backup(self.root, journal, mutable)
+            fps = release._fingerprints(self.root, mutable)
+            osnorm.write_bytes(journal / "pending.json", data.encode_json(fps))
+            self.write(view_rel, b"broken view")
+        release.recover_dev(self.root)
+        self.assertEqual((self.root / view_rel).read_bytes(), original_view)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ version: 1.1.0
 ## 职责边界
 
 - **归本 skill**：把「提交前到底要跑哪些脚本」收敛成一条命令（`scripts/check_all.py`），并规定**先修、再查、再全量**的顺序与失败处置口径；提交 / 合并 / 推送仍由用户执行。
-- **不归**：版本记录、CHANGELOG 条目、tag 身份 → `.workspace/skills/release/SKILL.md`（release 管「这次发的是哪个版本」，本 skill 管「这份工作树能不能提交」）。
+- **不归**：版本记录、CHANGELOG 条目、tag 身份 → 由 dev 的 release 流程处理（main 不携带该 skill；release 管「这次发的是哪个版本」，本 skill 管「这份工作树能不能提交」）。
 - **不归**：判据本身的内容与失败后的代码修复 → 由人/AI 读 findings 后修，本 skill 只负责跑到红并指名阶段。
 - **不动**：`scripts/check_all.py` 的阶段表、`AGENT_RULES.md` 条款正文、`.workspace/rule-clauses.json` 的判据语义；也**不得**在本流程里自行 `git commit` / `git push` / 改判据（R63：版本控制动作只在用户当次明确要求时执行）。
 

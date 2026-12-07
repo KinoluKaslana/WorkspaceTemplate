@@ -286,6 +286,25 @@
       "worklist_refs": [
         "P7"
       ]
+    },
+    {
+      "commit": null,
+      "criteria": "dev 选择性同步 3.8.4（不 merge main）；单文件 SEQUENCE + 可选 epoch 字段且不改写 R44–R55 既有对象；iterations 新 epoch 落 <epoch>/R<n>.json；epoch_start.py 只写 epoch 头；S1–S13、dev_version、release --dev、main_boundary 与全量 tests/hooks/check_all 全绿。",
+      "depends_on": [
+        55
+      ],
+      "dev_seq": 1,
+      "note": "R56（P8）：R56a/R56b/R56c 分段实现，共用一个 1.3.8.4 账本；R56 发布后下一 epoch 从 R1@<policy> 起步。",
+      "policy_version": "3.8.4",
+      "review": null,
+      "risk": "历史 R44–R55 落地对象与 CHANGELOG_DEV 字节受全父 S7/S8/S12/S13 冻结锚保护，须保持省略 epoch 时渲染与校验零破坏。",
+      "round": 56,
+      "scope": "P8：3.8.4 基线选择性同步、SEQUENCE/iterations/ledger/S1–S13 epoch 重构、epoch_start.py 与 dev-only/main 边界加固。",
+      "status": "planned",
+      "version": "1.3.8.4",
+      "worklist_refs": [
+        "P8"
+      ]
     }
   ],
   "schema_version": 1

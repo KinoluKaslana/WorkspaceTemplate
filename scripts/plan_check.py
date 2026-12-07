@@ -15,9 +15,15 @@ def _check(status, detail, findings=None):
     return status, detail, findings or []
 
 
-def _finding(message, path, rnd=None):
+def _finding(message, path, rnd=None, epoch=None):
+    if isinstance(rnd, tuple):
+        label = data.format_round(rnd[1], rnd[0])
+    elif rnd is not None:
+        label = data.format_round(rnd, epoch)
+    else:
+        label = None
     return {"message": str(message), "file": path, "line": None,
-            "round": f"R{rnd}" if rnd is not None else None}
+            "round": label}
 
 
 def views(root, seq, ledger, logs, worklist=None):
@@ -25,8 +31,9 @@ def views(root, seq, ledger, logs, worklist=None):
         root / SEQUENCE_MD: data.render_sequence(seq),
         root / data.CHANGELOG: data.render_ledger(ledger),
     }
-    result.update({root / data.iteration_view(number): data.render_iteration(log)
-                   for number, log in logs.items()})
+    for key, log in logs.items():
+        ep, number = key if isinstance(key, tuple) else (data.round_epoch(log), key)
+        result[root / data.iteration_view(number, ep)] = data.render_iteration(log)
     if worklist is not None and worklist.suffix == ".json":
         result[worklist.with_suffix(".md")] = data.render_worklist(data.load(worklist, "worklist"))
     return result
@@ -69,7 +76,7 @@ def _worklist(root, explicit, rows):
         if not value["items"]:
             raise ValueError("WORKLIST 有 0 项")
         ids = {item["id"] for item in value["items"]}
-        missing = [_finding(f"悬空引用 {ref}", str(path), row["round"])
+        missing = [_finding(f"悬空引用 {ref}", str(path), data.round_key(row))
                    for row in rows for ref in row["worklist_refs"] if ref not in ids]
         if missing:
             return path, _check(sc.FAIL, "WORKLIST 引用缺失", missing)
@@ -78,7 +85,7 @@ def _worklist(root, explicit, rows):
         return None, _check(sc.FAIL, str(exc))
 
 def _adapt(row, index):
-    result = sc.Round(row["round"], index + 1, data.SEQUENCE)
+    result = sc.Round(row["round"], index + 1, data.SEQUENCE, epoch=data.round_epoch(row))
     for key in ("status", "version", "commit", "dev_seq", "policy_version"):
         setattr(result, key, row[key])
     result.deps = row["depends_on"]
@@ -96,13 +103,17 @@ def check_reviews(rows, ledger, *, historical_rounds=()):
     """S9 for structured data, including the review kind of new landings."""
     status, detail, findings = sc.check_s9(
         [_adapt(row, index) for index, row in enumerate(rows)], ledger)
+    hist_keys = {item if isinstance(item, tuple) else (data.LEGACY_EPOCH, item)
+                 for item in historical_rounds}
     for row in rows:
-        if row["round"] not in historical_rounds and row["status"] != "planned":
+        key = data.round_key(row)
+        if key not in hist_keys and row["status"] != "planned":
             kind = (row["review"] or {}).get("kind")
             if kind != "seats":
+                label = data.format_round(row["round"], row.get("epoch"))
                 findings.append(_finding(
-                    f"R{row['round']}.review.kind 期望 seats，实得 {kind!r}",
-                    data.SEQUENCE, row["round"]))
+                    f"{label}.review.kind 期望 seats，实得 {kind!r}",
+                    data.SEQUENCE, key))
     return _check(sc.FAIL, "见下", findings) if findings else _check(status, detail)
 
 
@@ -130,9 +141,25 @@ def run(root, worklist_arg, *, fix=False):
         try:
             if not match:
                 raise ValueError(f"非法迭代日志路径 {path}")
-            logs[int(match[1])] = data.load(path, "iteration")
+            logs[(data.LEGACY_EPOCH, int(match[1]))] = data.load(path, "iteration")
         except ValueError as exc:
             failures.setdefault(12, []).append(_finding(exc, str(path)))
+    if paths.is_dir():
+        for sub in sorted(paths.iterdir()):
+            if not sub.is_dir() or sub.name == "views":
+                continue
+            if not dev_version.POLICY.fullmatch(sub.name):
+                for path in sorted(sub.rglob("*.json")):
+                    failures.setdefault(12, []).append(_finding(f"非法迭代 epoch 目录 {sub.name}", str(path)))
+                continue
+            for path in sorted(sub.glob("*.json")):
+                match = re.fullmatch(r"R([1-9][0-9]*)\.json", path.name)
+                try:
+                    if not match:
+                        raise ValueError(f"非法迭代日志路径 {path}")
+                    logs[(sub.name, int(match[1]))] = data.load(path, "iteration")
+                except ValueError as exc:
+                    failures.setdefault(12, []).append(_finding(exc, str(path)))
     rows = seq["rounds"]
     rounds = [_adapt(row, index) for index, row in enumerate(rows)]
     statuses[1] = sc.check_s1(rounds)
@@ -147,9 +174,12 @@ def run(root, worklist_arg, *, fix=False):
         for row in rows:
             if row["status"] != "planned" or row["version"] is None:
                 continue
-            expected = dev_version.next_version(row["round"], current_policy, reserved)
+            row_policy = row["policy_version"] or current_policy
+            expected = dev_version.next_version(row["round"], row_policy, reserved,
+                                                epoch=row.get("epoch"))
             if row["version"] != expected:
-                raise ValueError(f"R{row['round']} 计划版本应为 {expected}")
+                label = data.format_round(row["round"], row.get("epoch"))
+                raise ValueError(f"{label} 计划版本应为 {expected}")
             reserved.append(dict(row, version_rule=dev_version.PER_RELEASE))
     except (OSError, ValueError) as exc:
         failures.setdefault(2, []).append(_finding(exc, data.SEQUENCE))
@@ -163,13 +193,17 @@ def run(root, worklist_arg, *, fix=False):
         history.scan()
         head = history.snapshot(history.head)
         history.compare("worktree", [history.head], rows, ledger, [head])
+        allowed_iter_keys = ({data.round_key(row) for row in rows}
+                             | {(data.LEGACY_EPOCH, int(p.rsplit("/R", 1)[1][:-5]))
+                                for p in history.proof["iterations"]})
         history.compare_iterations("worktree", [history.head], logs, ledger,
-                                   [history.iteration_logs(head[0])])
+                                   [history.iteration_logs(head[0])],
+                                   allowed_keys=allowed_iter_keys)
     except (OSError, ValueError, KeyError) as exc:
         for number in (3, 6, 7, 8, 12, 13):
             failures.setdefault(number, []).append(_finding(exc, PROOF))
 
-    historical_rounds = {row["round"] for row in history.proof["landed_rows"]} if history else set()
+    historical_rounds = {data.round_key(row) for row in history.proof["landed_rows"]} if history else set()
     statuses[9] = check_reviews(rows, ledger, historical_rounds=historical_rounds)
     shallow = history is not None and history.shallow
     if history is not None:
@@ -184,10 +218,10 @@ def run(root, worklist_arg, *, fix=False):
             if row["status"] != "planned" and row["commit"]:
                 try:
                     git(root, "cat-file", "-e", row["commit"] + "^{commit}")
-                    if row["round"] not in historical_rounds:
+                    if data.round_key(row) not in historical_rounds:
                         git(root, "merge-base", "--is-ancestor", row["commit"], "HEAD")
                 except ValueError:
-                    failures.setdefault(3, []).append(_finding("产品提交不可核验", data.SEQUENCE, row["round"]))
+                    failures.setdefault(3, []).append(_finding("产品提交不可核验", data.SEQUENCE, data.round_key(row)))
         statuses[3] = _check(sc.PASS, "同轮落地与账本双向一致，产品提交存在")
         statuses[8] = _check(sc.PASS, "物理轮序、版本唯一、全父账本前缀")
         statuses[13] = _check(sc.PASS, "迁移 landed 基线及全父历史整值一致")
@@ -201,6 +235,8 @@ def run(root, worklist_arg, *, fix=False):
     legacy_verified = {7: [], 12: []}
     for entry in ledger:
         number = entry["round"]
+        key = data.round_key(entry)
+        label = data.format_round(number, entry.get("epoch"))
         if not dev_version.is_per_release(entry):
             s7.append(f"R{number} DEGRADED_NO_COMMIT")
             bound = history and not shallow and entry in history.old_ledger
@@ -228,23 +264,24 @@ def run(root, worklist_arg, *, fix=False):
                     failures.setdefault(12, []).append(_finding(exc, path, number))
                 s12.append(detail)
             continue
-        origins = history.first.get(number, []) if history else []
+        origins = history.first.get(key, []) if history else []
         if not origins:
             if current_policy is not None and entry["policy_version"] != current_policy:
                 for check in (2, 8):
                     failures.setdefault(check, []).append(
-                        _finding("工作树入账政策与当前政策头不符", data.LEDGER, number))
+                        _finding("工作树入账政策与当前政策头不符", data.LEDGER, key))
             if shallow:
-                failures.setdefault(7, []).append(_finding("无可信首次入账提交", data.LEDGER, number))
+                failures.setdefault(7, []).append(_finding("无可信首次入账提交", data.LEDGER, key))
                 failures.setdefault(12, []).append(_finding(
-                    "浅克隆无法核验新轮整轮冻结的首次入账锚", data.LEDGER, number))
+                    "浅克隆无法核验新轮整轮冻结的首次入账锚", data.LEDGER, key))
             else:
-                s7.append(f"R{number} DEGRADED_PRECHECK（工作树）")
+                s7.append(f"{label} DEGRADED_PRECHECK（工作树）")
         else:
-            origins_out[str(number)] = [{"commit": sha, "path": data.LEDGER} for sha, _ in origins]
+            origin_key = str(number) if key[0] == data.LEGACY_EPOCH else label
+            origins_out[origin_key] = [{"commit": sha, "path": data.LEDGER} for sha, _ in origins]
             for sha, original in origins:
                 if original != entry:
-                    failures.setdefault(7, []).append(_finding(f"{sha} 首次入账整值不同", data.LEDGER, number))
+                    failures.setdefault(7, []).append(_finding(f"{sha} 首次入账整值不同", data.LEDGER, key))
     statuses[7] = _check(sc.DEGRADED if s7 else sc.PASS, "；".join(s7) or "全部首次入账锚一致")
     statuses[12] = _check(sc.DEGRADED if s12 else sc.PASS,
                           f"{len(legacy_verified[12])}/{len(s12)} 条旧 SHA/节数验证；" + "；".join(s12)
@@ -262,8 +299,9 @@ def run(root, worklist_arg, *, fix=False):
             failures.setdefault(number, []).append(_finding(exc, str(path)))
 
     if not any(failures.get(n) for n in (1, 3, 12)):
+        views_dir = paths / "views"
         for path, expected in views(root, seq, ledger, logs).items():
-            number = 7 if path.name == data.CHANGELOG else 12 if path.parent == paths / "views" else 1
+            number = 7 if path.name == data.CHANGELOG else 12 if views_dir in path.parents else 1
             compare_view(path, expected, number)
     if statuses[5][0] == sc.PASS and worklist.suffix == ".json":
         try:
@@ -291,7 +329,8 @@ def run(root, worklist_arg, *, fix=False):
         "skipped_checks": [c["id"] for c in checks if c["status"] == sc.SKIP],
         "anchor": {"local": history is not None, "remote_ref": f"origin/{branch}" if branch else None,
                    "only_local": statuses[11][0] != sc.PASS},
-        "rounds": [{"round": row["round"], "version": row["version"], "status": row["status"],
+        "rounds": [{"epoch": data.round_epoch(row), "round": row["round"],
+                    "version": row["version"], "status": row["status"],
                     "source": data.SEQUENCE} for row in rows],
         "first_entries": origins_out,
     }
