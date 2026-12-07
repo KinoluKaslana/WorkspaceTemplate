@@ -121,5 +121,18 @@
     "tag": null,
     "version": "1.3.8.2",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-07",
+    "dev_seq": 1,
+    "iterations": 1,
+    "iterations_sha256": "75b4abb6a2cbc39580d21545e86e59ad45b8393cd977c2dbf883f72262bf268a",
+    "policy_version": "3.8.3",
+    "round": 55,
+    "summary": "R55 dev 同步 3.8.3 + 版本校准去硬编码 + README_DEV/任务机制；R55a2 三席 pass-with-notes，必修 0。",
+    "tag": null,
+    "version": "1.3.8.3",
+    "version_rule": "per-release"
   }
 ]

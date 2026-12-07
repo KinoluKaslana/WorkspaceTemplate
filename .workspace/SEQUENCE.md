@@ -26,44 +26,9 @@ rounds: 11
 | 51 | landed | 51.3.8.0 | 51 | 3.8.0 | 闸门转 blocking（空白名单）：新增违规直接红且逐处定位、allowlist 空白名单、抬 baseline 不可解红 | [] | [] | "" | "" | ee02480977105735011fd7bcff84b0b39d7b2394 | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass-with-notes verified_at=2026-11-27 notes=v60/v61/v62/v63 四轮核验+Astra 完备性审查四必修闭环，Windows 原生复跑，守护链边界随裁决入账", "notes": "v60/v61/v62/v63 四轮核验+Astra 完备性审查四必修闭环，Windows 原生复跑，守护链边界随裁决入账", "verdict": "pass-with-notes", "verified_at": "2026-11-27", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it6（R46f 机制） |
 | 53 | landed | 53.3.8.2 | 53 | 3.8.2 | R53 hotfix：Windows CI 六红归零——no-git 夹具 onexc、gitignore 恒 LF、原子写写侧预算、S5 双拼写、8.3 短名四修、hooks 九项断言对齐 | [] | [] | "" | "" | 0df25f3d4eb6f4a6e2af55d5d7e96d795ddd4fc2 | {"kind": "historical-s9-seats", "legacy_cell": "verified_by=[SOL, GPT-SOL-6, PRO] verdict=pass verified_at=2026-11-28 notes=取版=修补后取 flash；热修锚 dfeca8b、二修 0df25f3；Windows 3.12 同配置全量留 CI 验收", "notes": "取版=修补后取 flash", "verdict": "pass", "verified_at": "2026-11-28", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 迭代日志 it1–it4（R46f 机制） |
 | 54 | landed | 1.3.8.2 | 1 | 3.8.2 | 按用户裁决 v4 一次切换 SEQUENCE、WORKLIST、dev 账本与迭代日志。S1–S13 读取结构化数据，R45 行级例外只在迁移封存中留证。新增 R54 dev 版本对应和 dev/main 边界。 | [] | [53] | 独立重建迁移封存与旧检查器完整影子报告；全父首次入账、整轮冻结和全历史落地整值校验；核验 R54=1.3.8.2、拒绝 54.3.8.2、main 路径泄漏判红，以及四视图可重生和整体回退。全量 tests/hooks/check_all 通过。 | 四文件在同一变更切换。通过截点重放、权威源与视图字节对账及同仓整体回退复验。 | c4763eca8159ed9ce96c9337518f2071e72fa0dd | {"kind": "seats", "notes": "复核席1号 SOL / 复核席2号 deepseek-flash（兼容键 GPT-SOL-6）/ 复核席3号 PRO：P0.4b 必修 0；测试夹具隔离修复，pre/post 685 通过；main 清理与 docs 残留为发布前置。", "verdict": "pass-with-notes", "verified_at": "2026-12-06", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 用户 2026-12-05 裁决 v4。R54=1.3.8.2（round=54、dev_seq=1）；切换同批从 TEMPLATE_FILES 摘除 CHANGELOG_DEV.md 和 .workspace/release_dev.json（R43 哈希锚口径改为 dev Git 证据）；保留旧 WORKLIST 附件供迁移与影子重放。 |
+| 55 | landed | 1.3.8.3 | 1 | 3.8.3 | P7：dev 同步 3.8.3、版本校准与开发指南。 | ["P7"] | [54] | check_all、两种 WORKLIST 输入、dev 版本对账与完整测试通过。 | 选择性同步需要在保留 dev 历史的前提下重新生成发布元数据。 | 64fb9e634d9f79d27e0cc538bd38533fb4708030 | {"kind": "seats", "notes": "复核席1号 SOL pass / 复核席2号 deepseek-flash（兼容键 GPT-SOL-6）pass-with-notes / 复核席3号 PRO pass-with-notes：R55a2 必修 0；README_DEV 终态 archived、WORKLIST JSON/MD 成对纪律；无 epoch/release skill 删除。", "verdict": "pass-with-notes", "verified_at": "2026-12-07", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R55a。epoch、release skill 边界和 main 3.8.4 迁至 R56。 |
 
 ## 2. 计划（planned）
-
-### R55 · `1.3.8.3`
-
-- **round** `55`
-
-- **status** `"planned"`
-
-- **version** `"1.3.8.3"`
-
-- **dev_seq** `1`
-
-- **policy_version** `"3.8.3"`
-
-**scope**
-
-P7：dev 同步 3.8.3、版本校准与开发指南。
-
-- **worklist_refs** `["P7"]`
-
-- **depends_on** `[54]`
-
-**criteria**
-
-check_all、两种 WORKLIST 输入、dev 版本对账与完整测试通过。
-
-**risk**
-
-选择性同步需要在保留 dev 历史的前提下重新生成发布元数据。
-
-- **commit** `null`
-
-- **review** `null`
-
-**note**
-
-R55a。epoch、release skill 边界和 main 3.8.4 迁至 R56。
 
 ## 4. 机械校验判据
 
