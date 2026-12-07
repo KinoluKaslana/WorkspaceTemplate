@@ -258,7 +258,7 @@
   },
   "scripts/skill_audit.py": {
     "clauses": {},
-    "file_sha256": "dedb282b2886d34267d1270f84e297e7d71615e4565d3f2e5ac70d9a2e4453a2",
+    "file_sha256": "99f59270103f8973c4b770c09a85dded60ff5e00dfafe8b0f02a55fc4cc81ae3",
     "marked": 0
   },
   "scripts/workspace_preflight.py": {
@@ -328,7 +328,7 @@
   },
   "docs/tools.md": {
     "clauses": {},
-    "file_sha256": "aa9f34c9f963538e515dc5bdb6ce12ab68fba578a28aed7b49b4b3dd1a09f992",
+    "file_sha256": "193953f2e4599d5e6585dd0db49dd846c90fdf3351f9e34b96104b25f0dca009",
     "marked": 0
   },
   "docs/hooks-guide.md": {
@@ -388,12 +388,12 @@
   },
   "scripts/policy_facts.py": {
     "clauses": {},
-    "file_sha256": "41bea16136d382c085206612b8c20160413f6052bec2f6a95728a9b24ea9530a",
+    "file_sha256": "8b347f67c18172b3b8a0eeec150fc5fe5ce4cec05dbbd6dcf0671cbc074e8900",
     "marked": 0
   },
   "scripts/release.py": {
     "clauses": {},
-    "file_sha256": "ba218907fb17692d006b3a9276000db9a5a500cd9aa628ad6b701fb2c80a68c9",
+    "file_sha256": "2d96fc625c34aedb6416d07a44034d39e2e176923f5f4a9e2daf831bc7600bbd",
     "marked": 0
   },
   ".workspace/releases.json": {
@@ -403,7 +403,7 @@
   },
   "tests/test_release.py": {
     "clauses": {},
-    "file_sha256": "de826408859f89588ddabe825707887d3e9f3517572b561e3fcc2222b96382d6",
+    "file_sha256": "9ebdfd5674145d0724251e839dabf839f084ab8d4c76dfd4e0d72656cf6a0073",
     "marked": 0
   },
   "scripts/notes_index_check.py": {
@@ -643,7 +643,7 @@
   },
   "scripts/main_boundary.py": {
     "clauses": {},
-    "file_sha256": "1e0baf42d2ccb9ea2ced42dd8b2f34118f1f620c52c7ac243975c738cc617e46",
+    "file_sha256": "3b29f4eb1ee81ac6c346cba3f13ef3ba8b3bd8c454c4d286dd19853b02924723",
     "marked": 0
   },
   ".workspace/skills/commit-gate/SKILL.md": {
@@ -653,7 +653,7 @@
   },
   "scripts/sequence_check.py": {
     "clauses": {},
-    "file_sha256": "36d42866e47a03e31692785cecde555050cc1750ca295365452c2de6b3090fee",
+    "file_sha256": "b3f80de9744f4a05c0c0882655af8dd85764baa3397ebc821f302fb2687d32d9",
     "marked": 0
   },
   "tests/test_sequence_check.py": {

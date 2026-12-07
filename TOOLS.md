@@ -149,7 +149,7 @@ MCP 模式下不用 shell `python` 伪装成 MCP 环境。MCP 若不能访问 Wo
 | **docs-retrieval-maintenance** | 维护 `docs/` 检索链路（索引/别名表/命中报告）。入口 `.workspace/skills/docs-retrieval-maintenance/SKILL.md`（v1.1.0）。配套 `scripts/docs_index.py`（build/check/query）、`scripts/docs_hit_report.py`（判据集命中）、`scripts/docs_alias_audit.py`（死指针/指纹/来源合规/留一验证/`--restore`）、判据集 `tests/docs_probe.json`、缺口日志 `docs/.miss-log.jsonl`。触发：docs 改动、`check` 报 stale/unindexed、标题改名、命中低于阈值、用户报搜不到 |
 | **workspace-repo-sync** | 跨设备同步工作区自身仓库。入口 `.workspace/skills/workspace-repo-sync/SKILL.md`（v1.1.2）；机械入口 `python3 scripts/workspace_preflight.py [--json] [--strict]` 核验登记项（host/bootstrap_schema/根路径/python/gate/template_clone/skills/template_files/notes_index/docs_index/git/readme，条目以 `--json` 为准）。触发：换设备、另端改了 notes/TOOLS、疑似工具失效 |
 | **workspace-skill-authoring** | 把用户要的能力落成**工作区级（本地）skill**：缺口证据 → 重叠检查 → kebab 命名 → `_drafts/` 草稿 → 8 维契约 → 三处登记（REGISTRY 本地表 / TOOLS / bootstrap）→ 审批与试用。入口 `.workspace/skills/workspace-skill-authoring/SKILL.md`（v1.0.0）。触发：用户明确要求新建/修改本地 skill |
-| **release** | 模板发版机械闭环。开发账本与正式账本独立。用 `scripts/release.py --dev --round 54 --dry-run` 核对全局轮次和版本号。新制入账冻结同轮迭代 JSON 的总数与摘要。中断后可用 `--dev --recover` 恢复待处理事务。 |
+| **release** | 模板发版机械闭环（dev-only，不进 `TEMPLATE_FILES`）。开发账本与正式账本独立。用 `scripts/release.py --dev --round <n> [--epoch <X.Y.Z>] --dry-run` 核对轮次与版本，正式发版同步 dev 后用 `scripts/epoch_start.py --epoch <X.Y.Z> --apply` 登记新 epoch 头。 |
 | **commit-gate** | 提交前质量门：入口 `.workspace/skills/commit-gate/SKILL.md`（v1.1.0），机械入口 `scripts/check_all.py`（纯 stdlib，阶段表固定 1–17；`--fix` / `--check` / `--full` / `--json` / `--only`；只调度，不 commit/push、不改判据；全部阶段跑完后若有未推送提交且 dev 账本非空，打一行「尚未由用户放行」WARN，**不改退出码**）。强制顺序：`--fix` → `--check` → `--full`。触发：任何 `git commit` 之前、`release.py --apply` 之后、合并 main 之前 |
 | **skills 健康检查** | `python3 scripts/skill_audit.py [--strict]`：检查**模板层** `.workspace/skills/*` 与**本地层** `.workspace/skills-local/*` 的 frontmatter、触发语、semver、条款 ID 与路径引用、8 维契约、状态机（draft/approved/deprecated/removed）、审批证据（`approved_skill_sha256`）与 `REGISTRY.md`/`TOOLS.md` 双登记；维护节奏见 `skills/REGISTRY.md`「维护节奏」 |
 | **template-update（分支同步）** | v2.1.0 起支持指定模板分支：入口仍是 `.workspace/skills/template-update/SKILL.md`；机械入口 `scripts/template_sync.py --workspace . --branch <main|dev|alpha> [--apply --verify]`（dry-run 默认；用 `git worktree` 取目标提交快照，不动模板克隆工作树） |
@@ -194,14 +194,14 @@ MCP 模式下不用 shell `python` 伪装成 MCP 环境。MCP 若不能访问 Wo
 |---|---|
 | **类型** | Python 标准库 CLI |
 | **作用** | S1–S13 对账计划、账本、历史和远端，报告 PASS / FAIL / SKIP / DEGRADED / WARN。 |
-| **位置** | `scripts/sequence_check.py`、`scripts/plan_data.py`、`scripts/plan_check.py`、`scripts/plan_history.py`、`scripts/dev_version.py` 与 `.workspace/plan.schema.json`。 |
+| **位置** | `scripts/sequence_check.py`、`scripts/plan_data.py`、`scripts/plan_check.py`、`scripts/plan_history.py`、`scripts/dev_version.py`、`scripts/epoch_start.py` 与 `.workspace/plan.schema.json`。 |
 | **用法** | `python3 scripts/sequence_check.py [--check\|--fix] [--json] [--worklist PATH]`。默认检查 Markdown 视图的生成字节。 |
 | **来源与副作用** | 模板内置，标准库及本地 Git。检查只读，修复仅写生成视图，无网络访问。 |
 | **版本与核验** | R54，schema v1，2026-12-05。模板文件指纹见 `.workspace/rule-clauses.json`。 |
 
 `scripts/plan_migrate.py --check` 使用本地 Git 截点重建迁移清单，可转换绑定的旧 WORKLIST。
 `scripts/plan_cutover.py --check` 独立比对固定旧检查器的完整影子输出。`--rollback-patch` 生成同仓切换提交的反向二进制补丁。
-`scripts/dev_version.py --check` 核对 R54 政策头、计划、账本、变更日志与发布试算。
+`scripts/dev_version.py --check` 核对当前/指定轮次（含 `--epoch`）政策头、计划、账本、变更日志与发布试算；`scripts/epoch_start.py` 在正式发版同步 dev 后写入新 epoch 头。
 `scripts/main_boundary.py --check` 按 dev-only 路径清单检查 main。两个检查均由 `check_all.py --check` 调度。
 这些工具使用 Python 标准库和本地 Git，检查只读，可选导出仅写指定位置。核验日期 2026-12-06。
 

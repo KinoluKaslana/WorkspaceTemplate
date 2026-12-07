@@ -169,6 +169,8 @@ def checklist(version):
     print(f"下一步: {sys.executable} -B scripts/release.py --tag {version} --apply")
     print(f"人工 push: git push origin HEAD && git push origin v{version}")
     print(f"实例同步: 按 .workspace/skills/template-update/SKILL.md 从 v{version} 同步")
+    print(f"dev 同步与新 epoch: 切回 dev 选择性同步（禁止 git merge main）后运行 "
+          f"{sys.executable} -B scripts/epoch_start.py --epoch {version} --apply")
 
 # ── dev 四段版本（NN.X.Y.Z）：独立账本，绝不进入政策版本链 ─────────────────────
 
@@ -206,15 +208,33 @@ def load_dev_ledger(root=ROOT):
         raise ReleaseError(str(exc)) from exc
     return data
 
-def resolve_dev_round(explicit, round_no, ledger, *, sequence=None):
+def _norm_epoch(epoch, *, sequence=None):
+    if epoch is not None:
+        if epoch != "legacy" and not SEMVER.fullmatch(epoch):
+            raise ReleaseError(f"非法 epoch: {epoch!r}（须为 legacy 或 X.Y.Z）")
+        return epoch
+    if sequence is not None:
+        return plan_data.active_epoch(sequence)
+    return "legacy"
+
+
+def resolve_dev_round(explicit, round_no, ledger, *, sequence=None, epoch=None):
     if round_no is not None:
         return round_no
     if sequence is not None:
         if explicit:
             raise ReleaseError("新制 dev 版本需要显式 --round")
+        eff_epoch = _norm_epoch(epoch, sequence=sequence)
         for row in sequence["rounds"]:
-            if row["status"] == "planned":
+            if row["status"] == "planned" and plan_data.round_epoch(row) == eff_epoch:
                 return row["round"]
+        if eff_epoch != "legacy":
+            ep_entries = [row for row in ledger if plan_data.round_epoch(row) == eff_epoch]
+            return ep_entries[-1]["round"] + 1 if ep_entries else 1
+        if epoch is None:
+            for row in sequence["rounds"]:
+                if row["status"] == "planned":
+                    return row["round"]
     elif explicit:
         return dev_version_tuple(explicit)[0]
     return ledger[-1]["round"] + 1 if ledger else DEV_ROUND_BASE
@@ -225,19 +245,24 @@ def load_dev_sequence(root):
     return plan_data.load(path, "sequence") if path.exists() else None
 
 
-def resolve_dev_version(explicit=None, round_no=None, root=ROOT):
+def resolve_dev_version(explicit=None, round_no=None, root=ROOT, *, epoch=None):
     policy = policy_version(root)
     ledger = load_dev_ledger(root)
     sequence = load_dev_sequence(root)
-    number = resolve_dev_round(explicit, round_no, ledger, sequence=sequence)
+    eff_epoch = _norm_epoch(epoch, sequence=sequence) if sequence is not None else "legacy"
+    number = resolve_dev_round(explicit, round_no, ledger, sequence=sequence, epoch=epoch)
     if explicit and explicit.split(".", 1)[1] != policy:
         raise ReleaseError(f"dev 版本 {explicit} 的 X.Y.Z 必须等于当前政策版本 {policy}")
     if sequence is None:
         expected = dev_version.next_version(number, policy, ledger, per_release=False)
     else:
-        expected = dev_version.planned_version(number, policy, ledger, sequence["rounds"])
+        expected = dev_version.planned_version(
+            number, policy, ledger, sequence["rounds"],
+            epoch=None if eff_epoch == "legacy" else eff_epoch,
+        )
     if explicit and explicit != expected:
-        raise ReleaseError(f"R{number} dev 版本应为 {expected}，实得 {explicit}")
+        label = plan_data.format_round(number, None if eff_epoch == "legacy" else eff_epoch)
+        raise ReleaseError(f"{label} dev 版本应为 {expected}，实得 {explicit}")
     return expected
 
 DEV_ENTRY_RE = re.compile(r"(?m)^##[ \t]+(\d+\.\d+\.\d+\.\d+)(?![\dA-Za-z.\-])")
@@ -252,18 +277,21 @@ ITER_DIR = Path(".workspace/iterations")
 ITER_HEAD_RE = re.compile(r"^##\s+it(\d+)\b")
 
 
-def dev_iterations(root, round_no, *, structured=False):
+def dev_iterations(root, round_no, *, structured=False, epoch=None):
     """迭代日志的冻结锚：(节数, sha256 十六进制) ；文件不存在返回 None（旧轮次无日志）。
 
     只读：本函数不写日志、不创建目录。日志由人/Agent 追加，脚本只在入账时快照。
     """
-    path = Path(root) / ITER_DIR / f"R{round_no}.json"
+    eff_epoch = epoch or "legacy"
+    rel = (plan_data.iteration_relpath(round_no, eff_epoch)
+           if plan_data is not None else f"{ITER_DIR.as_posix()}/R{round_no}.json")
+    path = Path(root) / rel
     if path.is_file():
         log = plan_data.load(path, "iteration")
-        if log["round"] != round_no:
-            raise ReleaseError(f"{path}: round 与文件名不同")
+        if log["round"] != round_no or plan_data.round_epoch(log) != eff_epoch:
+            raise ReleaseError(f"{path}: epoch/round 与路径不同")
         return len(log["attempts"]), plan_data.digest(plan_data.encode_json(log))
-    if structured:
+    if structured or eff_epoch != "legacy":
         return None
     path = path.with_suffix(".md")
     if not path.is_file():
@@ -281,18 +309,21 @@ def dev_heading_versions(path):
         return []
     return [m.group(1) for m in DEV_ENTRY_RE.finditer(text)]
 
-def dev_plan(version, ledger, summary, root=ROOT, *, round_no=None):
+def dev_plan(version, ledger, summary, root=ROOT, *, round_no=None, epoch=None):
     sequence = load_dev_sequence(root)
-    round_no = resolve_dev_round(version, round_no, ledger, sequence=sequence)
+    eff_epoch = _norm_epoch(epoch, sequence=sequence) if sequence is not None else "legacy"
+    round_no = resolve_dev_round(version, round_no, ledger, sequence=sequence, epoch=epoch)
+    label = plan_data.format_round(round_no, eff_epoch) if plan_data is not None else f"R{round_no}"
     rows = [f".workspace/release_dev.json: 追加 {version}（round {round_no}）",
-            f"CHANGELOG_DEV.md: 生成 ## {version}（{date.today().isoformat()}，R{round_no}）",
+            f"CHANGELOG_DEV.md: 生成 ## {version}（{date.today().isoformat()}，{label}）",
             "刷新生成块、索引及注册表"]
-    anchor = dev_iterations(root, round_no, structured=sequence is not None)
-    path = f".workspace/iterations/R{round_no}.json"
+    anchor = dev_iterations(root, round_no, structured=sequence is not None, epoch=eff_epoch)
+    path = (plan_data.iteration_relpath(round_no, eff_epoch)
+            if plan_data is not None else f".workspace/iterations/R{round_no}.json")
     if anchor is None and sequence is not None:
         rows.append(f"迭代日志：{path} 缺失，--apply 需整轮冻结锚")
     elif anchor is not None:
-        rows.append(f"迭代日志：R{round_no} iterations={anchor[0]} / iterations_sha256={anchor[1]}")
+        rows.append(f"迭代日志：{label} iterations={anchor[0]} / iterations_sha256={anchor[1]}")
     print(f"DRY-RUN（不写盘）：dev 版本 {version}\n" + "\n".join("- " + x for x in rows))
     if not summary:
         print("- 摘要：" + DEV_DEFAULT_SUMMARY)
@@ -306,20 +337,24 @@ def insert_dev_entry(path, version, summary):
     new = (text[:m.start()] + entry + text[m.start():]) if m else (text.rstrip("\n") + "\n\n" + entry)
     osnorm.write_text(path, new, newline="lf")
 
-def append_dev_ledger(root, version, summary, *, round_no=None, entry_date=None):
+def append_dev_ledger(root, version, summary, *, round_no=None, entry_date=None, epoch=None):
     ledger = load_dev_ledger(root)
     sequence = load_dev_sequence(root)
-    round_no = resolve_dev_round(version, round_no, ledger, sequence=sequence)
-    resolve_dev_version(version, round_no, root)
+    eff_epoch = _norm_epoch(epoch, sequence=sequence) if sequence is not None else "legacy"
+    round_no = resolve_dev_round(version, round_no, ledger, sequence=sequence, epoch=epoch)
+    resolve_dev_version(version, round_no, root, epoch=epoch)
     entry = {"version": version, "round": round_no,
              "date": entry_date or date.today().isoformat(), "summary": plan_data.normalize(summary),
              "commit": None, "tag": None}
-    anchor = dev_iterations(root, round_no, structured=sequence is not None)
+    anchor = dev_iterations(root, round_no, structured=sequence is not None, epoch=eff_epoch)
     if sequence is not None:
         if not anchor or not anchor[0]:
-            raise ReleaseError(f"R{round_no} 缺少迭代锚")
+            label = plan_data.format_round(round_no, eff_epoch)
+            raise ReleaseError(f"{label} 缺少迭代锚")
         entry.update(version_rule=dev_version.PER_RELEASE, dev_seq=dev_version_tuple(version)[0],
                      policy_version=version.split(".", 1)[1])
+        if eff_epoch != "legacy":
+            entry["epoch"] = eff_epoch
     else:
         entry["files_sha256"] = {"CHANGELOG_DEV.md": sha16(root / DEV_CHANGELOG),
                                  "AGENT_RULES.md": sha16(root / "AGENT_RULES.md")}
@@ -367,13 +402,18 @@ def _dev_lock(root):
         yield lock_path.with_name("release-dev-journal")
 
 
+ITER_VIEW_RE = re.compile(
+    r"\.workspace/iterations/views/(?:(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)/)?R[1-9][0-9]*\.md"
+)
+
+
 def _recover_dev(root, journal):
     marker = journal / "pending.json"
     if marker.is_file():
         recorded = plan_data.parse(marker.read_bytes())
         extra = set(recorded) - set(DEV_MUTABLE)
         if (not set(DEV_MUTABLE) <= recorded.keys() or len(extra) > 1
-                or any(not re.fullmatch(r"\.workspace/iterations/views/R[1-9][0-9]*\.md", rel) for rel in extra)
+                or any(not ITER_VIEW_RE.fullmatch(rel) for rel in extra)
                 or _fingerprints(journal, recorded) != recorded):
             raise ReleaseError(f"dev 备份摘要不符，保留事务 {journal}")
         failures = restore(root, journal, {path: sha is not None for path, sha in recorded.items()})
@@ -407,40 +447,45 @@ def _require_dev_review(plan, entry_date):
     from plan_check import check_reviews
 
     landing = dict(plan, status="landed")
-    status, _, findings = check_reviews([landing], [{"round": plan["round"], "date": entry_date}])
+    ledger_stub = {"round": plan["round"], "date": entry_date}
+    if plan.get("epoch"):
+        ledger_stub["epoch"] = plan["epoch"]
+    status, _, findings = check_reviews([landing], [ledger_stub])
     if status != "PASS":
         raise ReleaseError("S9 " + plan_data.SEQUENCE + ": " +
                            "；".join(finding["message"] for finding in findings))
 
 
-def apply_release_dev(version, summary, root=ROOT, *, round_no=None, product_commit=None):
+def apply_release_dev(version, summary, root=ROOT, *, round_no=None, product_commit=None, epoch=None):
     """Write the dev ledger, its view and registration as a recoverable transaction."""
     with _dev_lock(root) as journal:
         _recover_dev(root, journal)
         ledger = load_dev_ledger(root)
         sequence = load_dev_sequence(root)
-        round_no = resolve_dev_round(version, round_no, ledger, sequence=sequence)
-        resolve_dev_version(version, round_no, root)
+        eff_epoch = _norm_epoch(epoch, sequence=sequence) if sequence is not None else "legacy"
+        round_no = resolve_dev_round(version, round_no, ledger, sequence=sequence, epoch=epoch)
+        resolve_dev_version(version, round_no, root, epoch=epoch)
         structured = sequence is not None
         changelog = root / DEV_CHANGELOG
         mutable = DEV_MUTABLE
         read_only = ("AGENT_RULES.md",)
         if structured:
-            iter_json = f"{ITER_DIR.as_posix()}/R{round_no}.json"
-            iter_view = plan_data.iteration_view(round_no)
+            iter_json = plan_data.iteration_relpath(round_no, eff_epoch)
+            iter_view = plan_data.iteration_view(round_no, eff_epoch)
             mutable = (*mutable, iter_view)
             read_only += (iter_json,)
         snapshots = (*mutable, *read_only)
         original = _fingerprints(root, snapshots)
         entry_date = date.today().isoformat()
         if structured:
-            plan = dev_version.target_round(sequence, round_no)
+            plan = dev_version.target_round(sequence, round_no, epoch=eff_epoch)
             dev_seq, policy = version.split(".", 1)
+            label = plan_data.format_round(round_no, eff_epoch)
             if (plan["version"], plan["dev_seq"], plan["policy_version"]) != (
                     version, int(dev_seq), policy):
-                raise ReleaseError(f"R{round_no} 缺少版本匹配的计划")
+                raise ReleaseError(f"{label} 缺少版本匹配的计划")
             if plan["status"] != "planned":
-                raise ReleaseError(f"R{round_no} 必须从 planned 入账")
+                raise ReleaseError(f"{label} 必须从 planned 入账")
             product = product_commit or plan["commit"]
             if not product or not re.fullmatch(r"[0-9a-f]{40}", product):
                 raise ReleaseError("需要 --product-commit 完整 Git SHA")
@@ -449,7 +494,7 @@ def apply_release_dev(version, summary, root=ROOT, *, round_no=None, product_com
             plan["status"], plan["commit"] = "landed", product
             iteration = plan_data.load(root / iter_json, "iteration")
             if not iteration["attempts"]:
-                raise ReleaseError(f"R{round_no} 缺少迭代锚")
+                raise ReleaseError(f"{label} 缺少迭代锚")
             if changelog.read_bytes() != plan_data.render_ledger(ledger):
                 raise ReleaseError("当前 CHANGELOG_DEV 视图有漂移")
         journal.mkdir()
@@ -461,7 +506,8 @@ def apply_release_dev(version, summary, root=ROOT, *, round_no=None, product_com
         try:
             if not structured:
                 insert_dev_entry(changelog, version, summary)
-            append_dev_ledger(root, version, summary, round_no=round_no, entry_date=entry_date)
+            append_dev_ledger(root, version, summary, round_no=round_no,
+                              entry_date=entry_date, epoch=epoch)
             if structured:
                 osnorm.atomic_write_bytes(root / plan_data.SEQUENCE, plan_data.encode_json(sequence))
                 osnorm.atomic_write_bytes(root / ".workspace/SEQUENCE.md", plan_data.render_sequence(sequence))
@@ -483,19 +529,30 @@ def apply_release_dev(version, summary, root=ROOT, *, round_no=None, product_com
         shutil.rmtree(journal)
     dev_checklist(version)
 
-def verify_dev(root=ROOT, *, round_no=None):
+def verify_dev(root=ROOT, *, round_no=None, epoch=None):
     """Check a selected structured round or the legacy ledger and changelog."""
     ledger = load_dev_ledger(root)
     sequence = load_dev_sequence(root)
     if sequence is not None:
-        plan = dev_version.target_round(sequence, round_no)
+        act = plan_data.active_epoch(sequence)
+        act_rows = [row for row in sequence["rounds"] if plan_data.round_epoch(row) == act]
+        if round_no is None and epoch is None and act != "legacy" and not act_rows:
+            version = dev_version.check(root)
+            print(f"epoch {act} 就绪（待排期 R1@{act} / {version}，{len(ledger)} 条账本）")
+            run([sys.executable, "-B", "scripts/version_check.py"], root)
+            run([sys.executable, "-B", "scripts/policy_facts.py", "--check"], root)
+            return
+        plan = dev_version.target_round(sequence, round_no, epoch=epoch)
         target = plan["round"]
-        version = dev_version.check(root, target)
-        booked = next((row for row in ledger if row["round"] == target), None)
+        row_epoch = plan_data.round_epoch(plan)
+        version = dev_version.check(root, target, epoch=row_epoch)
+        booked = next((row for row in ledger
+                       if plan_data.round_epoch(row) == row_epoch and row["round"] == target), None)
         if (booked is not None and dev_version.is_per_release(booked)) or (
                 booked is None and plan["review"] is not None):
             _require_dev_review(plan, booked["date"] if booked is not None else date.today().isoformat())
-        print(f"R{target} 版本对应：{version}（{len(ledger)} 条账本）")
+        label = plan_data.format_round(target, plan.get("epoch"))
+        print(f"{label} 版本对应：{version}（{len(ledger)} 条账本）")
     else:
         if not ledger:
             raise ReleaseError("release_dev.json 为空或不存在：还没有 dev 发版可对账")
@@ -558,6 +615,8 @@ def tag_release(version, root=ROOT):
     try: run([sys.executable,"-B",".github/scripts/release_anchor.py","--assert-tag-identity"],root)
     except Exception: subprocess.run(["git","tag","-d",f"v{version}"],cwd=root,capture_output=True); raise
     print(f"PASS tag v{version}；未 push\n人工执行: git push origin v{version}")
+    print(f"dev 同步与新 epoch: 切回 dev 选择性同步（禁止 git merge main）后运行 "
+          f"{sys.executable} -B scripts/epoch_start.py --epoch {version} --apply")
 
 def args_for(argv):
     p=argparse.ArgumentParser()
@@ -566,6 +625,7 @@ def args_for(argv):
     p.add_argument("--dev",action="store_true",
                    help="dev 四段版本：只写 CHANGELOG_DEV.md + .workspace/release_dev.json（不 push / 不打 tag）")
     p.add_argument("--round",type=int,help="全局 dev 轮次（试算默认账本下一轮）")
+    p.add_argument("--epoch", help="epoch 标识（legacy 或 X.Y.Z，默认取 SEQUENCE.active_epoch）")
     p.add_argument("--product-commit", help="新制落地所绑定的完整产品提交 SHA")
 
     a=p.add_mutually_exclusive_group()
@@ -576,7 +636,8 @@ def args_for(argv):
     if not x.dev:
         if not (x.version or x.verify or x.list or x.tag):
             p.error("需要 --version / --verify / --list / --tag 之一（或加 --dev 走四段账本）")
-        if x.round is not None or x.recover or x.product_commit: p.error("--round / --recover 只用于 --dev")
+        if x.round is not None or x.epoch is not None or x.recover or x.product_commit:
+            p.error("--round / --epoch / --recover 只用于 --dev")
         if x.version and not x.summary: p.error("--version 需要 --summary")
         if x.tag and not x.apply: p.error("--tag 必须显式搭配 --apply")
         if (x.verify or x.list) and (x.apply or x.dry_run or x.summary): p.error("--verify/--list 不接受写入参数")
@@ -598,25 +659,28 @@ def main(argv=None):
             if a.list:
                 print(json.dumps(load_dev_ledger(),ensure_ascii=False,indent=2)); return 0
             if a.verify:
-                verify_dev(round_no=a.round); return 0
+                verify_dev(round_no=a.round, epoch=a.epoch); return 0
             ledger = load_dev_ledger()
             if a.apply and a.round is None:
                 raise ReleaseError("dev --apply 需要显式 --round")
             sequence = load_dev_sequence(ROOT)
-            round_no = resolve_dev_round(a.version, a.round, ledger, sequence=sequence)
+            eff_epoch = _norm_epoch(a.epoch, sequence=sequence) if sequence is not None else "legacy"
+            round_no = resolve_dev_round(a.version, a.round, ledger, sequence=sequence, epoch=a.epoch)
             if not a.apply and sequence is not None:
-                recorded = next((row for row in ledger if row["round"] == round_no), None)
+                recorded = next((row for row in ledger
+                                 if plan_data.round_epoch(row) == eff_epoch and row["round"] == round_no), None)
                 if recorded is not None:
                     version = recorded["version"]
+                    label = plan_data.format_round(round_no, None if eff_epoch == "legacy" else eff_epoch)
                     if a.version is not None and a.version != version:
-                        raise ReleaseError(f"R{round_no} dev 版本应为 {version}，实得 {a.version}")
-                    print(f"DRY-RUN（不写盘）：dev 版本 {version}（R{round_no} 已入账）")
+                        raise ReleaseError(f"{label} dev 版本应为 {version}，实得 {a.version}")
+                    print(f"DRY-RUN（不写盘）：dev 版本 {version}（{label} 已入账）")
                     return 0
-            version = resolve_dev_version(a.version, round_no)
+            version = resolve_dev_version(a.version, round_no, epoch=a.epoch)
             if a.apply:
                 apply_release_dev(version, a.summary or DEV_DEFAULT_SUMMARY, round_no=round_no,
-                                  product_commit=a.product_commit)
-            else: dev_plan(version, ledger, a.summary, round_no=round_no)
+                                  product_commit=a.product_commit, epoch=a.epoch)
+            else: dev_plan(version, ledger, a.summary, round_no=round_no, epoch=a.epoch)
             return 0
         if a.list: print(json.dumps(load_ledger(),ensure_ascii=False,indent=2))
         elif a.verify: verify()

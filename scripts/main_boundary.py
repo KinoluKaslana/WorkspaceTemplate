@@ -11,8 +11,10 @@ ROOT = Path(__file__).resolve().parent.parent
 DEV_ONLY = (
     ".workspace/SEQUENCE.json", ".workspace/SEQUENCE.md", ".workspace/release_dev.json",
     ".workspace/r54-migration.json", ".workspace/plan.schema.json", ".workspace/iterations/",
-    "CHANGELOG_DEV.md", "README_DEV.md", ".workspace/skills/release/SKILL.md", "scripts/plan_*.py", "scripts/dev_version.py",
-    "tests/test_r54_plan.py", ".github/workflows/r54-cutover.yml",
+    "CHANGELOG_DEV.md", "README_DEV.md", ".workspace/skills/release/SKILL.md",
+    "WORKLIST.json", "WORKLIST.md", "scripts/epoch_start.py",
+    "scripts/plan_*.py", "scripts/dev_version.py", "tests/test_r54_plan.py",
+    ".github/workflows/r54-cutover.yml",
 )
 
 

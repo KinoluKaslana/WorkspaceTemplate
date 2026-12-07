@@ -434,11 +434,27 @@ def _template_file_list() -> set[str] | None:
         return None
 
 
+def _dev_only_patterns() -> tuple[str, ...]:
+    """读同目录 `main_boundary.py` 的 DEV_ONLY；读不到返回空元组。"""
+    try:
+        import importlib.util
+        mp = Path(__file__).resolve().parent / "main_boundary.py"
+        if not mp.is_file():
+            return ()
+        spec = importlib.util.spec_from_file_location("_mb_for_audit", mp)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return tuple(getattr(mod, "DEV_ONLY", ()) or ())
+    except Exception:
+        return ()
+
+
 def template_attachment_findings(skill_dir: Path) -> list[str]:
     """模板层 skill 的附属文件必须在 TEMPLATE_FILES 里，否则同步不会分发（改了也不生效）。"""
     files = _template_file_list()
     if files is None:
         return []
+    dev_only = set(_dev_only_patterns())
     root = Path(__file__).resolve().parent.parent
     out: list[str] = []
     for p in sorted(skill_dir.rglob("*")):
@@ -450,7 +466,7 @@ def template_attachment_findings(skill_dir: Path) -> list[str]:
             rel = p.relative_to(root).as_posix()
         except ValueError:
             continue
-        if rel not in files:
+        if rel not in files and rel not in dev_only:
             out.append(f"附属文件未进 TEMPLATE_FILES：{rel}（模板同步不会分发）")
     return out
 

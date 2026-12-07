@@ -427,6 +427,7 @@ CI 治理 job 跑**同一条命令**。
 `scripts/plan_cutover.py --help` 列出配对仓、原始 WORKLIST、保护摘要和部署指针参数。
 
 - `dev_version.py` 提供两个 dev 版本制及物理轮序校验。
+- `epoch_start.py` 在正式发版并同步回 dev 后登记新 epoch 头与 `active_epoch`（默认 dry-run，`--apply` 写入，不建空 `R1` 占位；dev-only）。
 - `plan_data.py` 提供严格 JSON 解析、schema 和确定性 Markdown 渲染。
 - `plan_check.py` 执行结构化数据校验和视图对账。
 - `plan_history.py` 检查所有 Git 父边和首次入账来源。
@@ -447,6 +448,6 @@ R54 一次切换由 `plan_cutover.py --check --worklist <原WORKLIST.md>` 核验
 `git apply --index --check <补丁>` 验证整份补丁，应用后用 `git write-tree` 与切换父提交的 tree SHA 对账。
 回退覆盖数据、视图、脚本和登记。旧 WORKLIST 的原附件始终按固定摘要保全。
 
-`dev_version.py --check` 核对 R54 政策头、计划与账本的版本字段、CHANGELOG_DEV 字节及两个发布试算。
+`dev_version.py --check` 核对当前/指定轮次（含 `--epoch`）的政策头、计划与账本版本字段、CHANGELOG_DEV 字节及发布试算。
 `main_boundary.py --check` 检查 main 不含 dev-only 路径，在 dev 明示 SKIP。
 `check_all.py --check` 调度两个检查，main CI 另传受事件约束的 `--branch main`。

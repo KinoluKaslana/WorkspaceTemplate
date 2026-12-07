@@ -550,8 +550,10 @@ def dev_offenders(root=ROOT):
     if (root / ".workspace/SEQUENCE.json").exists():
         try:
             import plan_data
-            ledger = plan_data.load(root / ".workspace/release_dev.json", "ledger")
-            expected = plan_data.render_ledger(ledger)
+            schema_file = root / ".workspace/plan.schema.json"
+            defs = plan_data.schema_definitions(schema_file) if schema_file.is_file() else None
+            ledger = plan_data.load(root / ".workspace/release_dev.json", "ledger", definitions=defs)
+            expected = plan_data.render_ledger(ledger, definitions=defs)
             if (root / DEV_CHANGELOG).read_bytes() != expected:
                 return [f"{DEV_CHANGELOG}: 生成视图与权威账本字节不同"]
             return []
