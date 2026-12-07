@@ -64,5 +64,16 @@
       "AGENT_RULES.md": "af72898ab613c68d",
       "CHANGELOG.md": "e71afcebf2225628"
     }
+  },
+  {
+    "version": "3.8.5",
+    "date": "2026-12-07",
+    "summary": "R56 合入：dev epoch 编号与分目录迭代架构、epoch_start.py（仅 dev）、release/sequence/skill_audit/policy_facts/main_boundary 边界与跨临时目录隔离加固。",
+    "commit": null,
+    "tag": null,
+    "files_sha256": {
+      "AGENT_RULES.md": "8530fcf20fb7d0dc",
+      "CHANGELOG.md": "8ad22c8a9b48a563"
+    }
   }
 ]
