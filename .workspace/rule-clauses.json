@@ -173,7 +173,7 @@
   },
   "README.md": {
     "clauses": {},
-    "file_sha256": "68be636639c5919f47e55872da1a92e7c6111ef07cab5e82a80ea9d8c8d9585b",
+    "file_sha256": "e26b5f74d4706c020ddfeddb810e45ebc8d11aa1a9bcb33d581fb1298308f9fe",
     "marked": 0
   },
   "README_EN.md": {
@@ -203,7 +203,7 @@
   },
   "scripts/verify_rules.py": {
     "clauses": {},
-    "file_sha256": "617d48642743ac755f7eb6f7f4a8bfe548c4f8c6fc731f9849f3ef8c9e39378b",
+    "file_sha256": "aec45d53f4af459eb5722529e79902f9f3b8e5acefec9215ee3b75e33e484be5",
     "marked": 0
   },
   ".workspace/skills/template-update/SKILL.md": {
@@ -318,12 +318,12 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "6d89747499501e6487e67ef37a8ba6f481e5df5798857454efedc29dcfa42502",
+    "file_sha256": "d31f7e2ad694f3ddacad550fc2d6e11d7e94c26747885ecc2edcf6dcb72e6725",
     "marked": 0
   },
   "docs/skills.md": {
     "clauses": {},
-    "file_sha256": "a1454d593a37e589175144af0e5eccb8482b17ebb4b16d03373b0d5eb4693780",
+    "file_sha256": "47f0cdf85af5717e431e8c890dd2bf9ddd4f2506fd78db2eb6e79c17d49c2520",
     "marked": 0
   },
   "docs/tools.md": {
@@ -393,12 +393,7 @@
   },
   "scripts/release.py": {
     "clauses": {},
-    "file_sha256": "d1080dbc09996ac423b455924c3171122fc30b6201bfe38f7e8de6b29d69fddc",
-    "marked": 0
-  },
-  ".workspace/skills/release/SKILL.md": {
-    "clauses": {},
-    "file_sha256": "c1971eda01f3bcd5f8a8cdb6085f84acaed1740f5827a2d56949b36b2fcef3f6",
+    "file_sha256": "ba218907fb17692d006b3a9276000db9a5a500cd9aa628ad6b701fb2c80a68c9",
     "marked": 0
   },
   ".workspace/releases.json": {
@@ -408,7 +403,7 @@
   },
   "tests/test_release.py": {
     "clauses": {},
-    "file_sha256": "420a0b4c94e7f445e7c9c8684b98e28759ea8de45c6f2ff034272ab2a8c18833",
+    "file_sha256": "de826408859f89588ddabe825707887d3e9f3517572b561e3fcc2222b96382d6",
     "marked": 0
   },
   "scripts/notes_index_check.py": {
@@ -648,22 +643,22 @@
   },
   "scripts/main_boundary.py": {
     "clauses": {},
-    "file_sha256": "e69ba77ffbc2b508d2456e9e885063681341fdb9a4163d57545a4c3016811917",
+    "file_sha256": "1e0baf42d2ccb9ea2ced42dd8b2f34118f1f620c52c7ac243975c738cc617e46",
     "marked": 0
   },
   ".workspace/skills/commit-gate/SKILL.md": {
     "clauses": {},
-    "file_sha256": "63bfb272bb9893caafcf3ba6d0953c393fa5fc00e79afee598ddf8b3ed360a9d",
+    "file_sha256": "ae02bf153662c8d9b4e943b2f3b824f570875addb000d1e7d53786d309696760",
     "marked": 0
   },
   "scripts/sequence_check.py": {
     "clauses": {},
-    "file_sha256": "ada594e06591d3ba06daf90d61f51234b5201a29c4b9ca24ebb425eea9687bab",
+    "file_sha256": "36d42866e47a03e31692785cecde555050cc1750ca295365452c2de6b3090fee",
     "marked": 0
   },
   "tests/test_sequence_check.py": {
     "clauses": {},
-    "file_sha256": "6e78df468773a942e2df9875bd1d96e858a3f94a8552f535d6e88cc866b370cc",
+    "file_sha256": "f7eaa9319a8958516d1749c2182cabefb30848a6ad1729b3f829b2fa1d4e9fca",
     "marked": 0
   }
 }
