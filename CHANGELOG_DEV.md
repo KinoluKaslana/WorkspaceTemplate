@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 1.3.8.4（2026-12-07，R56）
+
+R56 3.8.4 选择性同步 + SEQUENCE/iterations/ledger/S1–S13 epoch 重构 + epoch_start.py（只写头）+ dev-only/main 边界加固；R56b2 三席 pass-with-notes，必修 0。
+
 ## 1.3.8.3（2026-12-07，R55）
 
 R55 dev 同步 3.8.3 + 版本校准去硬编码 + README_DEV/任务机制；R55a2 三席 pass-with-notes，必修 0。
@@ -156,6 +160,32 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R56
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-07"`
+
+- **dev_seq** `1`
+
+- **files_sha256** `null`
+
+- **iterations** `2`
+
+- **iterations_sha256** `"6bca9380a8d8ef6e7c567acd8a0b76180e001f612a223f00dae133b4f1fdadf3"`
+
+- **policy_version** `"3.8.4"`
+
+- **round** `56`
+
+- **tag** `null`
+
+- **version** `"1.3.8.4"`
+
+- **version_rule** `"per-release"`
 
 ### R55
 

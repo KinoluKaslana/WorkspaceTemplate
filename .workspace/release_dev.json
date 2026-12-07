@@ -134,5 +134,18 @@
     "tag": null,
     "version": "1.3.8.3",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-07",
+    "dev_seq": 1,
+    "iterations": 2,
+    "iterations_sha256": "6bca9380a8d8ef6e7c567acd8a0b76180e001f612a223f00dae133b4f1fdadf3",
+    "policy_version": "3.8.4",
+    "round": 56,
+    "summary": "R56 3.8.4 选择性同步 + SEQUENCE/iterations/ledger/S1–S13 epoch 重构 + epoch_start.py（只写头）+ dev-only/main 边界加固；R56b2 三席 pass-with-notes，必修 0。",
+    "tag": null,
+    "version": "1.3.8.4",
+    "version_rule": "per-release"
   }
 ]
