@@ -233,7 +233,7 @@ class DevReleaseTests(unittest.TestCase):
         dev_seq, policy_version = self.version.split(".", 1)
         self.expected_dev_seq = int(dev_seq)
         if self.structured:
-            self.verify_round = release.dev_version.FIRST_PER_RELEASE_ROUND
+            self.verify_round = self.next_round
             self.write_iterations(1)
             seq = plan_data.load(self.repo / plan_data.SEQUENCE, "sequence")
             rounds = seq["rounds"]
@@ -337,8 +337,6 @@ class DevReleaseTests(unittest.TestCase):
 
         apply = ("--dev", "--apply", "--round", str(self.next_round))
         verify = ("--dev", "--verify", "--round", str(self.verify_round))
-        # 发布核验入口只覆盖切换轮，apply 使用当前夹具的下一轮。
-        proposed_commands = (apply, verify) if self.next_round == self.verify_round else (apply,)
         for label, review, finding in (
                 ("empty notes", dict(valid, verdict="pass-with-notes"), "notes 为空"),
                 ("whitespace notes", dict(valid, verdict="pass-with-notes", notes="  "), "notes 为空"),
@@ -348,7 +346,7 @@ class DevReleaseTests(unittest.TestCase):
             with self.subTest(label=label):
                 save_review(self.next_round, review)
                 before = snapshot()
-                for args in proposed_commands:
+                for args in (apply, verify):
                     result = self.cli(*args)
                     self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                     self.assertIn("S9", result.stderr)

@@ -2,6 +2,7 @@
 
 import re
 
+import dev_version
 import plan_data as data
 from plan_migrate import OLD_PATHS, blob, git, tree
 
@@ -94,7 +95,7 @@ class History:
             if row != expected:
                 self.error(13, sha, parents, data.SEQUENCE,
                            "迁移基线整值不同: " + changed_keys(expected, row), number)
-        legacy = [entry for entry in ledger if entry["round"] < 54]
+        legacy = [entry for entry in ledger if not dev_version.is_per_release(entry)]
         if data.digest(data.encode_json(legacy)) != self.proof["ledger_sha256"]:
             self.error(8, sha, parents, data.LEDGER, "受保护旧前缀不同")
 
@@ -158,7 +159,7 @@ class History:
                 self.error(12, sha, parents, path, "迁移整轮值不符", number)
         for entry in ledger:
             number = entry["round"]
-            if number < 54:
+            if not dev_version.is_per_release(entry):
                 continue
             current = logs.get(number)
             if current is None or (len(current["attempts"]) != entry["iterations"]
@@ -189,8 +190,9 @@ class History:
 
         previous_landed = [landed(old_rows or []) for _, old_rows, _ in prior]
         previous_ledger = [round_map(old_entries) for _, _, old_entries in prior]
+        historical_rounds = {row["round"] for row in self.proof["landed_rows"]}
         for number, row in landed(rows).items():
-            if number < 54:
+            if number in historical_rounds:
                 continue
             inherited_landing = any(number in old for old in previous_landed)
             inherited_entry = any(number in old for old in previous_ledger)
@@ -208,7 +210,7 @@ class History:
 
         for entry in ledger:
             number = entry["round"]
-            if number < 54 or any(number in old for old in previous_ledger):
+            if not dev_version.is_per_release(entry) or any(number in old for old in previous_ledger):
                 continue
             self.first.setdefault(number, []).append((sha, entry))
             # The CHANGElOG comparison above includes the exact corresponding summary.

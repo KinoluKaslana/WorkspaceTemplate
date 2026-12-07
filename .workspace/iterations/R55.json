@@ -1,0 +1,22 @@
+{
+  "attempts": [
+    {
+      "changes": "选择性同步发布元数据，登记 R55 planned，按版本制校验账本并加入开发指南。",
+      "conclusion": "R55 保持 planned，候选等待独立复核和放行。",
+      "context": "",
+      "date": "2026-12-07",
+      "evidence": [
+        "README_DEV.md",
+        "tests/test_r54_plan.py"
+      ],
+      "falsification": "核对 main 祖先关系、两种 P7 来源、历史 R54 与计划 R55 的版本对账。",
+      "it": 1,
+      "remaining": "三席复核及开发版入账。",
+      "title": "3.8.3 基础同步与版本校准",
+      "trigger": "main 发布政策 3.8.3 后同步 dev。"
+    }
+  ],
+  "context": "P7 / R55a",
+  "round": 55,
+  "schema_version": 1
+}

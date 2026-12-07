@@ -144,22 +144,21 @@ def _text_lf(value, path):
 def validate(data, kind, *, definitions=None, protected_prefix=True):
     defs = schema_definitions() if definitions is None else definitions
     _validate(data, defs[kind], defs, kind)
-    if kind == "iteration" and data["round"] >= dev_version.FIRST_PER_RELEASE_ROUND:
+    if kind == "iteration":
         _text_lf(data, f"R{data['round']}")
     if kind == "ledger":
         for entry in data:
-            if entry["round"] >= dev_version.FIRST_PER_RELEASE_ROUND:
+            if dev_version.is_per_release(entry):
                 _text_lf(entry, f"R{entry['round']}")
         dev_version.validate_versions(data)
-        old = [entry for entry in data if entry["round"] < dev_version.FIRST_PER_RELEASE_ROUND]
+        old = [entry for entry in data if not dev_version.is_per_release(entry)]
         if protected_prefix and digest(encode_json(old)) != LEGACY_LEDGER_SHA:
             raise ValueError("受保护旧账本八条前缀不同")
         if [item["date"] for item in data] != sorted(item["date"] for item in data):
             raise ValueError("ledger dates must be chronological")
     elif kind == "sequence":
         for row in data["rounds"]:
-            if row["round"] >= dev_version.FIRST_PER_RELEASE_ROUND:
-                _text_lf(row, f"R{row['round']}")
+            _text_lf(row, f"R{row['round']}")
             if len({row[key] is None for key in ("version", "dev_seq", "policy_version")}) != 1:
                 raise ValueError(f"R{row['round']}: incomplete version assignment")
             if row["worklist_refs"] != sorted(row["worklist_refs"], key=work_key):
@@ -239,7 +238,7 @@ def render_sequence(data):
     validate(data, "sequence")
     lines = ["# SEQUENCE — 交付顺序与版本号", "", "生成视图，权威源为 `.workspace/SEQUENCE.json`。迁移前原件位于截点 Git blob。",
              "", f"schema_version: {data['schema_version']}", "", "## 0. 文件归属", "",
-             "**边界**：`CHANGELOG_DEV.md` 与 `.workspace/release_dev.json` 不在 `TEMPLATE_FILES` 清单内，两份文件只存在于 dev 分支。",
+             "**边界**：`README_DEV.md`、`CHANGELOG_DEV.md` 与 `.workspace/release_dev.json` 均不在 `TEMPLATE_FILES` 清单内，只存在于 dev 分支。",
              "", "`SEQUENCE.md`、`.workspace/SEQUENCE.json` 与 `.workspace/iterations/` 不在 `TEMPLATE_FILES`。",
              "", "## 1. 已落地（landed）", ""]
     rows = data["rounds"]
@@ -254,8 +253,7 @@ def render_sequence(data):
     lines += ["", "## 2. 计划（planned）"]
     for row in rows:
         if row["status"] == "planned":
-            title = " · 计划侧结构化迁移" if row["round"] == 54 else ""
-            lines += ["", f"### R{row['round']} · `{row['version'] or '未设置'}`{title}", "",
+            lines += ["", f"### R{row['round']} · `{row['version'] or '未设置'}`", "",
                       _fields({key: row[key] for key in keys}, ("scope", "criteria", "risk", "note"))]
     lines += ["", "## 4. 机械校验判据", "", "| 判据 | 摘要 | 适用域 |", "|---|---|---|"]
     lines += [f"| S{index} | {name} | {domain} |"

@@ -3,24 +3,11 @@
 > 本文件只记录模板的政策/功能变更历史，供模板开发者与维护者查阅。工作区 Agent 无需读取本文件——实际生效规则以 `AGENT_RULES.md` 及其 custom 文件（`AGENT_RULES.custom.md`）为准。
 > 账本标题格式（不改变历史条目语义）：可识别条目以行首 `##`、空白、`x.y.z` 开始；`x.y.z` 后可接日期或说明，但紧跟字符不得是数字、ASCII 字母、`.` 或 `-`。故 `## 3.7.0（日期，说明）` 可识别，`## 3.6.1beta`、`## 3.6.1.1`、`## 3.6.1-hotfix` 会被 `scripts/policy_facts.py --check` 拒绝；`###` 子标题不参与账本对账。
 
-## Unreleased
+**发布收尾（2026-11-28）**：R53 hotfix 随 3.8.2 合并；main 移出 dev 专属文件与迭代日志，注册表同步摘除 _DEV 两键。
 
-### Windows CI：S13 路径断言
+## 3.8.3（2026-12-07）
 
-- `tests/test_sequence_check.py` 的 S13 人类输出路径断言改用 `os.path.join`，兼容 windows-latest 的反斜杠；无政策语义变化。
-
-### R54 计划数据迁移
-
-- 研发账本保留旧八条，R54 起四段版本首段按政策版本独立计数；全局轮次继续作为顺序与迭代日志键。
-- 计划、工作清单和迭代日志采用 JSON 权威源，Markdown 由权威数据生成。S7、S8、S13 核验全父历史，S12 冻结整轮有序内容。
-- 提供截点迁移凭证重放、完整旧检查器影子对照，以及同仓整笔切换回退。
-- 增加 R54 版本对应和 main 分支 dev-only 边界检查。切换同批把 `CHANGELOG_DEV.md` 与 `.workspace/release_dev.json` 摘出 `TEMPLATE_FILES`，R43 的这两项分发哈希锚改由 dev Git 历史与迁移凭证承担。政策版本继续沿用当前正式版。
-
-### R54 前置 hotfix：dev CI 浅克隆测试缺口
-
-- `tests/test_sequence_check.py` 的 `RealTree` 只在真实浅克隆（`.git/shallow`）允许 S3 `DEGRADED`；完整 clone 仍要求 S3 `PASS`。
-- CI `tests` job 的 checkout 改为 `fetch-depth: 0`，避免历史对象缺失把真实树测试误判为失败。
-- 无政策语义变化；R54 结构化迁移的历史截点仍为 `47e6791`，本 hotfix 是其后的增量。
+R54 计划数据迁移：SEQUENCE/WORKLIST/CHANGELOG_DEV/iterations 采用 JSON 权威源与生成视图；S1–S13 改为条目/字段级；新增 dev 版本对应与 dev/main dev-only 边界；修复 windows-latest S13 路径断言。
 
 ## 3.8.2（2026-11-28）
 

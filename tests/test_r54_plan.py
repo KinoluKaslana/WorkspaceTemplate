@@ -70,6 +70,17 @@ class Versions(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "重号"):
             dev_version.validate_versions([*old, *subsequent])
 
+    def test_release_boundary_comes_from_fields_and_preserves_eight_legacy_entries(self):
+        old = data.parse(plan_migrate.object_at(HISTORY_ROOT, data.CUTOFF, data.LEDGER))
+        self.assertEqual(len(old), 8)
+        self.assertTrue(all(not dev_version.VERSION_FIELDS & row.keys() for row in old))
+        data.validate([*old, entry(54, "1.3.8.2"), entry(55, "1.3.8.3")], "ledger")
+        data.validate([*old, entry(60, "1.3.8.3"), entry(61, "2.3.8.3"),
+                       entry(62, "1.3.9.0")], "ledger")
+        with self.assertRaisesRegex(ValueError, "不能退回旧版本制"):
+            dev_version.validate_versions([*old, entry(60, "1.3.8.3"),
+                                           {"round": 61, "version": "61.3.8.3"}])
+
     def test_utf8_canonical_vector(self):
         original = b'{"z":"\\r\\n","\xe4\xb8\xad":"\\u56f4","a":["x",1,null]}\r\n'
         value = data.parse(original)
@@ -197,6 +208,7 @@ class GitContract(unittest.TestCase):
         self.entries = copy.deepcopy(self.ledger)
         self.logs_by_round = {data.parse(raw)["round"]: data.parse(raw) for raw in self.logs.values()}
         self.logs_by_round[54] = iteration()
+        self.write("README_DEV.md", b"# Dev guide\n")
         self.write(plan_migrate.PROOF, data.encode_json(self.proof))
         self.sync()
         self.base = self.commit("structured baseline")
@@ -497,6 +509,19 @@ class GitContract(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already uses the structured plan"):
             plan_cutover.replay_old_shadow(self.root, dict(spec, before=self.base), original)
 
+    def test_worklist_markdown_requires_matching_authority(self):
+        rows = [dict(planned(55, "1.3.8.3"), worklist_refs=["P7"])]
+        worklist = self.temp / "dev-WORKLIST.json"
+        item = dict(id="P7", title="R55", body="", status="planned", depends_on=[], round=55, note="")
+        value = {"schema_version": 1, "context": "", "items": [item]}
+        view = self.temp / "WORKLIST.md"
+        worklist.write_bytes(data.encode_json(value))
+        view.write_bytes(data.render_worklist(value))
+        for path in (worklist, view):
+            self.assertEqual(plan_check._worklist(self.root, path, rows)[1][0], "PASS")
+        view.write_bytes(view.read_bytes() + b"\n")
+        self.assertEqual(plan_check._worklist(self.root, view, rows)[1][0], "FAIL")
+
     def test_r54_version_correspondence_reports_actual_sources(self):
         for name in ("release.py", "dev_version.py", "plan_data.py", "plan_history.py", "plan_migrate.py"):
             shutil.copy2(ROOT / "scripts" / name, self.root / "scripts" / name)
@@ -525,6 +550,19 @@ class GitContract(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"release_dev.json: .*八条"):
             dev_version.check(self.root)
 
+    def test_check_r55_planned_after_policy_change(self):
+        self.land()
+        self.seq["rounds"].append(dict(planned(55, "1.3.8.3"), depends_on=[54]))
+        self.sync()
+        policy = (self.root / "AGENT_RULES.md").read_bytes()
+        self.write("AGENT_RULES.md", policy.replace("模板政策版本：`3.8.2`".encode(),
+                                                   "模板政策版本：`3.8.3`".encode()))
+        for name in ("release.py", "dev_version.py", "plan_data.py", "plan_history.py", "plan_migrate.py"):
+            shutil.copy2(ROOT / "scripts" / name, self.root / "scripts" / name)
+        self.write(".workspace/plan.schema.json", data.SCHEMA.read_bytes())
+        self.assertEqual(dev_version.check(self.root), "1.3.8.3")
+        self.assertEqual(dev_version.check(self.root, 54), "1.3.8.2")
+
     def test_r54_s9_consumes_inline_review(self):
         self.land()
         self.assert_status("S9", "PASS")
@@ -536,6 +574,7 @@ class GitContract(unittest.TestCase):
     def test_cutover_reverse_patch_restores_whole_parent_tree(self):
         before = plan_cutover.OLD_CHECKER
         self.git("switch", "-q", "-C", "dev", before)
+        self.write("README_DEV.md", b"# Dev guide\n")
         self.write(plan_migrate.PROOF, data.encode_json(self.proof))
         self.write("scripts/plan_cutover.py", (ROOT / "scripts/plan_cutover.py").read_bytes())
         self.sync()

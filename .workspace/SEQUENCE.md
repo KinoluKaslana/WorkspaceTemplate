@@ -6,13 +6,13 @@ schema_version: 1
 
 ## 0. 文件归属
 
-**边界**：`CHANGELOG_DEV.md` 与 `.workspace/release_dev.json` 不在 `TEMPLATE_FILES` 清单内，两份文件只存在于 dev 分支。
+**边界**：`README_DEV.md`、`CHANGELOG_DEV.md` 与 `.workspace/release_dev.json` 均不在 `TEMPLATE_FILES` 清单内，只存在于 dev 分支。
 
 `SEQUENCE.md`、`.workspace/SEQUENCE.json` 与 `.workspace/iterations/` 不在 `TEMPLATE_FILES`。
 
 ## 1. 已落地（landed）
 
-rounds: 10
+rounds: 11
 
 | round | status | version | dev_seq | policy_version | scope | worklist_refs | depends_on | criteria | risk | commit | review | note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -28,6 +28,42 @@ rounds: 10
 | 54 | landed | 1.3.8.2 | 1 | 3.8.2 | 按用户裁决 v4 一次切换 SEQUENCE、WORKLIST、dev 账本与迭代日志。S1–S13 读取结构化数据，R45 行级例外只在迁移封存中留证。新增 R54 dev 版本对应和 dev/main 边界。 | [] | [53] | 独立重建迁移封存与旧检查器完整影子报告；全父首次入账、整轮冻结和全历史落地整值校验；核验 R54=1.3.8.2、拒绝 54.3.8.2、main 路径泄漏判红，以及四视图可重生和整体回退。全量 tests/hooks/check_all 通过。 | 四文件在同一变更切换。通过截点重放、权威源与视图字节对账及同仓整体回退复验。 | c4763eca8159ed9ce96c9337518f2071e72fa0dd | {"kind": "seats", "notes": "复核席1号 SOL / 复核席2号 deepseek-flash（兼容键 GPT-SOL-6）/ 复核席3号 PRO：P0.4b 必修 0；测试夹具隔离修复，pre/post 685 通过；main 清理与 docs 残留为发布前置。", "verdict": "pass-with-notes", "verified_at": "2026-12-06", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 用户 2026-12-05 裁决 v4。R54=1.3.8.2（round=54、dev_seq=1）；切换同批从 TEMPLATE_FILES 摘除 CHANGELOG_DEV.md 和 .workspace/release_dev.json（R43 哈希锚口径改为 dev Git 证据）；保留旧 WORKLIST 附件供迁移与影子重放。 |
 
 ## 2. 计划（planned）
+
+### R55 · `1.3.8.3`
+
+- **round** `55`
+
+- **status** `"planned"`
+
+- **version** `"1.3.8.3"`
+
+- **dev_seq** `1`
+
+- **policy_version** `"3.8.3"`
+
+**scope**
+
+P7：dev 同步 3.8.3、版本校准与开发指南。
+
+- **worklist_refs** `["P7"]`
+
+- **depends_on** `[54]`
+
+**criteria**
+
+check_all、两种 WORKLIST 输入、dev 版本对账与完整测试通过。
+
+**risk**
+
+选择性同步需要在保留 dev 历史的前提下重新生成发布元数据。
+
+- **commit** `null`
+
+- **review** `null`
+
+**note**
+
+R55a。epoch、release skill 边界和 main 3.8.4 迁至 R56。
 
 ## 4. 机械校验判据
 

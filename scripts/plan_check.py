@@ -52,9 +52,18 @@ def _worklist(root, explicit, rows):
     try:
         if path.suffix == ".md" and explicit is not None:
             raw = path.read_bytes()
-            if data.digest(raw) != WORKLIST_SHA:
-                raise ValueError("旧 WORKLIST 字节与迁移附件锚不符，请指定 WORKLIST.json")
-            value, _ = convert_worklist(raw)
+            if data.digest(raw) == WORKLIST_SHA:
+                value, _ = convert_worklist(raw)
+            else:
+                # A generated view can stand in for JSON only when its bytes
+                # match the projection of a local authoritative source.
+                for source in (path.with_suffix(".json"), path.with_name("dev-WORKLIST.json")):
+                    if source.is_file():
+                        value = data.load(source, "worklist")
+                        if raw == data.render_worklist(value):
+                            break
+                else:
+                    raise ValueError("旧 WORKLIST 字节与迁移附件锚不符，且无匹配的 JSON 权威源")
         else:
             value = data.load(path, "worklist")
         if not value["items"]:
@@ -83,12 +92,12 @@ def _adapt(row, index):
     return result
 
 
-def check_reviews(rows, ledger):
+def check_reviews(rows, ledger, *, historical_rounds=()):
     """S9 for structured data, including the review kind of new landings."""
     status, detail, findings = sc.check_s9(
         [_adapt(row, index) for index, row in enumerate(rows)], ledger)
     for row in rows:
-        if row["round"] >= dev_version.FIRST_PER_RELEASE_ROUND and row["status"] != "planned":
+        if row["round"] not in historical_rounds and row["status"] != "planned":
             kind = (row["review"] or {}).get("kind")
             if kind != "seats":
                 findings.append(_finding(
@@ -130,7 +139,6 @@ def run(root, worklist_arg, *, fix=False):
     statuses[2] = sc.check_s2(rounds)
     statuses[4] = sc.check_s4(rounds)
     worklist, statuses[5] = _worklist(root, worklist_arg, rows)
-    statuses[9] = check_reviews(rows, ledger)
 
     reserved = list(ledger)
     current_policy = None
@@ -142,7 +150,7 @@ def run(root, worklist_arg, *, fix=False):
             expected = dev_version.next_version(row["round"], current_policy, reserved)
             if row["version"] != expected:
                 raise ValueError(f"R{row['round']} 计划版本应为 {expected}")
-            reserved.append({key: row[key] for key in ("round", "version", "dev_seq", "policy_version")})
+            reserved.append(dict(row, version_rule=dev_version.PER_RELEASE))
     except (OSError, ValueError) as exc:
         failures.setdefault(2, []).append(_finding(exc, data.SEQUENCE))
 
@@ -161,6 +169,8 @@ def run(root, worklist_arg, *, fix=False):
         for number in (3, 6, 7, 8, 12, 13):
             failures.setdefault(number, []).append(_finding(exc, PROOF))
 
+    historical_rounds = {row["round"] for row in history.proof["landed_rows"]} if history else set()
+    statuses[9] = check_reviews(rows, ledger, historical_rounds=historical_rounds)
     shallow = history is not None and history.shallow
     if history is not None:
         for number, findings in history.errors.items():
@@ -174,7 +184,7 @@ def run(root, worklist_arg, *, fix=False):
             if row["status"] != "planned" and row["commit"]:
                 try:
                     git(root, "cat-file", "-e", row["commit"] + "^{commit}")
-                    if row["round"] >= 54:
+                    if row["round"] not in historical_rounds:
                         git(root, "merge-base", "--is-ancestor", row["commit"], "HEAD")
                 except ValueError:
                     failures.setdefault(3, []).append(_finding("产品提交不可核验", data.SEQUENCE, row["round"]))
@@ -191,7 +201,7 @@ def run(root, worklist_arg, *, fix=False):
     legacy_verified = {7: [], 12: []}
     for entry in ledger:
         number = entry["round"]
-        if number < 54:
+        if not dev_version.is_per_release(entry):
             s7.append(f"R{number} DEGRADED_NO_COMMIT")
             bound = history and not shallow and entry in history.old_ledger
             if bound and str(number) in history.proof["legacy_ledger_origins"]:
