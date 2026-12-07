@@ -202,7 +202,7 @@ class Base(unittest.TestCase):
         """重建 git 历史（可选先把事实文件删掉），返回新的 HEAD sha。"""
         rmtree(self.root / ".git")
         if not keep_files:
-            for rel in (SEQ_REL, LEDGER_REL, Path("CHANGELOG_DEV.md"), Path("WORKLIST.md")):
+            for rel in (SEQ_REL, LEDGER_REL, Path("CHANGELOG_DEV.md"), Path("README_DEV.md"), Path("WORKLIST.md")):
                 (self.root / rel).unlink(missing_ok=True)
         self.git("init", "-q", "-b", "dev")
         self.commit_all("init")
@@ -239,6 +239,7 @@ class Base(unittest.TestCase):
             (self.root / SEQ_REL).unlink(missing_ok=True)
         if ledger is None:
             ledger = [ledger_entry(summary=summary, commit=commit or self.plan_sha)]
+        osnorm.write_text(self.root / "README_DEV.md", "# Dev guide\n", newline="lf")
         osnorm.write_text(self.root / LEDGER_REL, json.dumps(ledger, ensure_ascii=False, indent=2),
                           newline="lf")
         osnorm.write_text(self.root / "CHANGELOG_DEV.md",
@@ -949,22 +950,23 @@ class S10Branch(Base):
     def test_main_branch_without_sequence_and_without_dev_files_is_green(self):
         """A：main + 无 SEQUENCE.md + 无 _DEV 文件 = 合法发布态，rc=0。"""
         self.git("checkout", "-q", "-b", "main")
-        for rel in (SEQ_REL, Path("CHANGELOG_DEV.md"), LEDGER_REL):
+        for rel in (SEQ_REL, Path("CHANGELOG_DEV.md"), LEDGER_REL, Path("README_DEV.md")):
             (self.root / rel).unlink()
         p = self.run_script()
         self.assertEqual(p.returncode, 0, p.stdout)
         self.assertIn("S10 PASS", p.stdout)
+        self.assertIn("0/3 个", p.stdout)
 
     def test_clean_main_is_green(self):
         self.git("checkout", "-q", "-b", "main")
-        for rel in (SEQ_REL, Path("CHANGELOG_DEV.md"), LEDGER_REL):
+        for rel in (SEQ_REL, Path("CHANGELOG_DEV.md"), LEDGER_REL, Path("README_DEV.md")):
             (self.root / rel).unlink()
         p = self.run_script()
         self.assertEqual(p.returncode, 0, p.stdout)
         self.assertIn("S10 PASS", p.stdout)
 
     def test_dev_branch_without_sequence_but_missing_dev_file_is_red(self):
-        """A：dev 上缺 SEQUENCE.md 仍要判「两文件必须在」——缺账本就红。"""
+        """A：dev 上缺 SEQUENCE.md 仍要判「三文件必须在」——缺账本就红。"""
         (self.root / SEQ_REL).unlink()
         (self.root / LEDGER_REL).unlink()
         p = self.run_script()
@@ -1150,7 +1152,7 @@ class DocsTemplateFilesClaim(unittest.TestCase):
         claims = template_files_claims(self.block())
         paths = {p for p, _ in claims}
         # 反向断言：解析退化成空转时这条先红（下面四条是文档里真实存在的断言）
-        for must in ("CHANGELOG_DEV.md", ".workspace/release_dev.json", "SEQUENCE.md"):
+        for must in ("README_DEV.md", "CHANGELOG_DEV.md", ".workspace/release_dev.json", "SEQUENCE.md"):
             self.assertIn(must, paths, f"§0 里的 `{must}` 成员断言没被解析出来：{claims}")
         self.assertTrue(any(p.startswith(".workspace/iterations") for p in paths),
                         f"§0 缺 `iterations/` 不进 TEMPLATE_FILES 的边界说明：{claims}")
@@ -1165,11 +1167,11 @@ class DocsTemplateFilesClaim(unittest.TestCase):
         self.assertEqual(leaked, [], f"迭代日志目录混进了 TEMPLATE_FILES：{leaked}")
 
     def test_dev_files_stay_only_on_dev_branch_wording(self):
-        """两份 `_DEV` 文件的口径：不随模板分发，且只存在于 dev 分支（S10 依赖这句话）。"""
+        """三份 `_DEV` 文件的口径：不随模板分发，且只存在于 dev 分支（S10 依赖这句话）。"""
         block = self.block()
         start = block.index("**边界**")
         para = block[start:block.index("\n\n", start)]
-        for rel in ("CHANGELOG_DEV.md", ".workspace/release_dev.json"):
+        for rel in ("README_DEV.md", "CHANGELOG_DEV.md", ".workspace/release_dev.json"):
             self.assertIn(rel.split("/")[-1], para, rel)
         self.assertIn("不在 `TEMPLATE_FILES` 清单内", para)
         self.assertIn("只存在于 dev 分支", para)

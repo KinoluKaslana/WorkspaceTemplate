@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEV_ONLY = (
     ".workspace/SEQUENCE.json", ".workspace/SEQUENCE.md", ".workspace/release_dev.json",
     ".workspace/r54-migration.json", ".workspace/plan.schema.json", ".workspace/iterations/",
-    "CHANGELOG_DEV.md", "scripts/plan_*.py", "scripts/dev_version.py",
+    "CHANGELOG_DEV.md", "README_DEV.md", ".workspace/skills/release/SKILL.md", "scripts/plan_*.py", "scripts/dev_version.py",
     "tests/test_r54_plan.py", ".github/workflows/r54-cutover.yml",
 )
 
@@ -40,7 +40,7 @@ def main(argv=None):
         if args.check_dev_version:
             script = root / "scripts/dev_version.py"
             if not script.is_file() and (branch != "dev" or not violations(root)):
-                print("SKIP dev_version: 无 R54 开发域")
+                print("SKIP dev_version: 无结构化开发计划")
                 return 0
             if branch == "main":
                 print("SKIP dev_version: main 由边界检查处理")

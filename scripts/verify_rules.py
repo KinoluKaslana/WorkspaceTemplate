@@ -106,7 +106,6 @@ TEMPLATE_FILES = [
     "scripts/version_check.py",
     "scripts/policy_facts.py",
     "scripts/release.py",
-    ".workspace/skills/release/SKILL.md",
     ".workspace/releases.json",
     "tests/test_release.py",
     "scripts/notes_index_check.py",

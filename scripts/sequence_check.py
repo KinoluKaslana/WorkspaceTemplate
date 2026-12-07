@@ -63,7 +63,7 @@
 
 实例侧行为：派生工作区**没有** `.workspace/SEQUENCE.md`（研发路线图是 dev 专用），这时**显式
 报告 skip、退出码 0**——不崩、不假红。`check_all.py` 会在实例侧照常调度本阶段。
-例外有两处：① S10/S11 只依赖当前分支、git 历史与两份 `_DEV` 文件，**没有计划文件时仍执行**；
+例外有两处：① S10/S11 只依赖当前分支、git 历史与三份 `_DEV` 文件，**没有计划文件时仍执行**；
 ② 模板仓的 **dev 分支**缺 `SEQUENCE.md` 是**红**（历史里出现过计划文件或 `_DEV` 文件），
 删计划不能把 S1–S9 与 S12/S13 的判据整条关掉——SKIP 只留给实例侧 / 非模板仓。
 
@@ -148,7 +148,7 @@ LEGACY_ROUNDS = frozenset({44, 45})
 PASS, FAIL, SKIP, DEGRADED, WARN = "PASS", "FAIL", "SKIP", "DEGRADED", "WARN"
 
 # 只在 dev 分支存在的两份文件（SEQUENCE.md 的 §0「边界」）
-DEV_FILES = (CHANGELOG_REL, LEDGER_REL)
+DEV_FILES = (CHANGELOG_REL, LEDGER_REL, "README_DEV.md")
 
 # 同一轮次里 §1 表格的列名别名（按表头定位，不按位置猜——列序变了不该静默错配）
 _COL_ALIASES = {
@@ -702,7 +702,7 @@ def check_s2(rounds: list[Round]) -> tuple[str, str, list[dict]]:
         if not tup:
             findings.append(_fail(f"R{r.round} 版本 {r.version} 不是合法 NN.X.Y.Z（四段、无前导零）", r, r.line))
             continue
-        if (not hasattr(r, "dev_seq") or r.round < 54) and int(tup.group(1)) != r.round:
+        if not hasattr(r, "dev_seq") and int(tup.group(1)) != r.round:
             findings.append(_fail(f"R{r.round} 版本 {r.version} 首段 {tup.group(1)} ≠ 轮次 {r.round}", r, r.line))
         if hasattr(r, "dev_seq"):
             seq, policy = r.version.split(".", 1)
@@ -1149,7 +1149,7 @@ def check_s10(root: Path, is_template: bool | None) -> tuple[str, str, list[dict
         if missing:
             return FAIL, f"dev 分支缺 _DEV 文件：{', '.join(missing)}", [
                 _fail(f"当前分支 dev，但缺 {', '.join(missing)}"
-                      f"（两份 _DEV 文件只在 dev 分支存在，dev 上必须齐）")]
+                      f"（_DEV 文件只在 dev 分支存在，dev 上必须齐）")]
         return PASS, f"dev 分支：{len(present)}/{len(DEV_FILES)} 个 _DEV 文件齐备", []
     if branch == "main":
         present += [path for path in (".workspace/SEQUENCE.json", ".workspace/r54-migration.json")
@@ -1159,7 +1159,7 @@ def check_s10(root: Path, is_template: bool | None) -> tuple[str, str, list[dict
             return FAIL, f"main 分支上存在 _DEV 文件：{', '.join(present)}", [
                 _fail(f"当前分支 main，但存在 {', '.join(present)}"
                       f"（发布到 main 时这些文件必须消失：SEQUENCE.md §0 / AGENT_RULES.custom §14.5）")]
-        return PASS, "main 分支：_DEV 文件 0 个（符合发布态）", []
+        return PASS, f"main 分支：0/{len(DEV_FILES)} 个 _DEV 文件（符合发布态）", []
     return WARN, f"分支 {branch} 既非 dev 也非 main：_DEV 文件归属未判（存在 {len(present)}/{len(DEV_FILES)}）", []
 
 
