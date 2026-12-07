@@ -3,14 +3,20 @@
 生成视图，权威源为 `.workspace/SEQUENCE.json`。迁移前原件位于截点 Git blob。
 
 schema_version: 1
-active_epoch: legacy
-epochs: `[]`
+active_epoch: 3.8.5
+epochs: 1
 
 ## 0. 文件归属
 
 **边界**：`README_DEV.md`、`CHANGELOG_DEV.md` 与 `.workspace/release_dev.json` 均不在 `TEMPLATE_FILES` 清单内，只存在于 dev 分支。
 
 `SEQUENCE.md`、`.workspace/SEQUENCE.json` 与 `.workspace/iterations/` 不在 `TEMPLATE_FILES`。
+
+### 0.1 Epoch 记录
+
+| epoch | started_at | from_release | note |
+|---|---|---|---|
+| 3.8.5 | 2026-12-07 | 3.8.5 | 承接 v3.8.5 正式发布，开启首个命名 epoch（R1@3.8.5 起步） |
 
 ## 1. 已落地（landed）
 

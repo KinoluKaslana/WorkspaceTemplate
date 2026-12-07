@@ -1,4 +1,13 @@
 {
+  "active_epoch": "3.8.5",
+  "epochs": [
+    {
+      "epoch": "3.8.5",
+      "from_release": "3.8.5",
+      "note": "承接 v3.8.5 正式发布，开启首个命名 epoch（R1@3.8.5 起步）",
+      "started_at": "2026-12-07"
+    }
+  ],
   "rounds": [
     {
       "commit": "e3ec3a58507f08712c719710225719d7e5060b19",
