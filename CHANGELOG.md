@@ -5,6 +5,10 @@
 
 **发布收尾（2026-11-28）**：R53 hotfix 随 3.8.2 合并；main 移出 dev 专属文件与迭代日志，注册表同步摘除 _DEV 两键。
 
+## 3.8.6（2026-12-08）
+
+R1@3.8.5 合入：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath）；发布锚留痕。
+
 ## 3.8.5（2026-12-07）
 
 R56 合入：dev epoch 编号与分目录迭代架构、epoch_start.py（仅 dev）、release/sequence/skill_audit/policy_facts/main_boundary 边界与跨临时目录隔离加固。
