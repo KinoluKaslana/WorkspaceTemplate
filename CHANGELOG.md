@@ -7,7 +7,7 @@
 
 **开发中（下一版）**：C11 发布锚分发——`.github/scripts/release_anchor.py` 迁移为 `scripts/release_anchor.py` 并纳入 `TEMPLATE_FILES`；`release.py --tag` 与 CI 改走分发路径。D4 advisory stdout 收敛——83 处 / 23 文件改为 `osnorm.emit_stdout`（保持 `ensure_ascii=False` 与尾随换行），并新增中文管道回归与 raw 输出残留 AST 检查。
 
-**开发中（下一版）**：R2 CI 热修——发布脚本日期固定 Asia/Shanghai（UTC+8），修复 CI UTC 跨日导致的台账时序误报；`delegations` 的 advisory fallback 捕获装载器任意异常，测试补 stderr/rc 断言。
+**开发中（下一版）**：R2 CI 热修——发布脚本日期固定 Asia/Shanghai（UTC+8），修复 CI UTC 跨日导致的台账时序误报；`delegations` 的 advisory fallback 捕获装载器任意异常，`check` 对证据读取异常也输出否定 JSON，测试补 stderr/rc 断言。
 
 ## 3.8.6（2026-12-08）
 

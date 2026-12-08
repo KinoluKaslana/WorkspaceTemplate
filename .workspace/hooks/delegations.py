@@ -242,7 +242,12 @@ def main() -> int:
         _emit_json(row, ws=a.workspace)
         return 0
     if a.cmd == "check":
-        row = find_valid(a.workspace, a.child, a.target, a.client)
+        # 证据读取本身失败（loader 不可用/账本损坏）也必须保留“未授权”的否定结果；
+        # 不得让异常变成 traceback 或把否定结果变成空输出。
+        try:
+            row = find_valid(a.workspace, a.child, a.target, a.client)
+        except Exception:
+            row = None
         _emit_json(row or {"valid": False}, ws=a.workspace)
         return 0 if row else 1
     if a.cmd == "revoke":
