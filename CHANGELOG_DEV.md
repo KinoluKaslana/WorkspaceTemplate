@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 1.3.8.6（2026-12-08，R1@3.8.6）
+
+R1@3.8.6 C11：发布锚 .github/scripts/release_anchor.py 迁移为 scripts/release_anchor.py 并纳入 TEMPLATE_FILES；release.py --tag、CI、tests、docs 改走分发路径；脚本改用 osnorm。三席 R1 pass-with-notes 必修 0。
+
 ## 1.3.8.5（2026-12-08，R1@3.8.5）
 
 R1@3.8.5 CI 双红修复：tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath；三席 R3 pass-with-notes 必修 0。
@@ -164,6 +168,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R1@3.8.6
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-08"`
+
+- **dev_seq** `1`
+
+- **epoch** `"3.8.6"`
+
+- **files_sha256** `null`
+
+- **iterations** `1`
+
+- **iterations_sha256** `"7849acd0f55943982de9ce35a5a1c3976446b1ed0eb1cf3e4447ecaa50d9db53"`
+
+- **policy_version** `"3.8.6"`
+
+- **round** `1`
+
+- **tag** `null`
+
+- **version** `"1.3.8.6"`
+
+- **version_rule** `"per-release"`
 
 ### R1@3.8.5
 

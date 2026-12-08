@@ -161,5 +161,19 @@
     "tag": null,
     "version": "1.3.8.5",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-08",
+    "dev_seq": 1,
+    "epoch": "3.8.6",
+    "iterations": 1,
+    "iterations_sha256": "7849acd0f55943982de9ce35a5a1c3976446b1ed0eb1cf3e4447ecaa50d9db53",
+    "policy_version": "3.8.6",
+    "round": 1,
+    "summary": "R1@3.8.6 C11：发布锚 .github/scripts/release_anchor.py 迁移为 scripts/release_anchor.py 并纳入 TEMPLATE_FILES；release.py --tag、CI、tests、docs 改走分发路径；脚本改用 osnorm。三席 R1 pass-with-notes 必修 0。",
+    "tag": null,
+    "version": "1.3.8.6",
+    "version_rule": "per-release"
   }
 ]

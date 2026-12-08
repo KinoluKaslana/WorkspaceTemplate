@@ -362,7 +362,7 @@
       ]
     },
     {
-      "commit": null,
+      "commit": "fc11b0a133827217d2be8eb9d72190ce154f9f89",
       "criteria": "`TEMPLATE_FILES` 含 `scripts/release_anchor.py`；`.github/` 仍不进 `TEMPLATE_FILES`；发布锚 self-test、tag 身份、同步后 `release.py --tag` 路径均可用；check_all/tests 全绿。",
       "depends_on": [
         "R1@3.8.5"
@@ -385,7 +385,7 @@
       "risk": "`TEMPLATE_FILES` 变更会改变分发面与注册表；需确认不误发 CI-only 文件，tag 身份与发布锚自检不能回退。",
       "round": 1,
       "scope": "C11：把发布锚脚本从 `.github/scripts/release_anchor.py` 迁到 `scripts/release_anchor.py` 并纳入 `TEMPLATE_FILES`；`release.py --tag` 与 CI 改走分发路径。",
-      "status": "planned",
+      "status": "landed",
       "version": "1.3.8.6",
       "worklist_refs": [
         "C11"
