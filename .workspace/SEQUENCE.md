@@ -39,46 +39,9 @@ rounds: 16
 | legacy | 56 | landed | 1.3.8.4 | 1 | 3.8.4 | P8：3.8.4 基线选择性同步、SEQUENCE/iterations/ledger/S1–S13 epoch 重构、epoch_start.py 与 dev-only/main 边界加固。 | ["P8"] | [55] | dev 选择性同步 3.8.4（不 merge main）；单文件 SEQUENCE + 可选 epoch 字段且不改写 R44–R55 既有对象；iterations 新 epoch 落 <epoch>/R<n>.json；epoch_start.py 只写 epoch 头；S1–S13、dev_version、release --dev、main_boundary 与全量 tests/hooks/check_all 全绿。 | 历史 R44–R55 落地对象与 CHANGELOG_DEV 字节受全父 S7/S8/S12/S13 冻结锚保护，须保持省略 epoch 时渲染与校验零破坏。 | 5d45eef3c849e41923e3ac3e53cccb728b14d844 | {"kind": "seats", "notes": "复核席1号 SOL (codex/gpt-6.2-sol high) pass-with-notes / 复核席2号 deepseek-flash (兼容键 GPT-SOL-6) pass-with-notes / 复核席3号 Gemini 4 Neon (兼容键 PRO) pass-with-notes：R56b2 必修 0；一轮四类必修反例（空 active_epoch 头、显式 legacy 透传、epoch 顺序与可写范围、epoch_start 首轮重号与 from-release 预检）及 S12 孤儿日志全数实跑闭合；非阻塞附注留后续与 Windows CI。", "verdict": "pass-with-notes", "verified_at": "2026-12-07", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R56（P8）：R56a/R56b/R56c 分段实现，共用一个 1.3.8.4 账本；R56 发布后下一 epoch 从 R1@<policy> 起步。 |
 | 3.8.5 | 1 | landed | 1.3.8.5 | 1 | 3.8.5 | C12：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath；发布锚留痕）。 | ["C12"] | ["R56@legacy"] | 旧 v3.8.4 tag 的 RealTree 必红（ModuleNotFoundError）→ 候选绿；dev dba9b87 的 DevReleaseTests 8 errors → 候选 8/8；全量 tests/hooks、check_all、release_anchor、双 epoch 与历史夹具 S4 全绿。 | 仅改 sequence_check 的 detached/分支判定与 test_release 夹具；生产 release 逻辑未动；风险集中在 tag/main 的 detached 检出与未来 epoch 复用。 | b92c2df1ae21eff596c73eb62c8a30e9157bca4c | {"kind": "seats", "notes": "三席 R3 pass-with-notes 必修 0：SOL/GPT-SOL-6/PRO 独立复核；原始 CI 双红（tag-gate detached HEAD 误加载 DEV_ONLY plan_*；dev epoch 3.8.5 首轮夹具 8 errors）与 R1/R2 全部必修逐条关闭；全量 692/191、check_all 17/17、release_anchor pass。", "verdict": "pass-with-notes", "verified_at": "2026-12-08", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R1@3.8.5（dev 1.3.8.5）：落地 CI 双红修复候选 eb4c5dc；三席三轮复核（R1 2 必修 / R2 1 必修 / R3 全 pass）。 |
 | 3.8.6 | 1 | landed | 1.3.8.6 | 1 | 3.8.6 | C11：把发布锚脚本从 `.github/scripts/release_anchor.py` 迁到 `scripts/release_anchor.py` 并纳入 `TEMPLATE_FILES`；`release.py --tag` 与 CI 改走分发路径。 | ["C11"] | ["R1@3.8.5"] | `TEMPLATE_FILES` 含 `scripts/release_anchor.py`；`.github/` 仍不进 `TEMPLATE_FILES`；发布锚 self-test、tag 身份、同步后 `release.py --tag` 路径均可用；check_all/tests 全绿。 | `TEMPLATE_FILES` 变更会改变分发面与注册表；需确认不误发 CI-only 文件，tag 身份与发布锚自检不能回退。 | fc11b0a133827217d2be8eb9d72190ce154f9f89 | {"kind": "seats", "notes": "三席 R1 复核 pass-with-notes 必修 0：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol，Carbon 403 替代）/ PRO（deepseek-flash）；C11 分发边界、self-test、tag 身份、osnorm、全量 692/191 均通过；SIGSEGV 单次未复现（附注）。", "verdict": "pass-with-notes", "verified_at": "2026-12-08", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R1@3.8.6（dev 1.3.8.6）：C11/O9 发布锚分发修复；本轮先落地，后续轮次继续 3.8.6 epoch 计划。 |
+| 3.8.6 | 2 | landed | 2.3.8.6 | 2 | 3.8.6 | D4：把 23 处 advisory 输出（`ensure_ascii=False`）收敛到 `emit_stdout`；hook.py 已做，其余按审计清单后续。 | ["D4"] | [1] | 23 处清单逐项收敛或豁免留痕；输出编码与管道语义测试全绿；check_all/tests 通过。 | 输出编码在 Windows/管道场景可能变化；需保持 UTF-8 管道语义与现有测试。 | c6a60e6898380896943f5f3f473ad17ef52d1ea6 | {"kind": "seats", "notes": "R2/D4 三轮复核 0 必修：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；M1 CHANGELOG 发布锚、M2 delegations 负结果 fallback、M3 测试夹具假绿均关闭；83 处/23 文件；GPT-SOL-6 附注既有 delegations mint→check→revoke→check 旧 active bug（dev 同缺陷，非 D4）。", "verdict": "pass-with-notes", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R2@3.8.6（dev 2.3.8.6）：D4 advisory 输出收敛。 |
 
 ## 2. 计划（planned）
-
-### R2@3.8.6 · `2.3.8.6`
-
-- **epoch** `"3.8.6"`
-
-- **round** `2`
-
-- **status** `"planned"`
-
-- **version** `"2.3.8.6"`
-
-- **dev_seq** `2`
-
-- **policy_version** `"3.8.6"`
-
-**scope**
-
-D4：把 23 处 advisory 输出（`ensure_ascii=False`）收敛到 `emit_stdout`；hook.py 已做，其余按审计清单后续。
-
-- **worklist_refs** `["D4"]`
-
-- **depends_on** `[1]`
-
-**criteria**
-
-23 处清单逐项收敛或豁免留痕；输出编码与管道语义测试全绿；check_all/tests 通过。
-
-**risk**
-
-输出编码在 Windows/管道场景可能变化；需保持 UTF-8 管道语义与现有测试。
-
-- **commit** `null`
-
-- **review** `{"kind": "seats", "notes": "R2/D4 三轮复核 0 必修：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；M1 CHANGELOG 发布锚、M2 delegations 负结果 fallback、M3 测试夹具假绿均关闭；83 处/23 文件；GPT-SOL-6 附注既有 delegations mint→check→revoke→check 旧 active bug（dev 同缺陷，非 D4）。", "verdict": "pass-with-notes", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]}`
-
-**note**
-
-R2@3.8.6（dev 2.3.8.6）：D4 advisory 输出收敛。
 
 ### R3@3.8.6 · `3.3.8.6`
 

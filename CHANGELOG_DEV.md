@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 2.3.8.6（2026-12-09，R2@3.8.6）
+
+R2@3.8.6 D4：83 处 advisory stdout 收敛到 osnorm.emit_stdout（23 文件）；CHANGELOG 留痕、delegations check ASCII fallback、测试夹具私有树隔离；三席三轮 pass-with-notes/ pass 必修 0。
+
 ## 1.3.8.6（2026-12-08，R1@3.8.6）
 
 R1@3.8.6 C11：发布锚 .github/scripts/release_anchor.py 迁移为 scripts/release_anchor.py 并纳入 TEMPLATE_FILES；release.py --tag、CI、tests、docs 改走分发路径；脚本改用 osnorm。三席 R1 pass-with-notes 必修 0。
@@ -168,6 +172,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R2@3.8.6
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-09"`
+
+- **dev_seq** `2`
+
+- **epoch** `"3.8.6"`
+
+- **files_sha256** `null`
+
+- **iterations** `1`
+
+- **iterations_sha256** `"de8e9b6ec4f6daffc98a0e26228515cd02d4b7882984536ca9100623f114a1c1"`
+
+- **policy_version** `"3.8.6"`
+
+- **round** `2`
+
+- **tag** `null`
+
+- **version** `"2.3.8.6"`
+
+- **version_rule** `"per-release"`
 
 ### R1@3.8.6
 

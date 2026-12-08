@@ -392,7 +392,7 @@
       ]
     },
     {
-      "commit": null,
+      "commit": "c6a60e6898380896943f5f3f473ad17ef52d1ea6",
       "criteria": "23 处清单逐项收敛或豁免留痕；输出编码与管道语义测试全绿；check_all/tests 通过。",
       "depends_on": [
         1
@@ -415,7 +415,7 @@
       "risk": "输出编码在 Windows/管道场景可能变化；需保持 UTF-8 管道语义与现有测试。",
       "round": 2,
       "scope": "D4：把 23 处 advisory 输出（`ensure_ascii=False`）收敛到 `emit_stdout`；hook.py 已做，其余按审计清单后续。",
-      "status": "planned",
+      "status": "landed",
       "version": "2.3.8.6",
       "worklist_refs": [
         "D4"

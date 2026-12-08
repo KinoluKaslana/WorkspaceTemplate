@@ -175,5 +175,19 @@
     "tag": null,
     "version": "1.3.8.6",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-09",
+    "dev_seq": 2,
+    "epoch": "3.8.6",
+    "iterations": 1,
+    "iterations_sha256": "de8e9b6ec4f6daffc98a0e26228515cd02d4b7882984536ca9100623f114a1c1",
+    "policy_version": "3.8.6",
+    "round": 2,
+    "summary": "R2@3.8.6 D4：83 处 advisory stdout 收敛到 osnorm.emit_stdout（23 文件）；CHANGELOG 留痕、delegations check ASCII fallback、测试夹具私有树隔离；三席三轮 pass-with-notes/ pass 必修 0。",
+    "tag": null,
+    "version": "2.3.8.6",
+    "version_rule": "per-release"
   }
 ]
