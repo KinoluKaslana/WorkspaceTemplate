@@ -1,0 +1,54 @@
+{
+  "attempts": [
+    {
+      "changes": "sequence_check.uses_structured_plan 只在 dev/alpha 做历史回退；新增 DetachedHeadReleaseContent 正反例；DevReleaseTests 改用 resolve_dev_round / iteration_relpath / format_round 并按 epoch 落迭代日志。",
+      "conclusion": "SOL fail（2 必修：发布锚、双 epoch 行查找）；GPT-SOL-6 pass-with-notes；PRO pass-with-notes。",
+      "context": "R1 候选 4530020，tree c67903f9。",
+      "date": "2026-12-08",
+      "evidence": [
+        "三席 R1 报告 sandbox-261207/*/review-*-r1 或 review-*",
+        "692 tests OK / 191 hooks OK / check_all 17/17"
+      ],
+      "falsification": "v3.8.3 / v3.8.4 / v3.8.5 tag 上旧代码必报 ModuleNotFoundError: plan_check；dev dba9b87 的 DevReleaseTests 8 errors；新回归测试在旧代码上红。",
+      "it": 1,
+      "remaining": "补 CHANGELOG 留痕与 5 处 epoch 过滤后二轮。",
+      "title": "R1 候选：tag-gate detached HEAD 与 epoch 首轮夹具修复",
+      "trigger": "接管 Paseo Agent 7e0899f8 的 CI 步骤；用户要求把 Gemini 席位换成 Magpie Carbon 并派三席复核"
+    },
+    {
+      "changes": "CHANGELOG.md 增加“开发中（下一版）”临时段；5 处 round 查找补 epoch 过滤；依赖先改 R56@legacy；刷新 rule-clauses.json。",
+      "conclusion": "SOL fail（1 必修：历史夹具自依赖）；GPT-SOL-6 pass；PRO pass-with-notes。",
+      "context": "R2 候选 9f6ee08，tree 096ef8ed。",
+      "date": "2026-12-08",
+      "evidence": [
+        "三席 R2 报告",
+        "release_anchor pass / 692 tests OK / 191 hooks OK"
+      ],
+      "falsification": "release_anchor --base dba9b87 --head R2 pass；双 epoch R1 碰撞下空 notes 子用例仍预期 rc=1；A/B 回归绿。",
+      "it": 2,
+      "remaining": "依赖改由 previous 的真实 (epoch, round) 派生后三轮。",
+      "title": "R2：发布锚留痕 + 双 epoch 行查找",
+      "trigger": "R1 SOL 2 项必修"
+    },
+    {
+      "changes": "依赖由 previous 的真实 (epoch, round) 派生：同 epoch 用整数轮次，跨 epoch 用 R<n>@<prev_epoch>；刷新注册表。",
+      "conclusion": "SOL pass-with-notes / GPT-SOL-6 pass / PRO pass-with-notes；必修 0。",
+      "context": "R3 候选 eb4c5dc，tree c6aa2584。",
+      "date": "2026-12-08",
+      "evidence": [
+        "三席 R3 报告",
+        "汇总席 AGGREGATION.md",
+        "692 tests OK / 191 hooks OK / check_all 17/17"
+      ],
+      "falsification": "历史 e978268 → R56 ← [55] S4 PASS；当前 R1@3.8.5 ← R56@legacy；双 epoch R1@3.8.4 前驱；三种均 S4 PASS。",
+      "it": 3,
+      "remaining": "用户放行后落地 dev 1.3.8.5，随后合 main 发 3.8.6。",
+      "title": "R3：依赖派生 + 三席全绿",
+      "trigger": "R2 SOL 1 项必修"
+    }
+  ],
+  "context": "R1@3.8.5（dev 1.3.8.5）：CI 双红修复（tag-gate detached HEAD 误加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具），三席三轮复核。",
+  "epoch": "3.8.5",
+  "round": 1,
+  "schema_version": 1
+}

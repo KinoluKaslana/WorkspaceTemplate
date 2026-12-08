@@ -403,7 +403,7 @@
   },
   "tests/test_release.py": {
     "clauses": {},
-    "file_sha256": "9ebdfd5674145d0724251e839dabf839f084ab8d4c76dfd4e0d72656cf6a0073",
+    "file_sha256": "eb70d44fe78341f8ff60a8b2bb511de0489de00ec4e8ac6bf0f58995bedbc967",
     "marked": 0
   },
   "scripts/notes_index_check.py": {
@@ -653,12 +653,12 @@
   },
   "scripts/sequence_check.py": {
     "clauses": {},
-    "file_sha256": "b3f80de9744f4a05c0c0882655af8dd85764baa3397ebc821f302fb2687d32d9",
+    "file_sha256": "7dc6bfdc5a530cdeedab14771ba241f68dd7afe920205eee69cba6fc9f016099",
     "marked": 0
   },
   "tests/test_sequence_check.py": {
     "clauses": {},
-    "file_sha256": "f7eaa9319a8958516d1749c2182cabefb30848a6ad1729b3f829b2fa1d4e9fca",
+    "file_sha256": "34ff00edaa35e4330d39b1809ca606fb75fafe9bfcfbea1a4644dba4cbf7b6db",
     "marked": 0
   }
 }

@@ -245,7 +245,10 @@ class DevReleaseTests(unittest.TestCase):
         self.policy = release.policy_version(self.repo)
         self.ledger = release.load_dev_ledger(self.repo)
         self.last = str(self.ledger[-1]["version"]) if self.ledger else None
-        self.next_round = int(self.ledger[-1]["round"]) + 1 if self.ledger else release.DEV_ROUND_BASE
+        self.sequence = release.load_dev_sequence(self.repo)
+        self.epoch = plan_data.active_epoch(self.sequence) if self.sequence else plan_data.LEGACY_EPOCH
+        # epoch 内轮次从 R1 起算；不能拿全局账本末条 +1（epoch_start 后的首轮会是 R57）。
+        self.next_round = release.resolve_dev_round(None, None, self.ledger, sequence=self.sequence)
         self.structured = (self.repo / plan_data.SEQUENCE).is_file()
         self.product = self.git("rev-parse", "HEAD").stdout.strip()
         self.version = release.resolve_dev_version(round_no=self.next_round, root=self.repo)
@@ -256,12 +259,19 @@ class DevReleaseTests(unittest.TestCase):
             self.write_iterations(1)
             seq = plan_data.load(self.repo / plan_data.SEQUENCE, "sequence")
             rounds = seq["rounds"]
-            planned = next((row for row in rounds if row["round"] == self.next_round), None)
+            planned = next((row for row in rounds
+                            if row["round"] == self.next_round
+                            and plan_data.round_epoch(row) == self.epoch), None)
             if planned is None:
                 previous = rounds[-1]
-                planned = dict(previous, round=self.next_round, version=self.version,
-                               dev_seq=self.expected_dev_seq, policy_version=policy_version,
-                               status="planned", commit=None, depends_on=[previous["round"]])
+                epoch_field = {} if self.epoch == plan_data.LEGACY_EPOCH else {"epoch": self.epoch}
+                prev_epoch = plan_data.round_epoch(previous)
+                dependency = (previous["round"] if prev_epoch == self.epoch
+                              else f"R{previous['round']}@{prev_epoch}")
+                planned = dict(previous, round=self.next_round, **epoch_field,
+                               version=self.version, dev_seq=self.expected_dev_seq,
+                               policy_version=policy_version, status="planned", commit=None,
+                               depends_on=[dependency])
                 rounds.append(planned)
             planned["review"] = {
                 "kind": "seats", "verified_by": plan_data.SEATS, "verdict": "pass",
@@ -274,9 +284,12 @@ class DevReleaseTests(unittest.TestCase):
         attempts = [dict(it=n, date="2026-11-24", title="", trigger="夹具", changes="夹具",
                          falsification="夹具", conclusion="pending", remaining=f"L{n}",
                          evidence=[], context="") for n in range(1, count + 1)]
-        path = self.repo / plan_data.ITERATIONS / f"R{self.next_round}.json"
-        osnorm.write_bytes(path, plan_data.encode_json(dict(schema_version=1, round=self.next_round,
-                                                             context="文首", attempts=attempts)))
+        path = self.repo / plan_data.iteration_relpath(self.next_round, self.epoch)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = dict(schema_version=1, round=self.next_round, context="文首", attempts=attempts)
+        if self.epoch != plan_data.LEGACY_EPOCH:
+            payload["epoch"] = self.epoch
+        osnorm.write_bytes(path, plan_data.encode_json(payload))
         return path
 
     def tearDown(self):
@@ -341,12 +354,17 @@ class DevReleaseTests(unittest.TestCase):
         path = self.repo / plan_data.SEQUENCE
         view = self.repo / ".workspace/SEQUENCE.md"
         seq = plan_data.load(path, "sequence")
-        valid = next(row["review"] for row in seq["rounds"] if row["round"] == self.next_round)
-        protected = [self.repo / rel for rel in (*release.DEV_MUTABLE, plan_data.iteration_view(self.next_round))]
-        protected.append(self.repo / plan_data.ITERATIONS / f"R{self.next_round}.json")
+        valid = next(row["review"] for row in seq["rounds"]
+                     if row["round"] == self.next_round
+                     and plan_data.round_epoch(row) == self.epoch)
+        protected = [self.repo / rel for rel in
+                     (*release.DEV_MUTABLE, plan_data.iteration_view(self.next_round, self.epoch))]
+        protected.append(self.repo / plan_data.iteration_relpath(self.next_round, self.epoch))
 
         def save_review(round_no, review):
-            row = next(row for row in seq["rounds"] if row["round"] == round_no)
+            row = next(row for row in seq["rounds"]
+                       if row["round"] == round_no
+                       and plan_data.round_epoch(row) == self.epoch)
             row["review"] = review
             osnorm.write_bytes(path, plan_data.encode_json(seq))
             osnorm.write_bytes(view, plan_data.render_sequence(seq))
@@ -378,9 +396,13 @@ class DevReleaseTests(unittest.TestCase):
         result = self.cli(*verify)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         seq = plan_data.load(path, "sequence")
-        row = next(row for row in seq["rounds"] if row["round"] == self.next_round)
+        row = next(row for row in seq["rounds"]
+                   if row["round"] == self.next_round
+                   and plan_data.round_epoch(row) == self.epoch)
         self.assertEqual(row["status"], "landed")
-        recorded = next(row["review"] for row in seq["rounds"] if row["round"] == self.verify_round)
+        recorded = next(row["review"] for row in seq["rounds"]
+                        if row["round"] == self.verify_round
+                        and plan_data.round_epoch(row) == self.epoch)
         save_review(self.verify_round, dict(recorded, verdict="pass-with-notes", notes=""))
         before = snapshot()
         result = self.cli(*verify)
@@ -399,7 +421,9 @@ class DevReleaseTests(unittest.TestCase):
         self.assertEqual(osnorm.run_text(check, cwd=self.repo).returncode, 0)
         ledger = self.repo / plan_data.LEDGER
         entries = plan_data.parse(ledger.read_bytes())
-        entry = next(entry for entry in entries if entry["round"] == self.next_round)
+        entry = next(entry for entry in entries
+                     if entry["round"] == self.next_round
+                     and plan_data.round_epoch(entry) == self.epoch)
         wrong_dev_seq = self.expected_dev_seq + 1
         entry["dev_seq"] = wrong_dev_seq
         osnorm.write_bytes(ledger, plan_data.encode_json(entries))
@@ -407,7 +431,8 @@ class DevReleaseTests(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             message = result.stdout + result.stderr
             self.assertIn("release_dev.json", message)
-            self.assertIn(f"R{self.next_round}.dev_seq 期望 {self.expected_dev_seq}，实得 {wrong_dev_seq}",
+            label = plan_data.format_round(self.next_round, self.epoch)
+            self.assertIn(f"{label}.dev_seq 期望 {self.expected_dev_seq}，实得 {wrong_dev_seq}",
                           message)
 
     # ---- S12：迭代日志存在时，账本必须冻结「节数 + sha256」 ----

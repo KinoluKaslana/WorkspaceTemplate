@@ -1407,9 +1407,13 @@ def uses_structured_plan(root: Path) -> bool:
     if (root / sequence).exists() or (root / sequence).is_symlink():
         return True
     branch = git_branch(root)
-    return ((branch != "main"
-             and bool(_git(root, "log", "--full-history", "-1", "--format=%H", "HEAD",
-                           "--", sequence)[1].strip()))
+    # 只在开发分支上做「历史上曾经存在」的回退：detached HEAD（tag / CI 检出发布
+    # 内容）与 main / 其它分支不得仅凭历史命中就加载 DEV_ONLY 的 plan_*.py
+    # （见 main_boundary.py）。tag-gate 的 unittest 曾因此报 ModuleNotFoundError。
+    if branch not in ("dev", "alpha"):
+        return False
+    return (bool(_git(root, "log", "--full-history", "-1", "--format=%H", "HEAD",
+                      "--", sequence)[1].strip())
             or (branch == "dev" and _git(root, "merge-base", "--is-ancestor", cutoff, "HEAD")[0] == 0))
 
 

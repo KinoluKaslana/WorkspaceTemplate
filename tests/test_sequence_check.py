@@ -1374,6 +1374,57 @@ class S13Rows(Base):
         self.assertIn("没有锚可比", p.stdout)
 
 
+class DetachedHeadReleaseContent(unittest.TestCase):
+    """tag-gate 场景：detached HEAD（tag / CI 检出发布内容）不得加载 DEV_ONLY 的 plan_*。
+
+    红例（修复前）：`uses_structured_plan()` 把「无分支」当成「非 main」，历史里只要
+    出现过 `.workspace/SEQUENCE.json` 就返回 True，`run()` 随即 `from plan_check import
+    run` → ModuleNotFoundError，tag-gate 的 unittest 必红（v3.8.4 实测）。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "repo"
+        self.root.mkdir()
+        (self.root / "scripts").mkdir()
+        for name in ("sequence_check.py", "osnorm.py"):
+            shutil.copy2(ROOT / "scripts" / name, self.root / "scripts" / name)
+        (self.root / ".workspace").mkdir()
+        self.git("init", "-q", "-b", "dev")
+        # 历史里曾有计划文件（模拟 main 合并过 dev），发布内容里没有。
+        osnorm.write_text(self.root / ".workspace" / "SEQUENCE.json", "{}", newline="lf")
+        self.commit("plan")
+        (self.root / ".workspace" / "SEQUENCE.json").unlink()
+        self.commit("release")
+        self.git("checkout", "-q", "--detach", "HEAD")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        return osnorm.run_text(["git", "-c", "gc.auto=0", "-c", "maintenance.auto=false", *args],
+                               cwd=self.root, errors="replace")
+
+    def commit(self, msg):
+        self.git("add", "-A")
+        self.git("-c", "user.name=fixture", "-c", "user.email=fixture@example.com",
+                 "commit", "-q", "-m", msg, "--allow-empty")
+
+    def test_detached_head_does_not_load_dev_only_plan_module(self):
+        self.assertIsNone(sc.git_branch(self.root))
+        self.assertFalse(sc.uses_structured_plan(self.root))
+        p = osnorm.run_text([sys.executable, "-B", str(self.root / "scripts" / "sequence_check.py"),
+                             "--root", str(self.root)], cwd=self.root, errors="replace")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("ModuleNotFoundError", p.stderr)
+        self.assertIn("游离 HEAD", p.stdout)
+
+    def test_dev_branch_still_uses_structured_plan_after_plan_file_removed(self):
+        """反向：dev 上删掉计划文件仍必须走结构化（不能靠删文件关掉判据）。"""
+        self.git("checkout", "-q", "dev")
+        self.assertTrue(sc.uses_structured_plan(self.root))
+
+
 def real_tree_allowed_states(shallow: bool) -> dict[int, tuple[str, ...]]:
     """真实树上每一步允许的状态。
 
