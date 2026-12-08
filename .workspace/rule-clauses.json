@@ -398,7 +398,7 @@
   },
   "scripts/release.py": {
     "clauses": {},
-    "file_sha256": "e6814ffaa861ae89d3158718e0d3debb759f1292c94fd371b31ebb36d42e92ff",
+    "file_sha256": "7c0fe5f867aab7ffc01539b911b471647c5eeac239c14ec622ff37af98734c4b",
     "marked": 0
   },
   ".workspace/releases.json": {
@@ -553,7 +553,7 @@
   },
   ".workspace/hooks/delegations.py": {
     "clauses": {},
-    "file_sha256": "eefe08221807814f5b94e332514aa7d4a4a0943a90f28f199ef60c6d43420d89",
+    "file_sha256": "71fa9a7824b7cef663e7daa0a60812394da55db571575ade2e5c6ed4a5d40212",
     "marked": 0
   },
   ".codex/hooks.json": {

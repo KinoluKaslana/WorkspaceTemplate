@@ -3,7 +3,7 @@
 from __future__ import annotations
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 # 文本 I/O、子进程解码与 stdio 契约的单一实现：osnorm。脚本直跑（sys.path[0]=scripts/）
@@ -32,6 +32,19 @@ def _child_env() -> dict[str, str]:
     env.setdefault("PYTHONUTF8", "1")
     env.setdefault("PYTHONIOENCODING", "utf-8")
     return env
+
+_CST = timezone(timedelta(hours=8))
+
+
+def _today() -> date:
+    """项目日期以 Asia/Shanghai（UTC+8，无夏令时）为准。
+
+    CI runner 的本地日期是 UTC；在 CST 00:00–08:00 之间，`date.today()` 会比账本
+    最后一条的 CST 日期早一天，触发「ledger dates must be chronological」误报。
+    固定 UTC+8 后，本地与 CI 得到同一天，账本时序判断不再依赖 runner 时区。
+    """
+    return datetime.now(_CST).date()
+
 
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = Path(".workspace/releases.json")
@@ -99,7 +112,7 @@ def sha16(path): return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 def plan(version, summary):
     return [f"AGENT_RULES.md:4 -> 模板政策版本：`{version}`",
-            f"CHANGELOG.md: 首个版本条目前插入 ## {version}（{date.today().isoformat()}） + {summary}",
+            f"CHANGELOG.md: 首个版本条目前插入 ## {version}（{_today().isoformat()}） + {summary}",
             f".workspace/bootstrap.json: template.current_policy_version -> {version}",
             "policy_facts.py --write: README.md / README_EN.md / docs/{architecture,skills,tools}.md",
             "mark_rules.py registry: .workspace/rule-clauses.json",
@@ -108,7 +121,7 @@ def plan(version, summary):
 def update_changelog(path, version, summary):
     text = osnorm.read_text(path); m = re.search(r"(?m)^##\s+\d+\.\d+\.\d+", text)
     if not m: raise ReleaseError("CHANGELOG.md 没有可定位的版本条目")
-    entry = f"## {version}（{date.today().isoformat()}）\n\n{summary}\n\n"
+    entry = f"## {version}（{_today().isoformat()}）\n\n{summary}\n\n"
     osnorm.write_text(path, text[:m.start()] + entry + text[m.start():], newline="lf")
 
 def backup(root, temp, files=MUTABLE):
@@ -153,7 +166,7 @@ def rollback_report(root, temp, failures, original):
 
 def append_ledger(root, version, summary):
     data = load_ledger(root)
-    data.append({"version": version, "date": date.today().isoformat(), "summary": summary,
+    data.append({"version": version, "date": _today().isoformat(), "summary": summary,
                  "commit": None, "tag": None, "files_sha256": {
                      "AGENT_RULES.md": sha16(root/"AGENT_RULES.md"),
                      "CHANGELOG.md": sha16(root/"CHANGELOG.md")}})
@@ -315,7 +328,7 @@ def dev_plan(version, ledger, summary, root=ROOT, *, round_no=None, epoch=None):
     round_no = resolve_dev_round(version, round_no, ledger, sequence=sequence, epoch=epoch)
     label = plan_data.format_round(round_no, eff_epoch) if plan_data is not None else f"R{round_no}"
     rows = [f".workspace/release_dev.json: 追加 {version}（round {round_no}）",
-            f"CHANGELOG_DEV.md: 生成 ## {version}（{date.today().isoformat()}，{label}）",
+            f"CHANGELOG_DEV.md: 生成 ## {version}（{_today().isoformat()}，{label}）",
             "刷新生成块、索引及注册表"]
     anchor = dev_iterations(root, round_no, structured=sequence is not None, epoch=eff_epoch)
     path = (plan_data.iteration_relpath(round_no, eff_epoch)
@@ -332,7 +345,7 @@ def insert_dev_entry(path, version, summary):
     text = osnorm.read_text(path)
     if version in dev_heading_versions(path):
         raise ReleaseError(f"CHANGELOG_DEV.md 已有 {version} 条目（拒绝重复入账）")
-    entry = f"## {version}（{date.today().isoformat()}）\n\n{summary}\n\n"
+    entry = f"## {version}（{_today().isoformat()}）\n\n{summary}\n\n"
     m = DEV_ENTRY_RE.search(text)
     new = (text[:m.start()] + entry + text[m.start():]) if m else (text.rstrip("\n") + "\n\n" + entry)
     osnorm.write_text(path, new, newline="lf")
@@ -344,7 +357,7 @@ def append_dev_ledger(root, version, summary, *, round_no=None, entry_date=None,
     round_no = resolve_dev_round(version, round_no, ledger, sequence=sequence, epoch=epoch)
     resolve_dev_version(version, round_no, root, epoch=epoch)
     entry = {"version": version, "round": round_no,
-             "date": entry_date or date.today().isoformat(), "summary": plan_data.normalize(summary),
+             "date": entry_date or _today().isoformat(), "summary": plan_data.normalize(summary),
              "commit": None, "tag": None}
     anchor = dev_iterations(root, round_no, structured=sequence is not None, epoch=eff_epoch)
     if sequence is not None:
@@ -476,7 +489,7 @@ def apply_release_dev(version, summary, root=ROOT, *, round_no=None, product_com
             read_only += (iter_json,)
         snapshots = (*mutable, *read_only)
         original = _fingerprints(root, snapshots)
-        entry_date = date.today().isoformat()
+        entry_date = _today().isoformat()
         if structured:
             plan = dev_version.target_round(sequence, round_no, epoch=eff_epoch)
             dev_seq, policy = version.split(".", 1)
@@ -550,7 +563,7 @@ def verify_dev(root=ROOT, *, round_no=None, epoch=None):
                        if plan_data.round_epoch(row) == row_epoch and row["round"] == target), None)
         if (booked is not None and dev_version.is_per_release(booked)) or (
                 booked is None and plan["review"] is not None):
-            _require_dev_review(plan, booked["date"] if booked is not None else date.today().isoformat())
+            _require_dev_review(plan, booked["date"] if booked is not None else _today().isoformat())
         label = plan_data.format_round(target, plan.get("epoch"))
         print(f"{label} 版本对应：{version}（{len(ledger)} 条账本）")
     else:

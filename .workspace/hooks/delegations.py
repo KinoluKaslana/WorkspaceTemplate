@@ -44,7 +44,7 @@ def _emit_json(payload: dict, *, pretty: bool = False, ws=None) -> None:
     try:
         _osn(ws).emit_stdout(text)
         return
-    except _osnorm_loader.OsnormUnavailable:
+    except Exception:  # noqa: BLE001 - loader 任何失败都走 ASCII fallback，否定结果不得丢
         pass
     ascii_text = json.dumps(payload, ensure_ascii=True, indent=2 if pretty else None) + "\n"
     buffer = getattr(sys.stdout, "buffer", None)

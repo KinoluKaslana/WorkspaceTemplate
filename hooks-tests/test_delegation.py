@@ -132,8 +132,8 @@ class Delegation(unittest.TestCase):
              "--workspace", str(ws), "--child", "test", "--target", "demo"],
             capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
         self.assertEqual(p.returncode, 1, p.stderr)
-        self.assertEqual(p.stdout, '{"valid": false}\n')
         self.assertEqual(p.stderr, "")
+        self.assertEqual(p.stdout, '{"valid": false}\n')
 
 
 if __name__ == "__main__":
