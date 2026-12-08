@@ -147,5 +147,19 @@
     "tag": null,
     "version": "1.3.8.4",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-08",
+    "dev_seq": 1,
+    "epoch": "3.8.5",
+    "iterations": 3,
+    "iterations_sha256": "c31737a0c1d01fc1edd4c57a80490865614ee2197185fa139ab6c9e3b0439ee7",
+    "policy_version": "3.8.5",
+    "round": 1,
+    "summary": "R1@3.8.5 CI 双红修复：tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath；三席 R3 pass-with-notes 必修 0。",
+    "tag": null,
+    "version": "1.3.8.5",
+    "version_rule": "per-release"
   }
 ]

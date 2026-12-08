@@ -326,7 +326,7 @@
       ]
     },
     {
-      "commit": null,
+      "commit": "b92c2df1ae21eff596c73eb62c8a30e9157bca4c",
       "criteria": "旧 v3.8.4 tag 的 RealTree 必红（ModuleNotFoundError）→ 候选绿；dev dba9b87 的 DevReleaseTests 8 errors → 候选 8/8；全量 tests/hooks、check_all、release_anchor、双 epoch 与历史夹具 S4 全绿。",
       "depends_on": [
         "R56@legacy"
@@ -349,7 +349,7 @@
       "risk": "仅改 sequence_check 的 detached/分支判定与 test_release 夹具；生产 release 逻辑未动；风险集中在 tag/main 的 detached 检出与未来 epoch 复用。",
       "round": 1,
       "scope": "C12：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath；发布锚留痕）。",
-      "status": "planned",
+      "status": "landed",
       "version": "1.3.8.5",
       "worklist_refs": [
         "C12"

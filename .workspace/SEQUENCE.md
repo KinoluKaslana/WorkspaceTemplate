@@ -36,46 +36,9 @@ rounds: 13
 | legacy | 54 | landed | 1.3.8.2 | 1 | 3.8.2 | 按用户裁决 v4 一次切换 SEQUENCE、WORKLIST、dev 账本与迭代日志。S1–S13 读取结构化数据，R45 行级例外只在迁移封存中留证。新增 R54 dev 版本对应和 dev/main 边界。 | [] | [53] | 独立重建迁移封存与旧检查器完整影子报告；全父首次入账、整轮冻结和全历史落地整值校验；核验 R54=1.3.8.2、拒绝 54.3.8.2、main 路径泄漏判红，以及四视图可重生和整体回退。全量 tests/hooks/check_all 通过。 | 四文件在同一变更切换。通过截点重放、权威源与视图字节对账及同仓整体回退复验。 | c4763eca8159ed9ce96c9337518f2071e72fa0dd | {"kind": "seats", "notes": "复核席1号 SOL / 复核席2号 deepseek-flash（兼容键 GPT-SOL-6）/ 复核席3号 PRO：P0.4b 必修 0；测试夹具隔离修复，pre/post 685 通过；main 清理与 docs 残留为发布前置。", "verdict": "pass-with-notes", "verified_at": "2026-12-06", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 用户 2026-12-05 裁决 v4。R54=1.3.8.2（round=54、dev_seq=1）；切换同批从 TEMPLATE_FILES 摘除 CHANGELOG_DEV.md 和 .workspace/release_dev.json（R43 哈希锚口径改为 dev Git 证据）；保留旧 WORKLIST 附件供迁移与影子重放。 |
 | legacy | 55 | landed | 1.3.8.3 | 1 | 3.8.3 | P7：dev 同步 3.8.3、版本校准与开发指南。 | ["P7"] | [54] | check_all、两种 WORKLIST 输入、dev 版本对账与完整测试通过。 | 选择性同步需要在保留 dev 历史的前提下重新生成发布元数据。 | 64fb9e634d9f79d27e0cc538bd38533fb4708030 | {"kind": "seats", "notes": "复核席1号 SOL pass / 复核席2号 deepseek-flash（兼容键 GPT-SOL-6）pass-with-notes / 复核席3号 PRO pass-with-notes：R55a2 必修 0；README_DEV 终态 archived、WORKLIST JSON/MD 成对纪律；无 epoch/release skill 删除。", "verdict": "pass-with-notes", "verified_at": "2026-12-07", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R55a。epoch、release skill 边界和 main 3.8.4 迁至 R56。 |
 | legacy | 56 | landed | 1.3.8.4 | 1 | 3.8.4 | P8：3.8.4 基线选择性同步、SEQUENCE/iterations/ledger/S1–S13 epoch 重构、epoch_start.py 与 dev-only/main 边界加固。 | ["P8"] | [55] | dev 选择性同步 3.8.4（不 merge main）；单文件 SEQUENCE + 可选 epoch 字段且不改写 R44–R55 既有对象；iterations 新 epoch 落 <epoch>/R<n>.json；epoch_start.py 只写 epoch 头；S1–S13、dev_version、release --dev、main_boundary 与全量 tests/hooks/check_all 全绿。 | 历史 R44–R55 落地对象与 CHANGELOG_DEV 字节受全父 S7/S8/S12/S13 冻结锚保护，须保持省略 epoch 时渲染与校验零破坏。 | 5d45eef3c849e41923e3ac3e53cccb728b14d844 | {"kind": "seats", "notes": "复核席1号 SOL (codex/gpt-6.2-sol high) pass-with-notes / 复核席2号 deepseek-flash (兼容键 GPT-SOL-6) pass-with-notes / 复核席3号 Gemini 4 Neon (兼容键 PRO) pass-with-notes：R56b2 必修 0；一轮四类必修反例（空 active_epoch 头、显式 legacy 透传、epoch 顺序与可写范围、epoch_start 首轮重号与 from-release 预检）及 S12 孤儿日志全数实跑闭合；非阻塞附注留后续与 Windows CI。", "verdict": "pass-with-notes", "verified_at": "2026-12-07", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R56（P8）：R56a/R56b/R56c 分段实现，共用一个 1.3.8.4 账本；R56 发布后下一 epoch 从 R1@<policy> 起步。 |
+| 3.8.5 | 1 | landed | 1.3.8.5 | 1 | 3.8.5 | C12：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath；发布锚留痕）。 | ["C12"] | ["R56@legacy"] | 旧 v3.8.4 tag 的 RealTree 必红（ModuleNotFoundError）→ 候选绿；dev dba9b87 的 DevReleaseTests 8 errors → 候选 8/8；全量 tests/hooks、check_all、release_anchor、双 epoch 与历史夹具 S4 全绿。 | 仅改 sequence_check 的 detached/分支判定与 test_release 夹具；生产 release 逻辑未动；风险集中在 tag/main 的 detached 检出与未来 epoch 复用。 | b92c2df1ae21eff596c73eb62c8a30e9157bca4c | {"kind": "seats", "notes": "三席 R3 pass-with-notes 必修 0：SOL/GPT-SOL-6/PRO 独立复核；原始 CI 双红（tag-gate detached HEAD 误加载 DEV_ONLY plan_*；dev epoch 3.8.5 首轮夹具 8 errors）与 R1/R2 全部必修逐条关闭；全量 692/191、check_all 17/17、release_anchor pass。", "verdict": "pass-with-notes", "verified_at": "2026-12-08", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R1@3.8.5（dev 1.3.8.5）：落地 CI 双红修复候选 eb4c5dc；三席三轮复核（R1 2 必修 / R2 1 必修 / R3 全 pass）。 |
 
 ## 2. 计划（planned）
-
-### R1@3.8.5 · `1.3.8.5`
-
-- **epoch** `"3.8.5"`
-
-- **round** `1`
-
-- **status** `"planned"`
-
-- **version** `"1.3.8.5"`
-
-- **dev_seq** `1`
-
-- **policy_version** `"3.8.5"`
-
-**scope**
-
-C12：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath；发布锚留痕）。
-
-- **worklist_refs** `["C12"]`
-
-- **depends_on** `["R56@legacy"]`
-
-**criteria**
-
-旧 v3.8.4 tag 的 RealTree 必红（ModuleNotFoundError）→ 候选绿；dev dba9b87 的 DevReleaseTests 8 errors → 候选 8/8；全量 tests/hooks、check_all、release_anchor、双 epoch 与历史夹具 S4 全绿。
-
-**risk**
-
-仅改 sequence_check 的 detached/分支判定与 test_release 夹具；生产 release 逻辑未动；风险集中在 tag/main 的 detached 检出与未来 epoch 复用。
-
-- **commit** `null`
-
-- **review** `{"kind": "seats", "notes": "三席 R3 pass-with-notes 必修 0：SOL/GPT-SOL-6/PRO 独立复核；原始 CI 双红（tag-gate detached HEAD 误加载 DEV_ONLY plan_*；dev epoch 3.8.5 首轮夹具 8 errors）与 R1/R2 全部必修逐条关闭；全量 692/191、check_all 17/17、release_anchor pass。", "verdict": "pass-with-notes", "verified_at": "2026-12-08", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]}`
-
-**note**
-
-R1@3.8.5（dev 1.3.8.5）：落地 CI 双红修复候选 eb4c5dc；三席三轮复核（R1 2 必修 / R2 1 必修 / R3 全 pass）。
 
 ## 4. 机械校验判据
 

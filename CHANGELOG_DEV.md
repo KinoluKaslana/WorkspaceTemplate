@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 1.3.8.5（2026-12-08，R1@3.8.5）
+
+R1@3.8.5 CI 双红修复：tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath；三席 R3 pass-with-notes 必修 0。
+
 ## 1.3.8.4（2026-12-07，R56）
 
 R56 3.8.4 选择性同步 + SEQUENCE/iterations/ledger/S1–S13 epoch 重构 + epoch_start.py（只写头）+ dev-only/main 边界加固；R56b2 三席 pass-with-notes，必修 0。
@@ -160,6 +164,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R1@3.8.5
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-08"`
+
+- **dev_seq** `1`
+
+- **epoch** `"3.8.5"`
+
+- **files_sha256** `null`
+
+- **iterations** `3`
+
+- **iterations_sha256** `"c31737a0c1d01fc1edd4c57a80490865614ee2197185fa139ab6c9e3b0439ee7"`
+
+- **policy_version** `"3.8.5"`
+
+- **round** `1`
+
+- **tag** `null`
+
+- **version** `"1.3.8.5"`
+
+- **version_rule** `"per-release"`
 
 ### R56
 
