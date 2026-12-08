@@ -657,7 +657,7 @@ def main(argv=None):
             if a.recover:
                 recover_dev(); return 0
             if a.list:
-                print(json.dumps(load_dev_ledger(),ensure_ascii=False,indent=2)); return 0
+                osnorm.emit_stdout(json.dumps(load_dev_ledger(),ensure_ascii=False,indent=2) + "\n"); return 0
             if a.verify:
                 verify_dev(round_no=a.round, epoch=a.epoch); return 0
             ledger = load_dev_ledger()
@@ -682,7 +682,7 @@ def main(argv=None):
                                   product_commit=a.product_commit, epoch=a.epoch)
             else: dev_plan(version, ledger, a.summary, round_no=round_no, epoch=a.epoch)
             return 0
-        if a.list: print(json.dumps(load_ledger(),ensure_ascii=False,indent=2))
+        if a.list: osnorm.emit_stdout(json.dumps(load_ledger(),ensure_ascii=False,indent=2) + "\n")
         elif a.verify: verify()
         elif a.tag: tag_release(a.tag)
         else:

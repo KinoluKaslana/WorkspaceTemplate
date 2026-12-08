@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,29 @@ DEFAULT_TTL = 1800
 def _osn(ws: str | Path | None = None) -> Any:
     """经装载器取 osnorm（**禁止裸 import**）。"""
     return _osnorm_loader.load(ws)
+
+
+def _emit_json(payload: dict, *, pretty: bool = False, ws=None) -> None:
+    """advisory JSON 的唯一出口：优先 osnorm.emit_stdout；装载器不可用时退回 ASCII 字节写。
+
+    `check` 的否定结果（无委托账本 → valid:false）在 loader 不可用时也必须保留，
+    不能因为输出侧装载失败把已判定的否定结果变成 traceback。
+    正常路径（loader 可用）输出与旧 `print(json.dumps(..., ensure_ascii=False))` 逐字相同。
+    """
+    text = json.dumps(payload, ensure_ascii=False, indent=2 if pretty else None) + "\n"
+    try:
+        _osn(ws).emit_stdout(text)
+        return
+    except _osnorm_loader.OsnormUnavailable:
+        pass
+    ascii_text = json.dumps(payload, ensure_ascii=True, indent=2 if pretty else None) + "\n"
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is not None:
+        buffer.write(ascii_text.encode("ascii"))
+        buffer.flush()
+    else:
+        sys.stdout.write(ascii_text)
+        sys.stdout.flush()
 
 
 def _state_dir(ws: str | Path) -> Path:
@@ -215,11 +239,11 @@ def main() -> int:
     a = ap.parse_args()
     if a.cmd == "mint":
         row = mint(a.workspace, a.parent, a.child, a.target, a.client, a.ttl, a.ref)
-        print(json.dumps(row, ensure_ascii=False))
+        _emit_json(row, ws=a.workspace)
         return 0
     if a.cmd == "check":
         row = find_valid(a.workspace, a.child, a.target, a.client)
-        print(json.dumps(row or {"valid": False}, ensure_ascii=False))
+        _emit_json(row or {"valid": False}, ws=a.workspace)
         return 0 if row else 1
     if a.cmd == "revoke":
         ok = revoke(a.workspace, a.id)

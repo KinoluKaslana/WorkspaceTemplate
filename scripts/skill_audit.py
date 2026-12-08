@@ -537,9 +537,9 @@ def main(argv: list[str]) -> int:
         problems = registry_invariants(rows, after) + local_registry_invariants(local, after)
         other = [f for r in rows for f in r["findings"]]
         ok = rc == 0 and not problems
-        print(json.dumps({"sync_registry": "ok" if ok else "failed",
+        osnorm.emit_stdout(json.dumps({"sync_registry": "ok" if ok else "failed",
                           "registry_problems": problems,
-                          "other_findings": other}, ensure_ascii=False))
+                          "other_findings": other}, ensure_ascii=False) + "\n")
         if rc != 0:
             return rc                                  # 4 = 拒绝清空用户登记，不能被压成 1
         return 0 if ok else 1
@@ -572,7 +572,7 @@ def main(argv: list[str]) -> int:
 
     out = {"skills": len(rows), "failing": bad, "rows": rows}
     if a.json:
-        print(json.dumps(out, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps(out, ensure_ascii=False) + "\n")
     else:
         for r in rows:
             tag = "" if r.get("layer", "template") == "template" else f'  [{r.get("state")}]'

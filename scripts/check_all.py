@@ -261,7 +261,7 @@ def main(argv: list[str]) -> int:
     hint = release_hint(ROOT)
 
     if quiet:
-        print(json.dumps({"ok": ok, "stages": results}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"ok": ok, "stages": results}, ensure_ascii=False) + "\n")
     else:
         if ok:
             summary = "全部通过"

@@ -43,6 +43,34 @@ import osnorm_loader as _osnorm_loader  # noqa: E402
 
 _utf8_stdio()
 
+
+def _osn(ws=None):
+    """经装载器取 osnorm（**禁止裸 import**）。"""
+    return _osnorm_loader.load(ws)
+
+
+def _emit_json(payload: dict, *, pretty: bool = False, ws=None) -> None:
+    """advisory JSON 的唯一出口：优先 osnorm.emit_stdout；装载器不可用时退回 ASCII 字节写。
+
+    装载器不可用意味着没有可用的编码契约；用 ensure_ascii 的转义形态写字节，
+    至少不会在 cp1252/cp936 管道上因中文抛 UnicodeEncodeError。
+    """
+    text = json.dumps(payload, ensure_ascii=False, indent=2 if pretty else None) + "\n"
+    try:
+        _osn(ws).emit_stdout(text)
+        return
+    except _osnorm_loader.OsnormUnavailable:
+        pass
+    ascii_text = json.dumps(payload, ensure_ascii=True, indent=2 if pretty else None) + "\n"
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is not None:
+        buffer.write(ascii_text.encode("ascii"))
+        buffer.flush()
+    else:
+        sys.stdout.write(ascii_text)
+        sys.stdout.flush()
+
+
 WILDCARD_CHARS = set("*?[{")
 
 
@@ -58,12 +86,12 @@ def _absolutize(ws: str, target: str) -> str:
 def cmd_mint(args) -> int:
     ws = os.path.abspath(os.path.expanduser(args.workspace))
     if not args.target:
-        print(json.dumps({"error": "至少需要一个 --target"}, ensure_ascii=False))
+        _emit_json({"error": "至少需要一个 --target"}, ws=ws)
         return 2
     try:
         targets = [_absolutize(ws, t) for t in args.target]
     except ValueError as exc:
-        print(json.dumps({"error": str(exc)}, ensure_ascii=False))
+        _emit_json({"error": str(exc)}, ws=ws)
         return 2
     nonce = secrets.token_hex(16)
     expires_at = int(time.time()) + int(args.ttl)
@@ -80,15 +108,14 @@ def cmd_mint(args) -> int:
         "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     })
     core.save_authz(ws, data)
-    print(json.dumps({"id": nonce, "expires_at": expires_at, "targets": targets},
-                     ensure_ascii=False))
+    _emit_json({"id": nonce, "expires_at": expires_at, "targets": targets}, ws=ws)
     return 0
 
 
 def cmd_list(args) -> int:
     ws = os.path.abspath(os.path.expanduser(args.workspace))
     data = core.load_authz(ws)
-    print(json.dumps(data, ensure_ascii=False, indent=2))
+    _emit_json(data, pretty=True, ws=ws)
     return 0
 
 
@@ -104,7 +131,7 @@ def cmd_revoke(args) -> int:
                       if not (isinstance(t, dict) and t.get("id") == args.id)]
     removed = before - len(data["tokens"])
     core.save_authz(ws, data)
-    print(json.dumps({"revoked": removed, "id": args.id}, ensure_ascii=False))
+    _emit_json({"revoked": removed, "id": args.id}, ws=ws)
     return 0
 
 
@@ -128,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.func(args)
     except Exception as exc:
-        print(json.dumps({"error": str(exc)}, ensure_ascii=False))
+        _emit_json({"error": str(exc)})
         return 1
 
 

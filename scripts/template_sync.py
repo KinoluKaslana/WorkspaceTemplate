@@ -357,7 +357,7 @@ def main(argv: list[str]) -> int:
     ws = Path(a.workspace).expanduser().resolve()
     boot_path = ws / ".workspace" / "bootstrap.json"
     if not boot_path.is_file():
-        print(json.dumps({"error": "not-a-workspace", "workspace": str(ws)}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"error": "not-a-workspace", "workspace": str(ws)}, ensure_ascii=False) + "\n")
         return 1
     if a.rollback:
         return _rollback(ws, Path(a.rollback).expanduser().resolve(), a.purge_generated)
@@ -371,8 +371,8 @@ def main(argv: list[str]) -> int:
     url = a.clone_url or tpl_sec.get("source_repo")
     if not (tpl / ".git").exists():
         if not url:
-            print(json.dumps({"error": "template-clone-missing", "template": str(tpl),
-                              "hint": "给 --template 或 --clone-url"}, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps({"error": "template-clone-missing", "template": str(tpl),
+                              "hint": "给 --template 或 --clone-url"}, ensure_ascii=False) + "\n")
             return 1
         tpl.parent.mkdir(parents=True, exist_ok=True)
         # 本地目录当 URL 时统一转 file:// URL：Git for Windows 会把 `D:\wt\ws` 这类裸盘符路径
@@ -381,8 +381,8 @@ def main(argv: list[str]) -> int:
             url = Path(url).expanduser().resolve().as_uri()
         p = _run(["clone", "--quiet", url, str(tpl)], capture_output=True, text=True)
         if p.returncode != 0:
-            print(json.dumps({"error": "clone-failed", "url": url, "stderr": p.stderr.strip()[:300]},
-                             ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps({"error": "clone-failed", "url": url, "stderr": p.stderr.strip()[:300]},
+                             ensure_ascii=False) + "\n")
             return 1
 
     if a.fetch:
@@ -397,7 +397,7 @@ def main(argv: list[str]) -> int:
                 continue
             refs.add(b.split("/", 1)[1] if b.startswith(f"{a.remote}/") else b)
         refs = sorted(refs)
-        print(json.dumps({"refs": refs}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"refs": refs}, ensure_ascii=False) + "\n")
         return 0
 
     wanted = a.ref or tpl_sec.get("last_synced_branch") or "main"
@@ -409,8 +409,8 @@ def main(argv: list[str]) -> int:
             resolved = c
             break
     if resolved is None:
-        print(json.dumps({"error": "ref-not-found", "ref": wanted,
-                          "hint": "用 --list-refs 看可选来源"}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"error": "ref-not-found", "ref": wanted,
+                          "hint": "用 --list-refs 看可选来源"}, ensure_ascii=False) + "\n")
         return 1
     kind = git(tpl, "cat-file", "-t", resolved)
     commit = git(tpl, "rev-parse", f"{resolved}^0")
@@ -483,7 +483,7 @@ def main(argv: list[str]) -> int:
 
         if not a.apply:
             if a.json:
-                print(json.dumps(report, ensure_ascii=False))
+                osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
             else:
                 print(f"[dry-run] {ref}({kind})@{commit[:8]}  {before} → {after}")
                 print(f"将替换 {len(changed)} 个文件（共 {len(files)}）")
@@ -494,7 +494,7 @@ def main(argv: list[str]) -> int:
                 if report["clauses_removed"]:
                     print("条款删除:", ", ".join(report["clauses_removed"]))
                 if report["custom_dangling"]:
-                    print("custom 悬空引用:", json.dumps(report["custom_dangling"], ensure_ascii=False))
+                    osnorm.emit_stdout("custom 悬空引用: " + json.dumps(report["custom_dangling"], ensure_ascii=False) + "\n")
             return 0
 
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -601,7 +601,7 @@ def main(argv: list[str]) -> int:
             report["auto_rollback"] = {"reason": f"exception: {exc}", "rollback_rc": rb}
             report["copied"] = []
             if a.json:
-                print(json.dumps(report, ensure_ascii=False))
+                osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
             if rb != 0:
                 print(f"回滚也失败（rc={rb}）：按 {backup}/MANIFEST.txt 手工恢复", file=sys.stderr)
                 return 4
@@ -641,7 +641,7 @@ def main(argv: list[str]) -> int:
                 report["auto_rollback"] = {"reason": f"verify-exception: {exc}", "rollback_rc": rb}
                 print(f"verify 无法运行：{exc}", file=sys.stderr)
                 if a.json:
-                    print(json.dumps(report, ensure_ascii=False))
+                    osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
                 if rb != 0:
                     print(f"回滚也失败（rc={rb}）：按 {backup}/MANIFEST.txt 手工恢复", file=sys.stderr)
                     return 4
@@ -662,12 +662,12 @@ def main(argv: list[str]) -> int:
                     print(f"verify 未通过且回滚失败（rc={rb}）：按 {backup}/MANIFEST.txt 手工恢复",
                           file=sys.stderr)
                     if a.json:
-                        print(json.dumps(report, ensure_ascii=False))
+                        osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
                     return 4
                 print(f"verify 未通过，已自动回滚（backup={backup}）；"
                       f"要用当前结果请加 --keep-on-fail", file=sys.stderr)
                 if a.json:
-                    print(json.dumps(report, ensure_ascii=False))
+                    osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
                 return 2
 
         # 编码收尾：只报告，不改用户文件（§3.1 机械统一：清理权留给用户一条命令）
@@ -676,7 +676,7 @@ def main(argv: list[str]) -> int:
             report["text_encoding"] = enc
 
         if a.json:
-            print(json.dumps(report, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
         else:
             print(f"{ref}({kind})@{commit[:8]}  {before} → {after}；替换 {len(copied)} 个文件")
             print("备份:", backup)

@@ -24,6 +24,7 @@ from __future__ import annotations
 import ast
 import functools
 import importlib.util
+import io
 import json
 import ntpath
 import os
@@ -2036,6 +2037,70 @@ class RepoIdentityContractTest(unittest.TestCase):
         """/c:/work/repo 在身份判定里是 None，而 canonical 能归一 —— 这正是 D3 拒绝整段委托的理由。"""
         self.assertIsNone(self.ri.convert_format("/c:/work/repo", exists=lambda p: True))
         self.assertEqual(osnorm.canonical_path("/c:/work/repo"), "C:/work/repo")
+
+
+class StdoutAdvisoryConvergenceTest(unittest.TestCase):
+    """D4：advisory stdout 只能经 osnorm.emit_stdout，且中文在 legacy 管道下仍是 UTF-8。"""
+
+    def _raw_stdout_json(self) -> list[str]:
+        """扫描所有 advisory 输出点：raw `print(json.dumps(..., ensure_ascii=False))`
+        与 `json.dump(..., sys.stdout, ensure_ascii=False)` 都算残留。"""
+        offenders: list[str] = []
+        for root in (SCRIPTS, HOOKS):
+            for path in sorted(root.glob("*.py")):
+                src = osnorm.read_text(path, bom=False)
+                tree = ast.parse(src, filename=str(path))
+                for node in ast.walk(tree):
+                    if not isinstance(node, ast.Call):
+                        continue
+                    seg = ast.get_source_segment(src, node) or ""
+                    if "ensure_ascii" not in seg:
+                        continue
+                    if isinstance(node.func, ast.Name) and node.func.id == "print":
+                        file_kw = next((k for k in node.keywords if k.arg == "file"), None)
+                        if file_kw is not None and "stderr" in (ast.get_source_segment(src, file_kw.value) or ""):
+                            continue
+                        offenders.append(f"{path}:{node.lineno}: print(...ensure_ascii...)")
+                    elif (isinstance(node.func, ast.Attribute) and node.func.attr == "dump"
+                          and "sys.stdout" in seg):
+                        offenders.append(f"{path}:{node.lineno}: json.dump(..., sys.stdout, ...)")
+        return offenders
+
+    def test_d4_no_raw_stdout_advisory_json(self) -> None:
+        offenders = self._raw_stdout_json()
+        self.assertEqual(offenders, [],
+                         "advisory stdout 仍有 raw JSON 输出点：" + "\n".join(offenders))
+
+    def test_d4_chinese_advisory_stdout_is_utf8_on_legacy_pipe(self) -> None:
+        """cp1252 文本流（非 TTY）下，中文 JSON 仍按 UTF-8 字节写出。
+
+        用例走 `docs_index.py query` 的 advisory JSON 出口：替换 sys.stdout 后再调用
+        main()，所以不会再触发 import 期的 configure_stdio()，能直接钉住 emit_stdout
+        的字节行为（改回 print 会因 cp1252 编码不了中文而失败）。
+        """
+        import docs_index  # 本地导入：导入期会 configure_stdio() 一次
+
+        with tempfile.TemporaryDirectory(prefix="d4-docs-") as td:
+            docs = Path(td) / "docs"
+            docs.mkdir()
+            osnorm.write_text(docs / "a.md", "## 中文标题\n\n标题 标题 标题。\n")
+            index = docs / ".index.json"
+            docs_index.build(docs, index)
+
+            raw = io.BytesIO()
+            wrapper = io.TextIOWrapper(raw, encoding="cp1252", errors="strict")
+            old = sys.stdout
+            sys.stdout = wrapper
+            try:
+                rc = docs_index.main(["query", "标题", "--json", "--top", "1",
+                                      "--docs", str(docs), "--index", str(index)])
+            finally:
+                sys.stdout = old
+        data = raw.getvalue()
+        self.assertEqual(rc, 0, data.decode("utf-8", "replace"))
+        self.assertIn("中文标题".encode("utf-8"), data,
+                      "中文 advisory JSON 没有按 UTF-8 字节写出")
+        self.assertIn(b"a.md", data)
 
 
 if __name__ == "__main__":

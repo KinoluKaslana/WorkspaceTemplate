@@ -267,19 +267,19 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     docs = Path(a.docs)
     if a.cmd == "build":
-        print(json.dumps(build(docs, Path(a.out)), ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps(build(docs, Path(a.out)), ensure_ascii=False) + "\n")
         return 0
     index = Path(a.index)
     if a.cmd == "check":
         if not index.is_file():
-            print(json.dumps({"ok": False, "reason": "index-missing"}, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps({"ok": False, "reason": "index-missing"}, ensure_ascii=False) + "\n")
             return 1
         res = freshness(docs, json.loads(osnorm.read_text(index)))
-        print(json.dumps(res, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps(res, ensure_ascii=False) + "\n")
         return 0 if res["ok"] else 1
     res = query(index, docs, a.terms, a.top)
     if a.json or not res.get("ok"):
-        print(json.dumps(res, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps(res, ensure_ascii=False) + "\n")
     else:
         for r in res["results"]:
             print(f"{r['score']:7.2f}  {r['path']}:{r['lines'][0]}-{r['lines'][1]}  "

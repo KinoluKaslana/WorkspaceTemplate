@@ -245,7 +245,7 @@ def main(argv: list[str]) -> int:
     ws = Path(a.workspace).expanduser().resolve()
     boot_p = ws / ".workspace" / "bootstrap.json"
     if not boot_p.is_file():
-        print(json.dumps({"error": "not-a-workspace", "workspace": str(ws)}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"error": "not-a-workspace", "workspace": str(ws)}, ensure_ascii=False) + "\n")
         return 1
     boot = json.loads(osnorm.read_text(boot_p, bom=True))
     local_mode = read_mode(ws)                      # 只认本机 BOUND 状态，绝不回退 bootstrap
@@ -257,8 +257,8 @@ def main(argv: list[str]) -> int:
     if a.apply:
         activation, activation_hint = _may_activate_workspace(ws, boot)
         if activation is None:
-            print(json.dumps({"error": "repo-identity-unavailable", "hint": activation_hint},
-                             ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps({"error": "repo-identity-unavailable", "hint": activation_hint},
+                             ensure_ascii=False) + "\n")
             return 4
     if (a.apply and local_mode == target_mode and not a.force
             and boot.get("workspace_status") != "active"):
@@ -268,34 +268,34 @@ def main(argv: list[str]) -> int:
         try:
             mark = _mark_active(boot_p, activation, activation_hint)
         except OSError as exc:
-            print(json.dumps({"error": "mark-active-failed", "detail": str(exc)}, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps({"error": "mark-active-failed", "detail": str(exc)}, ensure_ascii=False) + "\n")
             return 4
         out.update(mark)
         if mark.get("workspace_status") == "active":
             out["repaired"] = "workspace_status"
         out["mode"] = cur_mode
         if a.json:
-            print(json.dumps(out, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps(out, ensure_ascii=False) + "\n")
         else:
             for k, v in out.items():
                 print(f"{k}: {v}")
         return 0
     if a.apply and cur_mode not in ("unconfigured", None) and not a.force:
-        print(json.dumps({
+        osnorm.emit_stdout(json.dumps({
             "error": "already-configured", "existing_mode": cur_mode,
             "hint": ("既有工作区保持原模式（模板默认只作用于 unconfigured）。"
                      "旧工作区（模式只在 bootstrap.python 里）迁移到本机状态需要 --force 并取得用户同意；"
                      "确需切换同理。"),
-        }, ensure_ascii=False))
+        }, ensure_ascii=False) + "\n")
         return 5
 
     if a.apply:
         # 身份不可得就不要开始建 venv：否则会留下「建了却没登记」的半套副作用
         _ls = _local_state()
         if _ls.resolve_identity({}, _ls.detect_platform_info()) is None:
-            print(json.dumps({"error": "identity-unavailable",
+            osnorm.emit_stdout(json.dumps({"error": "identity-unavailable",
                               "hint": "取不到本机身份（machine-id / MachineGuid / 本机种子）；不静默降级，先修环境"},
-                             ensure_ascii=False))
+                             ensure_ascii=False) + "\n")
             return 4
 
     if a.mode in ("uv", "venv"):
@@ -303,20 +303,20 @@ def main(argv: list[str]) -> int:
         try:
             normalized_python = _norm_python_version(requested)
         except ValueError as exc:
-            print(json.dumps({"error": "invalid-python-version", "detail": str(exc)},
-                             ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps({"error": "invalid-python-version", "detail": str(exc)},
+                             ensure_ascii=False) + "\n")
             return 2
 
     if a.mode == "uv":
         uv = shutil.which("uv")
         if not uv:
             if not a.allow_install:
-                print(json.dumps({"error": "uv-missing", "hint": INSTALL_HINT}, ensure_ascii=False))
+                osnorm.emit_stdout(json.dumps({"error": "uv-missing", "hint": INSTALL_HINT}, ensure_ascii=False) + "\n")
                 return 3
             rc, txt = run(["sh", "-c", "curl -LsSf https://astral.sh/uv/install.sh | sh"])
             uv = str(Path.home() / ".local" / "bin" / "uv")
             if rc != 0 or not Path(uv).exists():
-                print(json.dumps({"error": "uv-install-failed", "detail": txt[-200:]}, ensure_ascii=False))
+                osnorm.emit_stdout(json.dumps({"error": "uv-install-failed", "detail": txt[-200:]}, ensure_ascii=False) + "\n")
                 return 3
         _, uv_ver = run([uv, "--version"])
         target = normalized_python
@@ -326,7 +326,7 @@ def main(argv: list[str]) -> int:
         elif a.apply:
             rc, txt = run([uv, "venv", str(vdir), "--python", target])
             if rc != 0:
-                print(json.dumps({"error": "uv-venv-failed", "detail": txt[-300:]}, ensure_ascii=False))
+                osnorm.emit_stdout(json.dumps({"error": "uv-venv-failed", "detail": txt[-300:]}, ensure_ascii=False) + "\n")
                 return 4
             out["venv"] = {"path": str(vdir), "created": True}
         else:
@@ -342,15 +342,15 @@ def main(argv: list[str]) -> int:
                                 "dependency_persistence": True, "basis": "structural"},
                                "uv（用户选择，模板默认推荐）")
             if "error" in res:
-                print(json.dumps(res, ensure_ascii=False))
+                osnorm.emit_stdout(json.dumps(res, ensure_ascii=False) + "\n")
                 return 4
             out["local_state"] = res
             try:
                 out.update(_mark_active(boot_p, activation, activation_hint))
             except OSError as exc:
-                print(json.dumps({"error": "mark-active-failed", "detail": str(exc),
+                osnorm.emit_stdout(json.dumps({"error": "mark-active-failed", "detail": str(exc),
                                   "note": "本机状态已写入；修复 bootstrap 权限后重跑同一命令即可补翻状态"},
-                                 ensure_ascii=False))
+                                 ensure_ascii=False) + "\n")
                 return 4
         out["tools_snippet"] = (f'| Python 运行时 | uv {uv_ver} → {vdir.name} '
                                 f'(Python {ver or target}) |')
@@ -359,10 +359,10 @@ def main(argv: list[str]) -> int:
         base = normalized_python
         base_exe = _resolve_base_python(a.python)
         if base_exe is None:
-            print(json.dumps({
+            osnorm.emit_stdout(json.dumps({
                 "error": "python-not-found", "requested": a.python,
                 "hint": "指定的解释器不在 PATH 上；装好对应 python<ver> 或改 --python。不会静默退回当前进程解释器。",
-            }, ensure_ascii=False))
+            }, ensure_ascii=False) + "\n")
             return 2
         vdir = ws / venv_dir_name(base)
         if vdir.exists():
@@ -370,7 +370,7 @@ def main(argv: list[str]) -> int:
         elif a.apply:
             rc, txt = run([base_exe, "-m", "venv", str(vdir)])
             if rc != 0:
-                print(json.dumps({"error": "venv-failed", "detail": txt[-300:]}, ensure_ascii=False))
+                osnorm.emit_stdout(json.dumps({"error": "venv-failed", "detail": txt[-300:]}, ensure_ascii=False) + "\n")
                 return 4
             out["venv"] = {"path": str(vdir), "created": True}
         else:
@@ -385,22 +385,22 @@ def main(argv: list[str]) -> int:
                                 "dependency_persistence": True, "basis": "structural"},
                                "local-venv（用户选择）")
             if "error" in res:
-                print(json.dumps(res, ensure_ascii=False))
+                osnorm.emit_stdout(json.dumps(res, ensure_ascii=False) + "\n")
                 return 4
             out["local_state"] = res
             try:
                 out.update(_mark_active(boot_p, activation, activation_hint))
             except OSError as exc:
-                print(json.dumps({"error": "mark-active-failed", "detail": str(exc),
+                osnorm.emit_stdout(json.dumps({"error": "mark-active-failed", "detail": str(exc),
                                   "note": "本机状态已写入；修复 bootstrap 权限后重跑同一命令即可补翻状态"},
-                                 ensure_ascii=False))
+                                 ensure_ascii=False) + "\n")
                 return 4
         out["tools_snippet"] = f"| Python 运行时 | {vdir.name} (Python {ver or base}) |"
 
     else:  # mcp
         if not a.mcp_server or not a.mcp_tool:
-            print(json.dumps({"error": "mcp-args-required", "hint": "--mcp-server/--mcp-tool"},
-                             ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps({"error": "mcp-args-required", "hint": "--mcp-server/--mcp-tool"},
+                             ensure_ascii=False) + "\n")
             return 2
         out.update({"mcp_server": a.mcp_server, "mcp_tool": a.mcp_tool})
         if a.apply:
@@ -410,20 +410,20 @@ def main(argv: list[str]) -> int:
                                 "dependency_persistence": None, "basis": "unverified"},
                                "mcp（用户选择）")
             if "error" in res:
-                print(json.dumps(res, ensure_ascii=False))
+                osnorm.emit_stdout(json.dumps(res, ensure_ascii=False) + "\n")
                 return 4
             out["local_state"] = res
             try:
                 out.update(_mark_active(boot_p, activation, activation_hint))
             except OSError as exc:
-                print(json.dumps({"error": "mark-active-failed", "detail": str(exc),
+                osnorm.emit_stdout(json.dumps({"error": "mark-active-failed", "detail": str(exc),
                                   "note": "本机状态已写入；修复 bootstrap 权限后重跑同一命令即可补翻状态"},
-                                 ensure_ascii=False))
+                                 ensure_ascii=False) + "\n")
                 return 4
         out["tools_snippet"] = f"| Python 运行时 | MCP {a.mcp_server}:{a.mcp_tool} |"
 
     if a.json:
-        print(json.dumps(out, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps(out, ensure_ascii=False) + "\n")
     else:
         for k, v in out.items():
             print(f"{k}: {v}")

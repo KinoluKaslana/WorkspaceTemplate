@@ -14,6 +14,9 @@ D9 通配目标 → 拒绝
 运行：python3 -B hooks-tests/test_delegation.py
 """
 import json
+import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -103,6 +106,34 @@ class Delegation(unittest.TestCase):
         self.mark_read(self.parent)
         with self.assertRaises(SystemExit):
             dg.mint(str(self.ws), self.parent, self.child, [str(self.ws / "*.txt")], "cc")
+
+    def test_d10_check_falls_back_when_osnorm_missing(self):
+        """D4/M2：最小 hook 副本无 osnorm、无委托账本时，check 仍输出否定 JSON。
+
+        夹具必须按私有仓树布局放置：`<tmp>/min-hook-tree/.workspace/hooks/`，
+        这样 `osnorm_loader.candidate_a()`（hooks 的 parents[2]/scripts）落在
+        `<tmp>/min-hook-tree/scripts/osnorm.py`，不会探出临时目录；candidate_b
+        也落在私有临时 ws 内。基线行为：rc=1、stdout={"valid": false}\n、
+        stderr 为空；输出侧装载失败不得把已判定的否定结果变成 traceback。
+        """
+        tree = Path(self.tmp.name) / "min-hook-tree"
+        hookdir = tree / ".workspace" / "hooks"
+        shutil.copytree(HOOKS, hookdir, ignore=shutil.ignore_patterns("__pycache__"))
+        self.assertEqual((hookdir / "delegations.py").resolve().parents[2] / "scripts" / "osnorm.py",
+                         tree.resolve() / "scripts" / "osnorm.py")
+        self.assertFalse((tree / "scripts" / "osnorm.py").exists())
+        ws = Path(self.tmp.name) / "min-ws"
+        (ws / ".workspace").mkdir(parents=True)
+        (ws / ".workspace" / "bootstrap.json").write_text("{}", encoding="utf-8")
+        self.assertFalse((ws / "scripts" / "osnorm.py").exists())
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONDONTWRITEBYTECODE": "1"}
+        p = subprocess.run(
+            [sys.executable, "-B", str(hookdir / "delegations.py"), "check",
+             "--workspace", str(ws), "--child", "test", "--target", "demo"],
+            capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
+        self.assertEqual(p.returncode, 1, p.stderr)
+        self.assertEqual(p.stdout, '{"valid": false}\n')
+        self.assertEqual(p.stderr, "")
 
 
 if __name__ == "__main__":

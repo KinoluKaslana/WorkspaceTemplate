@@ -399,7 +399,7 @@ def main() -> int:
     report = {"clean": not findings, "findings": findings, "info": info, "checked_files": list(registry), "workspace": str(ws)}
     if template_meta:
         report["template_anchor"] = template_meta
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    osnorm.emit_stdout(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     if args.json:
         osnorm.write_text(Path(args.json), json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                           newline="preserve")

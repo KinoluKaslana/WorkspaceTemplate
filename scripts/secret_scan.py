@@ -108,7 +108,7 @@ def main(argv):
         return 2
     hits = scan(root)
     if a.json:
-        print(json.dumps({"hits": hits, "scanned_root": str(root)}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"hits": hits, "scanned_root": str(root)}, ensure_ascii=False) + "\n")
     else:
         for h in hits:
             print(f"{h['file']}:{h['line']}  {h['pattern']}  {h['sample']}")

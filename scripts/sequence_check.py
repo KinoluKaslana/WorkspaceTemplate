@@ -1573,16 +1573,16 @@ def main(argv: list[str]) -> int:
         result = run(root, a.worklist, fix=a.fix)
     except OSError as exc:                          # IO 异常不崩：按用法/IO 退出
         if a.json:
-            print(json.dumps({"ok": False, "skipped": True, "reason": f"{type(exc).__name__}: {exc}",
+            osnorm.emit_stdout(json.dumps({"ok": False, "skipped": True, "reason": f"{type(exc).__name__}: {exc}",
                               "sequence": str(root / SEQ_REL), "checks": [], "counts": {},
                               "degraded": [], "warned": [], "skipped_checks": []},
-                             ensure_ascii=False))
+                             ensure_ascii=False) + "\n")
         else:
             print(f"sequence_check: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
     if a.json:
-        print(json.dumps(result, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps(result, ensure_ascii=False) + "\n")
     else:
         _print_human(result)
     return 0 if result["ok"] else 1

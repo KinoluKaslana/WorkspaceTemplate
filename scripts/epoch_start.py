@@ -160,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     else:
         print("DRY-RUN（不写盘）：准备启动新 epoch")
-        print(json.dumps(header, ensure_ascii=False, indent=2))
+        osnorm.emit_stdout(json.dumps(header, ensure_ascii=False, indent=2) + "\n")
         print(f"- 将更新 {data.SEQUENCE}（active_epoch={header['epoch']}）并重建 {SEQUENCE_MD}")
         print("- 不创建空 R1 planned 占位")
     return 0

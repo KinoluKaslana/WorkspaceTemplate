@@ -196,9 +196,9 @@ def report() -> int:
         by_kind[kind] = by_kind.get(kind, 0) + 1
         if kind == "manual":
             manual.append({"clause": rid, "reason": ck[7:].strip()})
-    print(json.dumps({"clauses": len(meta), "severity": by_sev, "check_kind": by_kind,
+    osnorm.emit_stdout(json.dumps({"clauses": len(meta), "severity": by_sev, "check_kind": by_kind,
                       "reviewed": sum(1 for v in meta.values() if v.get("reviewed")),
-                      "manual": manual}, ensure_ascii=False, indent=1))
+                      "manual": manual}, ensure_ascii=False, indent=1) + "\n")
     return 0
 
 
@@ -215,8 +215,8 @@ def main(argv):
     errs = [f for f in findings if f["level"] == "error"]
     warns = [f for f in findings if f["level"] == "warn"]
     if a.json:
-        print(json.dumps({"errors": errs, "warnings": warns,
-                          "ok": not errs and (not a.strict or not warns)}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"errors": errs, "warnings": warns,
+                          "ok": not errs and (not a.strict or not warns)}, ensure_ascii=False) + "\n")
     else:
         for f in findings:
             print(f"{f['level'].upper():5} {f['clause']:5} {f['code']:4} {f['message']}")

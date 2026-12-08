@@ -76,8 +76,8 @@ def main(argv):
         findings.append({"code": "E5", "message": f"政策版本 {policy} ≠ bootstrap 记录 {recorded}"})
 
     if a.json:
-        print(json.dumps({"policy": policy, "changelog": changelog, "bootstrap": recorded,
-                          "findings": findings}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"policy": policy, "changelog": changelog, "bootstrap": recorded,
+                          "findings": findings}, ensure_ascii=False) + "\n")
     else:
         for f in findings:
             print(f"{f['code']} {f['message']}")

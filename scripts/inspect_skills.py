@@ -296,8 +296,7 @@ def main() -> int:
     if args.format == "markdown":
         sys.stdout.write(to_markdown(data))
     else:
-        json.dump(data, sys.stdout, ensure_ascii=False, indent=2)
-        sys.stdout.write("\n")
+        osnorm.emit_stdout(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     return 0 if data["skill_count"] else 1
 
 

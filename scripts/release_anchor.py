@@ -118,12 +118,12 @@ def self_test() -> int:
                               "--head", head_ok, "--root", str(repo)], errors="replace")
 
         good = rb.returncode == 1 and rg.returncode == 0
-        print(json.dumps({
+        osnorm.emit_stdout(json.dumps({
             "self_test": "pass" if good else "fail",
             "template_only_commit_rc": rb.returncode,     # 期望 1
             "with_changelog_commit_rc": rg.returncode,     # 期望 0
             "detail": json.loads(rb.stdout or "{}"),
-        }, ensure_ascii=False, indent=2))
+        }, ensure_ascii=False, indent=2) + "\n")
         return 0 if good else 1
 
 
@@ -216,12 +216,12 @@ def main(argv: list[str]) -> int:
         return self_test()
     if a.assert_tag_identity:
         ok, info = tag_identity(Path(a.root))
-        print(json.dumps(info, ensure_ascii=False, indent=2))
+        osnorm.emit_stdout(json.dumps(info, ensure_ascii=False, indent=2) + "\n")
         return 0 if ok else 1
     if not a.base or not a.head:
         ap.error("--base and --head are required (or use --self-test)")
     ok, info = check(Path(a.root), a.base, a.head)
-    print(json.dumps(info, ensure_ascii=False, indent=2))
+    osnorm.emit_stdout(json.dumps(info, ensure_ascii=False, indent=2) + "\n")
     return 0 if ok else 1
 
 

@@ -5,7 +5,7 @@
 
 **发布收尾（2026-11-28）**：R53 hotfix 随 3.8.2 合并；main 移出 dev 专属文件与迭代日志，注册表同步摘除 _DEV 两键。
 
-**开发中（下一版）**：C11 发布锚分发——`.github/scripts/release_anchor.py` 迁移为 `scripts/release_anchor.py` 并纳入 `TEMPLATE_FILES`；`release.py --tag` 与 CI 改走分发路径。
+**开发中（下一版）**：C11 发布锚分发——`.github/scripts/release_anchor.py` 迁移为 `scripts/release_anchor.py` 并纳入 `TEMPLATE_FILES`；`release.py --tag` 与 CI 改走分发路径。D4 advisory stdout 收敛——83 处 / 23 文件改为 `osnorm.emit_stdout`（保持 `ensure_ascii=False` 与尾随换行），并新增中文管道回归与 raw 输出残留 AST 检查。
 
 ## 3.8.6（2026-12-08）
 

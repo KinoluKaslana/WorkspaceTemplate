@@ -401,7 +401,17 @@
       "epoch": "3.8.6",
       "note": "R2@3.8.6（dev 2.3.8.6）：D4 advisory 输出收敛。",
       "policy_version": "3.8.6",
-      "review": null,
+      "review": {
+        "kind": "seats",
+        "notes": "R2/D4 三轮复核 0 必修：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；M1 CHANGELOG 发布锚、M2 delegations 负结果 fallback、M3 测试夹具假绿均关闭；83 处/23 文件；GPT-SOL-6 附注既有 delegations mint→check→revoke→check 旧 active bug（dev 同缺陷，非 D4）。",
+        "verdict": "pass-with-notes",
+        "verified_at": "2026-12-09",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
       "risk": "输出编码在 Windows/管道场景可能变化；需保持 UTF-8 管道语义与现有测试。",
       "round": 2,
       "scope": "D4：把 23 处 advisory 输出（`ensure_ascii=False`）收敛到 `emit_stdout`；hook.py 已做，其余按审计清单后续。",

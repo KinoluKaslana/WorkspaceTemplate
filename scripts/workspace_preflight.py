@@ -196,21 +196,21 @@ def main(argv: list[str]) -> int:
     ws = Path(a.workspace).expanduser().resolve()
     boot_p = ws / ".workspace" / "bootstrap.json"
     if not boot_p.is_file():
-        print(json.dumps({"error": "not-a-workspace", "workspace": str(ws)}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"error": "not-a-workspace", "workspace": str(ws)}, ensure_ascii=False) + "\n")
         return 1
     boot = json.loads(osnorm.read_text(boot_p, bom=True))
     if a.record_readme:
         mode = a.record_readme.strip().lower()
         allowed = {"auto": "generated-auto", "provided": "generated-provided", "declined": "declined"}
         if mode not in allowed:
-            print(json.dumps({"error": "bad-mode", "allowed": sorted(allowed)}, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps({"error": "bad-mode", "allowed": sorted(allowed)}, ensure_ascii=False) + "\n")
             return 2
         rd = boot.setdefault("readme", {})
         rd.update({"status": allowed[mode], "mode": mode,
                    "decided_at": dt.datetime.now().isoformat(timespec="seconds")})
         osnorm.write_text(boot_p, json.dumps(boot, ensure_ascii=False, indent=2) + "\n",
                           newline="lf")
-        print(json.dumps({"readme": rd}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"readme": rd}, ensure_ascii=False) + "\n")
         return 0
     if a.layout_only:
         pysec = _python_state(ws, boot)
@@ -223,19 +223,19 @@ def main(argv: list[str]) -> int:
         if mode == "mcp":
             info.update({"applicable": False,
                          "note": "MCP 模式没有本地 venv；要核验的是 MCP provider/tool 是否可用"})
-            print(json.dumps(info, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps(info, ensure_ascii=False) + "\n")
             return 0
         if mode == "unconfigured":
             info.update({"layout": "none", "applicable": False,
                          "note": "python.mode 未配置：先按 §0 选择运行时（uv / venv / mcp）"})
-            print(json.dumps(info, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps(info, ensure_ascii=False) + "\n")
             return 3
         if not ident:
             # 空 identifier 绝不能回退到工作区根：根目录里的 bin/python 与"这个工作区登记的 venv"无关，
             # 探测它会给出假阳性 exit 0。
             info.update({"layout": "none", "applicable": True,
                          "note": "本机状态未记录 runtime.identifier：用 scripts/pyenv_init.py --apply 回绑后再诊断"})
-            print(json.dumps(info, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps(info, ensure_ascii=False) + "\n")
             return 3
         info = describe_layout(resolve_venv_dir(ws, ident))
         info["mode"] = mode
@@ -243,7 +243,7 @@ def main(argv: list[str]) -> int:
         if mode == "uv":
             uv = ((pysec.get("runtime") or {}).get("uv")) or shutil.which("uv") or ""
             info["uv"] = {"path": uv or None, "available": bool(uv and shutil.which(uv))}
-        print(json.dumps(info, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps(info, ensure_ascii=False) + "\n")
         return 0 if info["interpreter"] else 3
     tools_p = ws / "TOOLS.md"
     tools = osnorm.read_text(tools_p) if tools_p.is_file() else ""
@@ -541,10 +541,11 @@ def main(argv: list[str]) -> int:
     out = {"workspace": str(ws), "host": host, "ok": not bad,
            "mismatch": len(bad), "warn": len(warn), "items": rows}
     if a.json:
-        print(json.dumps(out, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps(out, ensure_ascii=False) + "\n")
     else:
         for r in rows:
-            print(f'{r["status"].upper():8s} {r["id"]:15s} {json.dumps(r["recorded"], ensure_ascii=False)[:70]}')
+            osnorm.emit_stdout(f'{r["status"].upper():8s} {r["id"]:15s} '
+                               f'{json.dumps(r["recorded"], ensure_ascii=False)[:70]}\n')
             if "source" in r:
                 print(f'         来源：{r["source"]}')
             if r["action"]:

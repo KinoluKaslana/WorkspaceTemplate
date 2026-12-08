@@ -220,8 +220,8 @@ def main(argv: list[str] | None = None) -> int:
 
     findings = scan(root)
     if a.json:
-        print(json.dumps({"root": str(root), "scanned": len(scanned),
-                          "findings": findings}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"root": str(root), "scanned": len(scanned),
+                          "findings": findings}, ensure_ascii=False) + "\n")
     else:
         for item in findings:
             print(f"{','.join(item['problems']):10s} {item['path']}")
