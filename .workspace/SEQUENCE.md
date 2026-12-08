@@ -57,7 +57,7 @@ rounds: 16
 
 **scope**
 
-C11：把 `.github/scripts/release_anchor.py` 纳入 `TEMPLATE_FILES`，修复派生实例 `release.py --tag` 找不到发布锚脚本的分发缺口。
+C11：把发布锚脚本从 `.github/scripts/release_anchor.py` 迁到 `scripts/release_anchor.py` 并纳入 `TEMPLATE_FILES`；`release.py --tag` 与 CI 改走分发路径。
 
 - **worklist_refs** `["C11"]`
 
@@ -65,7 +65,7 @@ C11：把 `.github/scripts/release_anchor.py` 纳入 `TEMPLATE_FILES`，修复�
 
 **criteria**
 
-`TEMPLATE_FILES` 含 `.github/scripts/release_anchor.py`；同步后实例 `release.py --tag` 可调用；注册表含该文件哈希；check_all/tests 全绿。
+`TEMPLATE_FILES` 含 `scripts/release_anchor.py`；`.github/` 仍不进 `TEMPLATE_FILES`；发布锚 self-test、tag 身份、同步后 `release.py --tag` 路径均可用；check_all/tests 全绿。
 
 **risk**
 
@@ -73,7 +73,7 @@ C11：把 `.github/scripts/release_anchor.py` 纳入 `TEMPLATE_FILES`，修复�
 
 - **commit** `null`
 
-- **review** `null`
+- **review** `{"kind": "seats", "notes": "三席 R1 复核 pass-with-notes 必修 0：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol，Carbon 403 替代）/ PRO（deepseek-flash）；C11 分发边界、self-test、tag 身份、osnorm、全量 692/191 均通过；SIGSEGV 单次未复现（附注）。", "verdict": "pass-with-notes", "verified_at": "2026-12-08", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]}`
 
 **note**
 

@@ -68,6 +68,7 @@ TEMPLATE_FILES = [
     "scripts/inspect_skills.py",
     "scripts/mark_rules.py",
     "scripts/verify_rules.py",
+    "scripts/release_anchor.py",
     ".workspace/skills/template-update/SKILL.md",
     ".workspace/skills/template-update/check_template.py",
     ".workspace/skills/workspace-init/SKILL.md",

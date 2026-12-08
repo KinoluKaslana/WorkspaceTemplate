@@ -28,7 +28,7 @@ jobs:
       - name: 文档索引
         run: python3 scripts/docs_index.py build
       - name: tag 身份（tag 的分发内容必须等于 HEAD）
-        run: python3 .github/scripts/release_anchor.py --assert-tag-identity
+        run: python3 scripts/release_anchor.py --assert-tag-identity
       - name: unittest
         run: |
           python -m unittest discover -s tests -p 'test_*.py' -q

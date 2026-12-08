@@ -153,7 +153,7 @@
   },
   "CONTRIBUTING.md": {
     "clauses": {},
-    "file_sha256": "ff993fe84a913e40a682dc63d412b3087d94e2e7541f3f517a87ea8d0594ceca",
+    "file_sha256": "adaef9d614ccf4c3b9ac4e58e179bd25f286032e39066c5acdd11616a757af67",
     "marked": 0
   },
   "AGENTS.md": {
@@ -203,7 +203,12 @@
   },
   "scripts/verify_rules.py": {
     "clauses": {},
-    "file_sha256": "aec45d53f4af459eb5722529e79902f9f3b8e5acefec9215ee3b75e33e484be5",
+    "file_sha256": "4c86fac5e973f88b604b96bc5ad5f15e435c6fbdada965c4dad48f46b98f6ace",
+    "marked": 0
+  },
+  "scripts/release_anchor.py": {
+    "clauses": {},
+    "file_sha256": "7bebb1c493f2484ac46f45e92876d2fb261ade32ffb4f62ae479e7b69a9713ee",
     "marked": 0
   },
   ".workspace/skills/template-update/SKILL.md": {
@@ -318,7 +323,7 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "cf8ed81e7f108d00c8ce3f8ec092759060d0d413227044ffb0aff2560d120c4e",
+    "file_sha256": "6cfe92a81f62d89a2fc280750f38b3867b62f88d763489c6ae47db5e5c4f49c9",
     "marked": 0
   },
   "docs/skills.md": {
@@ -328,7 +333,7 @@
   },
   "docs/tools.md": {
     "clauses": {},
-    "file_sha256": "68cdd52cea49fee19411e9e8c64c6d85137b8c61784a2358cb86880ff228b9a6",
+    "file_sha256": "f2e21308b5c3044fdb75000019a649022429babca6ab47a04a893d7a8cc724d6",
     "marked": 0
   },
   "docs/hooks-guide.md": {
@@ -358,7 +363,7 @@
   },
   "tests/test_docs_consistency.py": {
     "clauses": {},
-    "file_sha256": "b2447d6e66efa98deda04da2aaaf4fda3353b0dcf054c6ed03f0019df122488e",
+    "file_sha256": "d25d59830ed6d022650227d00370b1f6c09b3d20587c33007805323cd594c68e",
     "marked": 0
   },
   "tests/test_template_sync_rollback.py": {
@@ -393,7 +398,7 @@
   },
   "scripts/release.py": {
     "clauses": {},
-    "file_sha256": "2d96fc625c34aedb6416d07a44034d39e2e176923f5f4a9e2daf831bc7600bbd",
+    "file_sha256": "10bdcad5bc00a170f8d52931d41e8fec0664870ccebcf689812942db666b9fae",
     "marked": 0
   },
   ".workspace/releases.json": {
@@ -403,7 +408,7 @@
   },
   "tests/test_release.py": {
     "clauses": {},
-    "file_sha256": "eb70d44fe78341f8ff60a8b2bb511de0489de00ec4e8ac6bf0f58995bedbc967",
+    "file_sha256": "1b0b613461449da192d50a6cdd1ff1af8006ae26551110f04169de8ad2f1da25",
     "marked": 0
   },
   "scripts/notes_index_check.py": {

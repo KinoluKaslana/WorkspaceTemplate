@@ -612,7 +612,7 @@ def tag_release(version, root=ROOT):
     version_tuple(version); ledger=load_ledger(root)
     if ledger[-1]["version"] != version: raise ReleaseError(f"只能给账本末条打 tag: {ledger[-1]['version']}")
     require_clean(root); run(["git","tag",f"v{version}"],root)
-    try: run([sys.executable,"-B",".github/scripts/release_anchor.py","--assert-tag-identity"],root)
+    try: run([sys.executable,"-B","scripts/release_anchor.py","--assert-tag-identity"],root)
     except Exception: subprocess.run(["git","tag","-d",f"v{version}"],cwd=root,capture_output=True); raise
     print(f"PASS tag v{version}；未 push\n人工执行: git push origin v{version}")
     print(f"dev 同步与新 epoch: 切回 dev 选择性同步（禁止 git merge main）后运行 "

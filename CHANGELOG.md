@@ -5,6 +5,8 @@
 
 **发布收尾（2026-11-28）**：R53 hotfix 随 3.8.2 合并；main 移出 dev 专属文件与迭代日志，注册表同步摘除 _DEV 两键。
 
+**开发中（下一版）**：C11 发布锚分发——`.github/scripts/release_anchor.py` 迁移为 `scripts/release_anchor.py` 并纳入 `TEMPLATE_FILES`；`release.py --tag` 与 CI 改走分发路径。
+
 ## 3.8.6（2026-12-08）
 
 R1@3.8.5 合入：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath）；发布锚留痕。

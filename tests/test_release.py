@@ -339,8 +339,11 @@ class DevReleaseTests(unittest.TestCase):
             self.assertEqual(ledger[-1]["iterations"], 1)
             self.assertNotIn("files_sha256", ledger[-1])
             sequence = plan_data.load(self.repo / plan_data.SEQUENCE, "sequence")
-            self.assertEqual(sequence["rounds"][-1]["commit"], self.product)
-            self.assertEqual(sequence["rounds"][-1]["status"], "landed")
+            landed = next(row for row in sequence["rounds"]
+                          if row["round"] == self.next_round
+                          and plan_data.round_epoch(row) == self.epoch)
+            self.assertEqual(landed["commit"], self.product)
+            self.assertEqual(landed["status"], "landed")
         else:
             self.assertNotIn("iterations", ledger[-1])
             self.assertNotIn("iterations_sha256", ledger[-1])

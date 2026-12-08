@@ -51,7 +51,7 @@ def _load(name: str, rel: str):
     return module
 
 
-anchor = _load("release_anchor_w32", ".github/scripts/release_anchor.py")
+anchor = _load("release_anchor_w32", "scripts/release_anchor.py")
 sync = _load("template_sync_w32", "scripts/template_sync.py")
 release = _load("release_w32", "scripts/release.py")
 

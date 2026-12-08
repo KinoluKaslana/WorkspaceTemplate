@@ -1,0 +1,24 @@
+{
+  "attempts": [
+    {
+      "changes": "把 `.github/scripts/release_anchor.py` 迁移为 `scripts/release_anchor.py`（ROOT 深度同步）；加入 `TEMPLATE_FILES`；`scripts/release.py --tag`、CI 的 ci.yml/tag-gate.yml、windows 兼容测试改走分发路径；发布锚改用 osnorm 的 I/O；更新 D9 与 docs（architecture/tools/CONTRIBUTING）并加 CHANGELOG 开发中留痕。",
+      "conclusion": "待三席复核",
+      "context": "C11 候选分支 fix/r1-c11-261208",
+      "date": "2026-12-08",
+      "evidence": [
+        "check_all 17/17",
+        "release_anchor --self-test",
+        "tests.test_docs_consistency + tests.test_windows_compat 70 OK"
+      ],
+      "falsification": "旧路径在派生实例不存在时 `release.py --tag` 失败；迁移后 `python3 scripts/release_anchor.py --self-test` rc=0；osnorm_gate 对 raw encoding I/O 的 3 条反例清零；D9 仍拒绝 `.github/` 进 TEMPLATE_FILES。",
+      "it": 1,
+      "remaining": "三席复核通过后入账 1.3.8.6；随后 R2=D4、R3=D6。",
+      "title": "C11：发布锚迁移 scripts/ 并纳入 TEMPLATE_FILES",
+      "trigger": "用户排期 epoch 3.8.6：R1=C11（C11、D4、D6 为 3.8.6 计划）"
+    }
+  ],
+  "context": "R1@3.8.6（dev 1.3.8.6）：C11 发布锚脚本分发修复。",
+  "epoch": "3.8.6",
+  "round": 1,
+  "schema_version": 1
+}

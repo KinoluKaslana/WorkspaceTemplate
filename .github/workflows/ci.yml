@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: release anchor self-test（负向自检：模板层改动不写 CHANGELOG 必须红）
-        run: python3 .github/scripts/release_anchor.py --self-test
+        run: python3 scripts/release_anchor.py --self-test
       - name: release anchor（TEMPLATE_FILES 变更必须进 CHANGELOG）
         run: |
           BASE="${{ github.event.before }}"
@@ -26,10 +26,10 @@ jobs:
           if [ -z "$BASE" ]; then
             echo "首个提交（无 base 可比），跳过发布锚"; exit 0
           fi
-          python3 .github/scripts/release_anchor.py --base "$BASE" --head "$(git rev-parse HEAD)"
+          python3 scripts/release_anchor.py --base "$BASE" --head "$(git rev-parse HEAD)"
       - name: tag 身份（同名 tag 必须与 HEAD 同树：改内容必须升版本）
         if: github.ref == 'refs/heads/main'
-        run: python3 .github/scripts/release_anchor.py --assert-tag-identity
+        run: python3 scripts/release_anchor.py --assert-tag-identity
       - name: 提交前统一门禁（check_all.py --check：阶段 5–17；本地提交前跑同一条命令）
         run: python3 scripts/check_all.py --check
       - name: main 分支 dev-only 边界

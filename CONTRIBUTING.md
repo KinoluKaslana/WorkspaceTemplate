@@ -35,7 +35,7 @@ python3 -m unittest discover -s hooks-tests -p 'test_*.py'
 
 - 日常开发在 `dev`，`alpha` 用于试发，`main` 只接受已通过全部门禁的合并。
 - `TEMPLATE_FILES` 里的文件一变，同一次提交必须带 `CHANGELOG.md` 改动；否则 governance job 会以
-  `release_anchor` 失败（`.github/scripts/release_anchor.py`）。这条闸只保证「有留痕」，改得对不对仍然靠评审。
+  `release_anchor` 失败（`scripts/release_anchor.py`）。这条闸只保证「有留痕」，改得对不对仍然靠评审。
 - 发布前跑一遍 `gate_status.py --require <harness> --ttl-minutes 30` 的**伪证负例**（把 `.dsh-gate.log` 的 `at` 改成 2 小时前、mtime 置现在，必须判过期——`tests/test_gate_status.py` 已固化）。
 - 发布打 tag（`vX.Y.Z`），tag 是模板同步的版本锚点。
 - **改了模板层内容就必须升版本**：CI 在 `main` 上跑 `release_anchor.py --assert-tag-identity`，

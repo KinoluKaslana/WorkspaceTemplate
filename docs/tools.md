@@ -1,6 +1,6 @@
 <!-- gen:policy-facts:begin -->
 <!-- doc-fact:tools-md-heading -->
-# 工具（scripts/，31 个）
+# 工具（scripts/，32 个）
 <!-- gen:policy-facts:end -->
 
 > 实现说明，不构成政策。所有脚本只依赖标准库，要求 Python ≥ 3.10。**`--json` 语义各脚本不同**：`verify_rules.py` 的 `--json` 是**输出文件路径**，`skill_audit.py`/`workspace_preflight.py`/`docs_*.py`/`template_sync.py`/`pyenv_init.py` 的 `--json` 是「打印 JSON 到 stdout」，`check_all.py --json` 同样是「stdout 只放 JSON，人读进度走 stderr」，`mark_rules.py` 无此参数——以各条示例与 `--help` 为准。
@@ -398,8 +398,9 @@ CI 治理 job 跑**同一条命令**。
 - **只调度，不改判据**：不解释 findings、不自动 `git commit` / `git push`、不把失败改判成通过。
 - `--only a,b` 精确覆盖模式过滤（按阶段表顺序执行）——调试口；提交前只认完整三连。
 
-**它不覆盖什么**：`.github/scripts/release_anchor.py`（模板层改动必须进 `CHANGELOG`、tag 身份）
-留在 CI 里单独跑；`docs_hit_report.py` 的命中率判据、`docs_alias_audit.py` 的别名审计不在阶段表内
+**它不覆盖什么**：`scripts/release_anchor.py`（模板层改动必须进 `CHANGELOG`、tag 身份）
+由 CI 的 governance/tag-gate 与 `release.py --tag` 单独调用；`docs_hit_report.py` 的命中率判据、
+`docs_alias_audit.py` 的别名审计不在阶段表内
 （前者的判据集与阈值是独立口径，后者按需人工触发）。
 
 ## 7. 退出码约定
