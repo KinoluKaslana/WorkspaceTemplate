@@ -3,8 +3,8 @@
 生成视图，权威源为 `.workspace/SEQUENCE.json`。迁移前原件位于截点 Git blob。
 
 schema_version: 1
-active_epoch: 3.8.5
-epochs: 1
+active_epoch: 3.8.6
+epochs: 2
 
 ## 0. 文件归属
 
@@ -17,6 +17,7 @@ epochs: 1
 | epoch | started_at | from_release | note |
 |---|---|---|---|
 | 3.8.5 | 2026-12-07 | 3.8.5 | 承接 v3.8.5 正式发布，开启首个命名 epoch（R1@3.8.5 起步） |
+| 3.8.6 | 2026-12-08 | 3.8.6 | 承接 v3.8.6 正式发布，开启命名 epoch（R1@3.8.6 起步） |
 
 ## 1. 已落地（landed）
 

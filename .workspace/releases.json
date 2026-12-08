@@ -75,5 +75,16 @@
       "AGENT_RULES.md": "8530fcf20fb7d0dc",
       "CHANGELOG.md": "8ad22c8a9b48a563"
     }
+  },
+  {
+    "version": "3.8.6",
+    "date": "2026-12-08",
+    "summary": "R1@3.8.5 合入：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath）；发布锚留痕。",
+    "commit": null,
+    "tag": null,
+    "files_sha256": {
+      "AGENT_RULES.md": "d954fbf124ea6f5a",
+      "CHANGELOG.md": "2b5b55002b723f29"
+    }
   }
 ]
