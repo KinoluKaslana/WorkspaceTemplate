@@ -41,46 +41,9 @@ rounds: 17
 | 3.8.6 | 1 | landed | 1.3.8.6 | 1 | 3.8.6 | C11：把发布锚脚本从 `.github/scripts/release_anchor.py` 迁到 `scripts/release_anchor.py` 并纳入 `TEMPLATE_FILES`；`release.py --tag` 与 CI 改走分发路径。 | ["C11"] | ["R1@3.8.5"] | `TEMPLATE_FILES` 含 `scripts/release_anchor.py`；`.github/` 仍不进 `TEMPLATE_FILES`；发布锚 self-test、tag 身份、同步后 `release.py --tag` 路径均可用；check_all/tests 全绿。 | `TEMPLATE_FILES` 变更会改变分发面与注册表；需确认不误发 CI-only 文件，tag 身份与发布锚自检不能回退。 | fc11b0a133827217d2be8eb9d72190ce154f9f89 | {"kind": "seats", "notes": "三席 R1 复核 pass-with-notes 必修 0：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol，Carbon 403 替代）/ PRO（deepseek-flash）；C11 分发边界、self-test、tag 身份、osnorm、全量 692/191 均通过；SIGSEGV 单次未复现（附注）。", "verdict": "pass-with-notes", "verified_at": "2026-12-08", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R1@3.8.6（dev 1.3.8.6）：C11/O9 发布锚分发修复；本轮先落地，后续轮次继续 3.8.6 epoch 计划。 |
 | 3.8.6 | 2 | landed | 2.3.8.6 | 2 | 3.8.6 | D4：把 23 处 advisory 输出（`ensure_ascii=False`）收敛到 `emit_stdout`；hook.py 已做，其余按审计清单后续。 | ["D4"] | [1] | 23 处清单逐项收敛或豁免留痕；输出编码与管道语义测试全绿；check_all/tests 通过。 | 输出编码在 Windows/管道场景可能变化；需保持 UTF-8 管道语义与现有测试。 | c6a60e6898380896943f5f3f473ad17ef52d1ea6 | {"kind": "seats", "notes": "R2/D4 三轮复核 0 必修：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；M1 CHANGELOG 发布锚、M2 delegations 负结果 fallback、M3 测试夹具假绿均关闭；83 处/23 文件；GPT-SOL-6 附注既有 delegations mint→check→revoke→check 旧 active bug（dev 同缺陷，非 D4）。", "verdict": "pass-with-notes", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R2@3.8.6（dev 2.3.8.6）：D4 advisory 输出收敛。 |
 | 3.8.6 | 3 | landed | 3.3.8.6 | 3 | 3.8.6 | D6：回写 R35 台账状态（R39b 已修，台账仍标 open）。 | ["D6"] | [2] | 台账条目状态与 R39b 修复事实一致；WORKLIST/索引无漂移；check_all 通过。 | 只改台账/索引类文件，避免改动历史冻结锚。 | 23a62a387e4d4e5a6a6f41b9a03e25b725f568da | {"kind": "seats", "notes": "R3/D6 三席复核 0 必修：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；R35-C1 台账 open→fixed（R39b 30e6e2b），append-only 保留原 open 子串；新增回归 pin 旧实现红/当前绿；695 tests/192 hooks、check_all 13/13、anchor pass。", "verdict": "pass-with-notes", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R3@3.8.6（dev 3.3.8.6）：D6 台账状态回写。 |
+| 3.8.6 | 4 | landed | 4.3.8.6 | 4 | 3.8.6 | D8：delegations `mint → check → revoke → check` 旧 active（既有缺陷）——修复 `find_valid` 倒序跳过 revoked 后接受更早 active，补 revoke 后 invalid 回归。 | ["D8"] | [3] | D8 修复：`mint→check→revoke→check` 在 revoke 后必须 invalid，不得接受更早 active；补回归；check_all/tests 通过。 | 改动 delegations 查找逻辑；保持 mint/check/revoke 语义与历史冻结锚。 | fa8ff3a367827a2ebc15e8b06f264955622daaf1 | {"kind": "seats", "notes": "R4/D8 三席 pass 必修 0：reviewer-1 临时替代 deepseek-v4-pro（原 gpt-6.2-sol 被 OpenAI 内容策略拦截，非 usage-limit；报告已声明，不是 gpt-6.2 结果）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；revoked id 整组跳过；d11 旧红/新绿；hooks 193、check_all 13/13、tests 695（1 skip）、anchor pass。", "verdict": "pass", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R4@3.8.6（dev 4.3.8.6）：D8 delegations revoke 后旧 active 修复。 |
 
 ## 2. 计划（planned）
-
-### R4@3.8.6 · `4.3.8.6`
-
-- **epoch** `"3.8.6"`
-
-- **round** `4`
-
-- **status** `"planned"`
-
-- **version** `"4.3.8.6"`
-
-- **dev_seq** `4`
-
-- **policy_version** `"3.8.6"`
-
-**scope**
-
-D8：delegations `mint → check → revoke → check` 旧 active（既有缺陷）——修复 `find_valid` 倒序跳过 revoked 后接受更早 active，补 revoke 后 invalid 回归。
-
-- **worklist_refs** `["D8"]`
-
-- **depends_on** `[3]`
-
-**criteria**
-
-D8 修复：`mint→check→revoke→check` 在 revoke 后必须 invalid，不得接受更早 active；补回归；check_all/tests 通过。
-
-**risk**
-
-改动 delegations 查找逻辑；保持 mint/check/revoke 语义与历史冻结锚。
-
-- **commit** `null`
-
-- **review** `{"kind": "seats", "notes": "R4/D8 三席 pass 必修 0：reviewer-1 临时替代 deepseek-v4-pro（原 gpt-6.2-sol 被 OpenAI 内容策略拦截，非 usage-limit；报告已声明，不是 gpt-6.2 结果）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；revoked id 整组跳过；d11 旧红/新绿；hooks 193、check_all 13/13、tests 695（1 skip）、anchor pass。", "verdict": "pass", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]}`
-
-**note**
-
-R4@3.8.6（dev 4.3.8.6）：D8 delegations revoke 后旧 active 修复。
 
 ## 4. 机械校验判据
 

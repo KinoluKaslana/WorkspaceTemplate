@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 4.3.8.6（2026-12-09，R4@3.8.6）
+
+R4@3.8.6 D8：find_valid 按 revoked id 整组跳过；单条 revoke 后 invalid、多委托最新有效；d11 回归；CHANGELOG/rule-clauses 同步；三席 pass 必修 0（reviewer-1 临时 deepseek-v4-pro 替代）。
+
 ## 3.3.8.6（2026-12-09，R3@3.8.6）
 
 R3@3.8.6 D6：R35-C1 台账 open→fixed（R39b 30e6e2b，append-only 保留原 open）；新增回归 pin（旧实现红/当前绿）；CHANGELOG/rule-clauses 同步；三席 pass-with-notes/pass 必修 0。
@@ -176,6 +180,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R4@3.8.6
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-09"`
+
+- **dev_seq** `4`
+
+- **epoch** `"3.8.6"`
+
+- **files_sha256** `null`
+
+- **iterations** `1`
+
+- **iterations_sha256** `"dee4169a50c35eb3fe1e0a4051c7aba8fe3d6d720fd260e639336294c207883b"`
+
+- **policy_version** `"3.8.6"`
+
+- **round** `4`
+
+- **tag** `null`
+
+- **version** `"4.3.8.6"`
+
+- **version_rule** `"per-release"`
 
 ### R3@3.8.6
 

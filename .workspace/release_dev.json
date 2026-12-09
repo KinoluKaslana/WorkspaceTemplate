@@ -203,5 +203,19 @@
     "tag": null,
     "version": "3.3.8.6",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-09",
+    "dev_seq": 4,
+    "epoch": "3.8.6",
+    "iterations": 1,
+    "iterations_sha256": "dee4169a50c35eb3fe1e0a4051c7aba8fe3d6d720fd260e639336294c207883b",
+    "policy_version": "3.8.6",
+    "round": 4,
+    "summary": "R4@3.8.6 D8：find_valid 按 revoked id 整组跳过；单条 revoke 后 invalid、多委托最新有效；d11 回归；CHANGELOG/rule-clauses 同步；三席 pass 必修 0（reviewer-1 临时 deepseek-v4-pro 替代）。",
+    "tag": null,
+    "version": "4.3.8.6",
+    "version_rule": "per-release"
   }
 ]
