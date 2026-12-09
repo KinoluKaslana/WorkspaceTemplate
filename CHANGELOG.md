@@ -9,6 +9,8 @@
 
 **开发中（下一版）**：R2 CI 热修——发布脚本日期固定 Asia/Shanghai（UTC+8），修复 CI UTC 跨日导致的台账时序误报；`delegations` 的 advisory fallback 捕获装载器任意异常，`check` 对证据读取异常也输出否定 JSON，测试补 stderr/rc 断言。
 
+**开发中（下一版）**：R3@3.8.6 D6 回归台账回写——`R35-C1`（工作区根 `policy_facts --check` 把 `sandbox-*` 模板副本当本仓文档）经 R39b（`30e6e2b`，`_transient_dir()` 跳过 `sandbox-*`/`backup-*`/`.venv*`/`node_modules`）修复，台账状态由 `open` 回写为 `fixed`；`tests/test_regression_ledger.py` 新增回归 pin（沙箱副本不判、真实文档判据不放松）。
+
 ## 3.8.6（2026-12-08）
 
 R1@3.8.5 合入：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath）；发布锚留痕。

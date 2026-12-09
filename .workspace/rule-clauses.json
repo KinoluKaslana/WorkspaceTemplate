@@ -608,7 +608,7 @@
   },
   "tests/test_regression_ledger.py": {
     "clauses": {},
-    "file_sha256": "c900823ea1d51ece28c887827cbf172022fd4a2f9d7e1cffd93dd48cdf5ce655",
+    "file_sha256": "c67de91844cfb23fb66ce2a753c662be8a0f5cb5281df0ff129f265c69fbf18b",
     "marked": 0
   },
   "tests/test_osnorm_cases.json": {

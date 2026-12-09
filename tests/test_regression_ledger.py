@@ -243,6 +243,27 @@ class PolicyFactsLedger(unittest.TestCase):
                 self.append(case, rel, line)
                 self.assert_green(case)
 
+    def test_r35_c1_sandbox_copy_is_not_repo_doc(self):
+        """# R35-C1 工作区根运行时，`sandbox-*/` 副本的 `README.md`/`docs/*.md` 不得进本仓文档判据。
+
+        R39b（`30e6e2b`）把递归文档扫描收口到 `_transient_dir()`：旧实现用
+        `rglob("*.md")` 把并行沙箱里的模板副本当成本仓文档，副本 `README.md` 的生成块
+        标记直接判「未登记生成块」假红。这里在临时副本里放一份带生成块的
+        `sandbox-*/README.md` 与一份带版本字面量的 `sandbox-*/docs/policy-language.md`，
+        `--check` 必须 rc=0 且无 finding；真实文档的负例由既有 D4/S7 用例承担。
+        """
+        case = self.case()
+        sandbox = case / "sandbox-261209" / "fix-r3-d6"
+        (sandbox / "docs").mkdir(parents=True)
+        # 副本 README 原样带生成块标记：旧实现会按「未登记生成块」判红。
+        osnorm.write_text(sandbox / "README.md",
+                          osnorm.read_text(case / "README.md", bom=False, newline="preserve"),
+                          newline="lf")
+        # 副本 docs 里的版本字面量同样不得被当成本仓文档断言。
+        osnorm.write_text(sandbox / "docs" / "policy-language.md",
+                          f"当前政策版本：{self.hist}\n", newline="lf")
+        self.assert_green(case)
+
     def test_g6_02_non_canonical_clause_separators_are_red(self):
         """# G6-02 非 `..` 连接符（`R1–R136` / `R1~R136` / `R1 至 R136`）必须红。"""
         for sep in ("–", "~", " 至 "):
