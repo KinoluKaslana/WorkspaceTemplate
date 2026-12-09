@@ -5,6 +5,10 @@
 
 **发布收尾（2026-11-28）**：R53 hotfix 随 3.8.2 合并；main 移出 dev 专属文件与迭代日志，注册表同步摘除 _DEV 两键。
 
+## 3.8.7（2026-12-09）
+
+3.8.6 epoch 合入：C11 发布锚分发（scripts/release_anchor.py + TEMPLATE_FILES）、D4 advisory 输出收敛（83 处/23 文件）、D6 R35-C1 台账回写+回归 pin、D8 delegations revoke 后旧 active 修复；含 CI 双红/UTC 跨日/delegations fallback 热修。
+
 ## 3.8.6（2026-12-08）
 
 R1@3.8.5 合入：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath）；发布锚留痕。
