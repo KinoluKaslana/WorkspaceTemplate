@@ -21,7 +21,7 @@ epochs: 2
 
 ## 1. 已落地（landed）
 
-rounds: 16
+rounds: 17
 
 | epoch | round | status | version | dev_seq | policy_version | scope | worklist_refs | depends_on | criteria | risk | commit | review | note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -80,6 +80,44 @@ D6：回写 R35 台账状态（R39b 已修，台账仍标 open）。
 **note**
 
 R3@3.8.6（dev 3.3.8.6）：D6 台账状态回写。
+
+### R4@3.8.6 · `4.3.8.6`
+
+- **epoch** `"3.8.6"`
+
+- **round** `4`
+
+- **status** `"planned"`
+
+- **version** `"4.3.8.6"`
+
+- **dev_seq** `4`
+
+- **policy_version** `"3.8.6"`
+
+**scope**
+
+D8：delegations `mint → check → revoke → check` 旧 active（既有缺陷）——修复 `find_valid` 倒序跳过 revoked 后接受更早 active，补 revoke 后 invalid 回归。
+
+- **worklist_refs** `["D8"]`
+
+- **depends_on** `[3]`
+
+**criteria**
+
+D8 修复：`mint→check→revoke→check` 在 revoke 后必须 invalid，不得接受更早 active；补回归；check_all/tests 通过。
+
+**risk**
+
+改动 delegations 查找逻辑；保持 mint/check/revoke 语义与历史冻结锚。
+
+- **commit** `null`
+
+- **review** `null`
+
+**note**
+
+R4@3.8.6（dev 4.3.8.6）：D8 delegations revoke 后旧 active 修复。
 
 ## 4. 机械校验判据
 
