@@ -195,8 +195,11 @@ ls -la                            → ALLOW
 |---|---|---|
 | 配置层 | `--dump-config` 出现 `workspace-gate-dsh` → `file://…/plugin.js` | ✓ |
 | 加载层 | 真实启动后 `.workspace/.dsh-gate.log` 记 `{"event":"apply"}` | ✓ |
+| 存活层 | 长会话中由工具调用触发、分钟级节流记 `{"event":"alive"}`；`gate_status` 以 `apply` + `alive` + 账本三证判活跃 | ✓（单测/合成时钟；真实长会话未跑） |
 | 逻辑层 | `tests/test_dsh_wiring.py`（真实 plugin + hook，8 条用例） | ✓ |
 | **真实回合** | dsh headless + DeepSeek 账号登录，真实模型调用 | ✓ |
+
+**长会话注意**：`apply` 只在插件启动时写一次，不能当心跳；插件在同一进程内由工具调用触发、按分钟级节流写 `alive`。`gate_status` 要求 `apply` 存在（证明加载）+ `alive` 新鲜（证明仍在跑）+ 账本新鲜（证明处理过）；旧插件没有 `alive` 时退回 `apply` 的 TTL 语义。
 
 真实回合的实测结论（2026-11-02，`@deepseek-ai/dsh` 0.2.1-rc.4，`deepseek-flash`）：
 

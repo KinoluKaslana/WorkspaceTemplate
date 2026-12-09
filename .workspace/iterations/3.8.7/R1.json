@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "round": 1,
+  "epoch": "3.8.7",
+  "context": "R1@3.8.7（dev 1.3.8.7）：dsh gate 存活证据修复（长会话 freshness 假阴性 + 多进程并发）。",
+  "attempts": [
+    {
+      "it": 1,
+      "date": "2026-12-09",
+      "title": "dsh gate 存活证据：alive 心跳 + PID 归因 + 多实例并发",
+      "trigger": "用户令：先修 dsh plugin 的长会话 freshness 假阴性；三席复核 v1/v2 必修闭环后入账。",
+      "changes": "plugin.js 在 tools/pre-execute 分钟级节流写 alive；gate_status.py 全日志扫描 apply、按 PID 配对 alive、任一加载实例新鲜即 active；R114/docs 同步；tests.test_gate_status 33→37；`lastAliveAt` 收进 apply 闭包。",
+      "falsification": "v1 MF-1：apply+2000 post_read+alive 旧代码 inactive，修复后 active；v1 MF-2：旧 PID alive 不覆盖新 apply；v2 并发：PID10 活跃 + PID20 过期，旧代码 inactive，v3 active；同 PID 过期心跳仍 inactive；只有 alive 无 apply 仍 inactive。",
+      "conclusion": "三席 v3：reviewer-1 pass-with-notes / reviewer-2 pass / reviewer-3 pass-with-notes，均 0 必修；37 tests、5 dsh_wiring、check_all 13/13。",
+      "remaining": "产品 commit 后由 release.py --dev --round 1 入账 1.3.8.7；R1 标 landed。",
+      "evidence": [
+        "tests.test_gate_status 37 OK",
+        "tests.test_dsh_wiring 5 OK",
+        "check_all --check 13/13",
+        "clause_lint 0/0/136",
+        "verify_rules clean:true",
+        "candidate e13458b→07ccf0a；patch SHA-256 5bc72eb0f34bcc414ae61ed3fe6bbb04a93a06ab8e573f908f00e2fa9ca62d3e"
+      ],
+      "context": "候选 sandbox-261209/r1-candidate-v3 @ 07ccf0adcd171e4a811c0260984ba2108cb8b075，tree e15f035fdea9576278d33d2b7c824173072bfefc；v1/v2 报告见 r1-dsh-alive-261209/v1、v2。"
+    }
+  ]
+}

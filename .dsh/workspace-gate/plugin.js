@@ -221,8 +221,17 @@ export function apply(ctx) {
   let lastSid = ''
 
   let _toolsLogged = false
+  // 长会话的存活证据：apply 只在插件启动时写一次，gate_status 不能拿它当心跳。
+  // 这里按分钟级节流写 alive；gate_status 用「apply 证明加载 + alive 证明仍在跑 + 账本证明处理过」。
+  // 放在 apply 闭包内：Cordis 卸载/重载同一进程时，新实例的第一分钟也能立即写心跳。
+  let lastAliveAt = 0
   ctx.on('tools/pre-execute', async (exec, next) => {
     const tool = String(exec?.name ?? '')
+    // apply 只证明「启动时加载过」；长会话还要有存活证据。分钟级节流，避免每次工具调用都写。
+    if (Date.now() - lastAliveAt >= 60_000) {
+      lastAliveAt = Date.now()
+      logLine({ event: 'alive', pid: process.pid, cwd: cwdOf() })
+    }
     if (!_toolsLogged && process.env.WORKSPACE_GATE_DSH_PROBE === '1') {
       try {
         const svc = safeGet(ctx, 'tools')
