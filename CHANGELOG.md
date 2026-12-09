@@ -5,13 +5,9 @@
 
 **发布收尾（2026-11-28）**：R53 hotfix 随 3.8.2 合并；main 移出 dev 专属文件与迭代日志，注册表同步摘除 _DEV 两键。
 
-**开发中（下一版）**：C11 发布锚分发——`.github/scripts/release_anchor.py` 迁移为 `scripts/release_anchor.py` 并纳入 `TEMPLATE_FILES`；`release.py --tag` 与 CI 改走分发路径。D4 advisory stdout 收敛——83 处 / 23 文件改为 `osnorm.emit_stdout`（保持 `ensure_ascii=False` 与尾随换行），并新增中文管道回归与 raw 输出残留 AST 检查。
+## 3.8.7（2026-12-09）
 
-**开发中（下一版）**：R2 CI 热修——发布脚本日期固定 Asia/Shanghai（UTC+8），修复 CI UTC 跨日导致的台账时序误报；`delegations` 的 advisory fallback 捕获装载器任意异常，`check` 对证据读取异常也输出否定 JSON，测试补 stderr/rc 断言。
-
-**开发中（下一版）**：R3@3.8.6 D6 回归台账回写——`R35-C1`（工作区根 `policy_facts --check` 把 `sandbox-*` 模板副本当本仓文档）经 R39b（`30e6e2b`，`_transient_dir()` 跳过 `sandbox-*`/`backup-*`/`.venv*`/`node_modules`）修复，台账状态由 `open` 回写为 `fixed`；`tests/test_regression_ledger.py` 新增回归 pin（沙箱副本不判、真实文档判据不放松）。
-
-**开发中（下一版）**：R4@3.8.6 D8 修复——`delegations.revoke()` 保持 append-only（只追加同 `id` 的 revoked 副本），`find_valid()` 改为先从全账本收集 revoked id、扫描时整 id 跳过，修复单条 `mint → check → revoke → check` 仍命中旧 active 行的缺陷；撤销最新一条不扩大为全部失效（更早未撤销且仍满足条件的委托按“最新有效”语义继续有效）。`hooks-tests/test_delegation.py` 新增 d11 回归（CLI rc 与 stdout `{"valid": false}` 断言）。
+3.8.6 epoch 合入：C11 发布锚分发（scripts/release_anchor.py + TEMPLATE_FILES）、D4 advisory 输出收敛（83 处/23 文件）、D6 R35-C1 台账回写+回归 pin、D8 delegations revoke 后旧 active 修复；含 CI 双红/UTC 跨日/delegations fallback 热修。
 
 ## 3.8.6（2026-12-08）
 

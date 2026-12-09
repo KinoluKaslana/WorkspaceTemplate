@@ -7,7 +7,7 @@
 <!-- doc-fact:arch-template-files -->
 <!-- doc-fact:arch-skills -->
 <!-- doc-fact:arch-scripts -->
-> 当前对应：政策 **3.8.6** · 插件 **1.9.0** · `TEMPLATE_FILES` **107** 项 · skills **10** 个 · scripts **32** 个 · 条款 **R1..R136**。
+> 当前对应：政策 **3.8.7** · 插件 **1.9.0** · `TEMPLATE_FILES` **107** 项 · skills **10** 个 · scripts **32** 个 · 条款 **R1..R136**。
 <!-- gen:policy-facts:end -->
 
 ## 1. 四层模型

@@ -138,7 +138,7 @@
       "R135": "## 18. 破坏性目录操作的目标归属（§13 的补充）",
       "R136": "1. **目标归属判定**：本条适用于静态识别的递归目录删除与目录移动源。会话锚定工作区是 `find_workspace(cwd)`；实现**必须**同时比较目标的词法规范路径与解析后路径，任一路径落在锚定工作区内时**必须**按该工作区守门，目录移动**必须**把源作为破坏性目标、目的地作为普通写目标分别判定。锚定工作区外的目标，如其最近工作区同时满足 `workspace_status == \"template\"` 且本机 `mode`（本机状态优先，回退 `bootstrap.python.mode`）缺失或为 `unconfigured`，**可以**只审计不拦；已接管工作区**必须**继续守门。该例外**不得**用于普通文件写、目录新增或改写、移动目的地、含通配符的目标，或目标不可静态确定的操作。PowerShell 变量目标只有在同一工具调用内能由字面量与**未在该命令中被改写**的环境变量求得单一绝对路径时才算静态确定；其余变量目标**必须**拒绝并要求给出可静态解析的目标。"
     },
-    "file_sha256": "d954fbf124ea6f5abbc35ce29af825da3a4b6318f6ec8b8dceb00c8b171cf727",
+    "file_sha256": "19ca1897fa7dee7ad21707f2224e09713584a9aa49349107e8165aaa87b02f16",
     "marked": 136
   },
   "LICENSE": {
@@ -173,12 +173,12 @@
   },
   "README.md": {
     "clauses": {},
-    "file_sha256": "3b656194e3f9eeb12333ea4f97d3376e5fd978efec86e6c894cdcc3111efdd74",
+    "file_sha256": "223d648c2e8970ece0f5bc3673f5cf070db390ba34776a294a3152531ae5060b",
     "marked": 0
   },
   "README_EN.md": {
     "clauses": {},
-    "file_sha256": "06aa332e62592861e651ca72a22223b2a68bf28d766b3bc8680e1965485325bc",
+    "file_sha256": "2138a03299236bad6bb4f81c6d890b93a146a2c444d372f1ee87fca5ac46ba2d",
     "marked": 0
   },
   "notes/rebuild_index.py": {
@@ -323,7 +323,7 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "6cfe92a81f62d89a2fc280750f38b3867b62f88d763489c6ae47db5e5c4f49c9",
+    "file_sha256": "73bdf59bf08ed724b862be52edf8e990f322ff17b69ad80194a85b548b45d2bb",
     "marked": 0
   },
   "docs/skills.md": {
@@ -403,7 +403,7 @@
   },
   ".workspace/releases.json": {
     "clauses": {},
-    "file_sha256": "dafb10a6db8903c41789099fa9b1364a4971be59da85491d26fc2e31a6245d5a",
+    "file_sha256": "2db95335060e1518bdfc05ed966036215a37b169b046e71f434216a5f6ef1134",
     "marked": 0
   },
   "tests/test_release.py": {

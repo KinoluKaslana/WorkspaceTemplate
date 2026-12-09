@@ -1,5 +1,5 @@
 {
-  "active_epoch": "3.8.6",
+  "active_epoch": "3.8.7",
   "epochs": [
     {
       "epoch": "3.8.5",
@@ -12,6 +12,12 @@
       "from_release": "3.8.6",
       "note": "承接 v3.8.6 正式发布，开启命名 epoch（R1@3.8.6 起步）",
       "started_at": "2026-12-08"
+    },
+    {
+      "epoch": "3.8.7",
+      "from_release": "3.8.7",
+      "note": "",
+      "started_at": "2026-12-09"
     }
   ],
   "rounds": [
