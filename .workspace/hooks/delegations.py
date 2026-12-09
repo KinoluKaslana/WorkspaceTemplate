@@ -178,14 +178,23 @@ def mint(ws: str | Path, parent_scope: str, child_scope: str, targets: list[str]
 
 
 def find_valid(ws: str | Path, child_scope: str, target: str, client: str = "hermes") -> dict | None:
-    """返回覆盖该目标的有效委托；不满足任一条件返回 None。"""
+    """返回覆盖该目标的有效委托；不满足任一条件返回 None。
+
+    账本是 append-only：`revoke()` 只追加一条同 `id` 的 revoked 副本，原 active 行仍在。
+    失效判定因此必须以 `id` 为单位——先从全账本收集 revoked id，扫描时整 id 跳过；
+    只看当前行的 `status` 会让倒序扫描跳过 revoked 副本后又命中同 id 的原 active 行。
+    """
     ws = Path(ws)
     tgt = os.path.realpath(target)
     fp = gate_fingerprint(ws)
     now = _now()
-    for row in reversed(_rows(ws)):
+    rows = _rows(ws)
+    revoked_ids = {row.get("id") for row in rows if row.get("status") == "revoked"}
+    for row in reversed(rows):
         if row.get("type") != "delegation-mint" or row.get("status") != "active":
             continue
+        if row.get("id") in revoked_ids:
+            continue  # 同 id 已撤销（原 active 行仅因 append-only 保留在账本里）
         if row.get("client") != client or row.get("child_scope") != child_scope:
             continue
         if tgt not in (row.get("targets") or []):
@@ -208,7 +217,7 @@ def revoke(ws: str | Path, delegation_id: str, reason: str = "user-revoked") -> 
             row["status"] = "revoked"
             row["revoked_at"] = _now()
             row["revoke_reason"] = reason
-            _append(ws, row)  # 追加式：以最新一条为准（读取时倒序取 active）
+            _append(ws, row)  # 追加式：不重写原 active 行；find_valid 按 id 跳过已撤销记录
             hit = True
     return hit
 

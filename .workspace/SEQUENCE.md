@@ -76,7 +76,7 @@ D8 修复：`mint→check→revoke→check` 在 revoke 后必须 invalid，不�
 
 - **commit** `null`
 
-- **review** `null`
+- **review** `{"kind": "seats", "notes": "R4/D8 三席 pass 必修 0：reviewer-1 临时替代 deepseek-v4-pro（原 gpt-6.2-sol 被 OpenAI 内容策略拦截，非 usage-limit；报告已声明，不是 gpt-6.2 结果）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；revoked id 整组跳过；d11 旧红/新绿；hooks 193、check_all 13/13、tests 695（1 skip）、anchor pass。", "verdict": "pass", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]}`
 
 **note**
 

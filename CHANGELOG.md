@@ -11,6 +11,8 @@
 
 **开发中（下一版）**：R3@3.8.6 D6 回归台账回写——`R35-C1`（工作区根 `policy_facts --check` 把 `sandbox-*` 模板副本当本仓文档）经 R39b（`30e6e2b`，`_transient_dir()` 跳过 `sandbox-*`/`backup-*`/`.venv*`/`node_modules`）修复，台账状态由 `open` 回写为 `fixed`；`tests/test_regression_ledger.py` 新增回归 pin（沙箱副本不判、真实文档判据不放松）。
 
+**开发中（下一版）**：R4@3.8.6 D8 修复——`delegations.revoke()` 保持 append-only（只追加同 `id` 的 revoked 副本），`find_valid()` 改为先从全账本收集 revoked id、扫描时整 id 跳过，修复单条 `mint → check → revoke → check` 仍命中旧 active 行的缺陷；撤销最新一条不扩大为全部失效（更早未撤销且仍满足条件的委托按“最新有效”语义继续有效）。`hooks-tests/test_delegation.py` 新增 d11 回归（CLI rc 与 stdout `{"valid": false}` 断言）。
+
 ## 3.8.6（2026-12-08）
 
 R1@3.8.5 合入：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath）；发布锚留痕。

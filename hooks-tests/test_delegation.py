@@ -10,6 +10,8 @@ D6 gate 修订变化 → 委托失效 → deny
 D7 父证据失效（父状态删除）→ deny
 D8 父无读证据时 mint → 拒绝
 D9 通配目标 → 拒绝
+D11（R4/D8）revoke 后同 id 的旧 active 不得复活；多委托撤销最新后，
+    更早一条未撤销且仍满足条件的委托继续有效（“最新有效”语义）
 
 运行：python3 -B hooks-tests/test_delegation.py
 """
@@ -133,6 +135,64 @@ class Delegation(unittest.TestCase):
             capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
         self.assertEqual(p.returncode, 1, p.stderr)
         self.assertEqual(p.stderr, "")
+        self.assertEqual(p.stdout, '{"valid": false}\n')
+
+    def cli(self, cmd, *extra):
+        """按真实命令边界跑 delegations.py（rc/stdout 是 D8 回归的判据）。"""
+        return subprocess.run(
+            [sys.executable, "-B", str(HOOKS / "delegations.py"), cmd,
+             "--workspace", str(self.ws), *extra],
+            capture_output=True, text=True, encoding="utf-8",
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, timeout=30)
+
+    def check_cli(self):
+        return self.cli("check", "--child", self.child, "--target", self.target, "--client", "cc")
+
+    def test_d11_revoke_invalidates_old_active(self):
+        """D8（R4）：`mint → check → revoke → check` 必须 invalid。
+
+        revoke() 保持 append-only：只追加同 id 的 revoked 副本，原 active 行仍在账本里。
+        因此 find_valid() 必须按 id 整组跳过已撤销记录，而不是只看当前行的 status；
+        同时不得把“撤销最新一条”扩大成“全部失效”——更早一条未撤销且仍满足条件的
+        委托按“最新有效”语义继续有效，且返回的必须是它而不是被撤销 id 的原 active 行。
+        """
+        self.mark_read(self.parent)
+        first = self.mint()
+
+        p = self.check_cli()
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout)["id"], first["id"])
+
+        pr = self.cli("revoke", "--id", first["id"])
+        self.assertEqual(pr.returncode, 0, pr.stderr)
+        self.assertEqual(json.loads(pr.stdout), {"revoked": True})
+
+        p = self.check_cli()
+        self.assertEqual(p.returncode, 1, p.stderr)
+        self.assertEqual(json.loads(p.stdout), {"valid": False})
+        self.assertEqual(p.stdout, '{"valid": false}\n')
+        self.assertIsNone(dg.find_valid(str(self.ws), self.child, self.target, "cc"))
+
+        # 多委托：撤销最新一条后，更早一条未被 revoke 的委托仍满足全部条件 → 仍 valid。
+        # 两次都走 CLI（不同进程 → 不同 mint id），避免同进程同秒 id 相撞干扰断言。
+        pe = self.cli("mint", "--parent", self.parent, "--child", self.child,
+                      "--target", self.target, "--client", "cc")
+        self.assertEqual(pe.returncode, 0, pe.stderr)
+        earlier = json.loads(pe.stdout)
+        pm = self.cli("mint", "--parent", self.parent, "--child", self.child,
+                      "--target", self.target, "--client", "cc")
+        self.assertEqual(pm.returncode, 0, pm.stderr)
+        latest = json.loads(pm.stdout)
+        self.assertNotEqual(earlier["id"], latest["id"])
+
+        self.assertTrue(dg.revoke(str(self.ws), latest["id"]))
+        p = self.check_cli()
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout)["id"], earlier["id"])
+
+        self.assertTrue(dg.revoke(str(self.ws), earlier["id"]))
+        p = self.check_cli()
+        self.assertEqual(p.returncode, 1, p.stderr)
         self.assertEqual(p.stdout, '{"valid": false}\n')
 
 

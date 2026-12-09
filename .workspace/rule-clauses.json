@@ -553,7 +553,7 @@
   },
   ".workspace/hooks/delegations.py": {
     "clauses": {},
-    "file_sha256": "5a13024f4a2d323f565dd8047fc259a94b562ad5dc781d871e4f9d675c8054c8",
+    "file_sha256": "4d7dff201564b1897efe3eabd7f75a5530be604db6bd6f2ef1931ea77395e43a",
     "marked": 0
   },
   ".codex/hooks.json": {
