@@ -2133,8 +2133,12 @@ class DocsConsistency(unittest.TestCase):
         bad = [f for f in mod.TEMPLATE_FILES if f.startswith(".github/")]
         self.assertEqual(bad, [], f".github/ 不应进模板层清单：{bad}")
         if _is_template_repo() == "template":
-            self.assertTrue((ROOT / ".github" / "scripts" / "release_anchor.py").is_file(),
-                            "模板仓仍需要该脚本（CI 用），只是不下发")
+            self.assertIn("scripts/release_anchor.py", mod.TEMPLATE_FILES,
+                          "发布锚被 release.py --tag 使用，必须随模板分发")
+            self.assertTrue((ROOT / "scripts" / "release_anchor.py").is_file())
+            source = osnorm.read_text(ROOT / "scripts" / "release.py", bom=False, newline="preserve")
+            self.assertIn("scripts/release_anchor.py", source)
+            self.assertNotIn(".github/scripts/release_anchor.py", source)
 
     def test_d10_shields_badges_are_well_formed(self):
         """shields 静态徽章是 `/badge/<label>-<message>-<color>`。

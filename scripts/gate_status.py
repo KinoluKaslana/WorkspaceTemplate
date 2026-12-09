@@ -296,7 +296,7 @@ def main(argv: list[str]) -> int:
             print(f"迁移失败：{exc}", file=sys.stderr)
             return 2
         if args.json:
-            print(json.dumps(result, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps(result, ensure_ascii=False) + "\n")
         else:
             print("已删除 bootstrap.gate" if result["migrated"] else "没有 bootstrap.gate")
             if result["snapshot"]:
@@ -332,7 +332,7 @@ def main(argv: list[str]) -> int:
     }
 
     if args.json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        osnorm.emit_stdout(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     else:
         print(f"工作区：{ws}")
         for c in CLIENTS:

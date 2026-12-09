@@ -68,6 +68,7 @@ TEMPLATE_FILES = [
     "scripts/inspect_skills.py",
     "scripts/mark_rules.py",
     "scripts/verify_rules.py",
+    "scripts/release_anchor.py",
     ".workspace/skills/template-update/SKILL.md",
     ".workspace/skills/template-update/check_template.py",
     ".workspace/skills/workspace-init/SKILL.md",
@@ -398,7 +399,7 @@ def main() -> int:
     report = {"clean": not findings, "findings": findings, "info": info, "checked_files": list(registry), "workspace": str(ws)}
     if template_meta:
         report["template_anchor"] = template_meta
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    osnorm.emit_stdout(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     if args.json:
         osnorm.write_text(Path(args.json), json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                           newline="preserve")

@@ -78,7 +78,7 @@ def evaluate(mode: str, top: int) -> tuple[list[dict], int]:
 
 
 def _stale() -> int:
-    print(json.dumps({"error": "stale", "hint": "先跑 scripts/docs_index.py build"}, ensure_ascii=False))
+    osnorm.emit_stdout(json.dumps({"error": "stale", "hint": "先跑 scripts/docs_index.py build"}, ensure_ascii=False) + "\n")
     return 2
 
 
@@ -104,7 +104,7 @@ def main(argv: list[str]) -> int:
         return int(exc.code or 2)
 
     if a.json:
-        print(json.dumps(report if len(modes) > 1 else report[modes[0]], ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps(report if len(modes) > 1 else report[modes[0]], ensure_ascii=False) + "\n")
     else:
         for mode in modes:
             r = report[mode]

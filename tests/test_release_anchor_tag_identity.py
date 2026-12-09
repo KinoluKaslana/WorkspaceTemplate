@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import osnorm  # noqa: E402
 
 SRC = Path(__file__).resolve().parent.parent
-SCRIPT = SRC / ".github" / "scripts" / "release_anchor.py"
+SCRIPT = SRC / "scripts" / "release_anchor.py"
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:

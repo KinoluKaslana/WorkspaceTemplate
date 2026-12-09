@@ -107,16 +107,16 @@ def main(argv: list[str]) -> int:
     if a.restore:
         snaps = sorted(glob.glob(str(ROOT / "docs" / ".aliases.bak.*.json")))
         if not snaps:
-            print(json.dumps({"error": "no-snapshot"}, ensure_ascii=False))
+            osnorm.emit_stdout(json.dumps({"error": "no-snapshot"}, ensure_ascii=False) + "\n")
             return 1
         src = Path(snaps[-1])
         shutil.copyfile(src, ALIASES)
-        print(json.dumps({"restored_from": src.name, "sha256": hashlib.sha256(ALIASES.read_bytes()).hexdigest()},
-                         ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"restored_from": src.name, "sha256": hashlib.sha256(ALIASES.read_bytes()).hexdigest()},
+                         ensure_ascii=False) + "\n")
         return 0
 
     if not INDEX.is_file():
-        print(json.dumps({"error": "index-missing"}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"error": "index-missing"}, ensure_ascii=False) + "\n")
         return 2
     idx = json.loads(osnorm.read_text(INDEX))
     heads = {(s["path"], s["heading"]) for s in idx["sections"]}
@@ -148,7 +148,7 @@ def main(argv: list[str]) -> int:
     minimum = a.min if a.min is not None else max(1, -(-total_cases * 9 // 10))   # 默认 90% 向下取整
     hit, miss, err = hit_stats(a.top)
     if err == "stale":
-        print(json.dumps({"error": "stale", "hint": "先跑 build"}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"error": "stale", "hint": "先跑 build"}, ensure_ascii=False) + "\n")
         return 2
 
     # 留一验证：逐条禁用后仍达标 → 冗余
@@ -176,7 +176,7 @@ def main(argv: list[str]) -> int:
            "probe_only_debt": probe_only, "redundant": redundant,
            "miss": miss, "ok": ok, "strict": a.strict}
     if a.json:
-        print(json.dumps(out, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps(out, ensure_ascii=False) + "\n")
     else:
         print(f"别名 {len(aliases)}/{CAP}；命中 {hit}/{total_cases}（阈值 {minimum}）")
         for d in dead:

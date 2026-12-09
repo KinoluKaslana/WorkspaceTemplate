@@ -88,7 +88,7 @@ def main(argv):
                 findings.append({"code": "E3", "message": f"{name} 与重建结果不一致（被手改或索引过期）"})
 
     if a.json:
-        print(json.dumps({"findings": findings}, ensure_ascii=False))
+        osnorm.emit_stdout(json.dumps({"findings": findings}, ensure_ascii=False) + "\n")
     else:
         for f in findings:
             print(f"{f['code']} {f['message']}")

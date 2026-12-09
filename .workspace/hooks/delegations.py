@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,29 @@ DEFAULT_TTL = 1800
 def _osn(ws: str | Path | None = None) -> Any:
     """经装载器取 osnorm（**禁止裸 import**）。"""
     return _osnorm_loader.load(ws)
+
+
+def _emit_json(payload: dict, *, pretty: bool = False, ws=None) -> None:
+    """advisory JSON 的唯一出口：优先 osnorm.emit_stdout；装载器不可用时退回 ASCII 字节写。
+
+    `check` 的否定结果（无委托账本 → valid:false）在 loader 不可用时也必须保留，
+    不能因为输出侧装载失败把已判定的否定结果变成 traceback。
+    正常路径（loader 可用）输出与旧 `print(json.dumps(..., ensure_ascii=False))` 逐字相同。
+    """
+    text = json.dumps(payload, ensure_ascii=False, indent=2 if pretty else None) + "\n"
+    try:
+        _osn(ws).emit_stdout(text)
+        return
+    except Exception:  # noqa: BLE001 - loader 任何失败都走 ASCII fallback，否定结果不得丢
+        pass
+    ascii_text = json.dumps(payload, ensure_ascii=True, indent=2 if pretty else None) + "\n"
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is not None:
+        buffer.write(ascii_text.encode("ascii"))
+        buffer.flush()
+    else:
+        sys.stdout.write(ascii_text)
+        sys.stdout.flush()
 
 
 def _state_dir(ws: str | Path) -> Path:
@@ -154,14 +178,23 @@ def mint(ws: str | Path, parent_scope: str, child_scope: str, targets: list[str]
 
 
 def find_valid(ws: str | Path, child_scope: str, target: str, client: str = "hermes") -> dict | None:
-    """返回覆盖该目标的有效委托；不满足任一条件返回 None。"""
+    """返回覆盖该目标的有效委托；不满足任一条件返回 None。
+
+    账本是 append-only：`revoke()` 只追加一条同 `id` 的 revoked 副本，原 active 行仍在。
+    失效判定因此必须以 `id` 为单位——先从全账本收集 revoked id，扫描时整 id 跳过；
+    只看当前行的 `status` 会让倒序扫描跳过 revoked 副本后又命中同 id 的原 active 行。
+    """
     ws = Path(ws)
     tgt = os.path.realpath(target)
     fp = gate_fingerprint(ws)
     now = _now()
-    for row in reversed(_rows(ws)):
+    rows = _rows(ws)
+    revoked_ids = {row.get("id") for row in rows if row.get("status") == "revoked"}
+    for row in reversed(rows):
         if row.get("type") != "delegation-mint" or row.get("status") != "active":
             continue
+        if row.get("id") in revoked_ids:
+            continue  # 同 id 已撤销（原 active 行仅因 append-only 保留在账本里）
         if row.get("client") != client or row.get("child_scope") != child_scope:
             continue
         if tgt not in (row.get("targets") or []):
@@ -184,7 +217,7 @@ def revoke(ws: str | Path, delegation_id: str, reason: str = "user-revoked") -> 
             row["status"] = "revoked"
             row["revoked_at"] = _now()
             row["revoke_reason"] = reason
-            _append(ws, row)  # 追加式：以最新一条为准（读取时倒序取 active）
+            _append(ws, row)  # 追加式：不重写原 active 行；find_valid 按 id 跳过已撤销记录
             hit = True
     return hit
 
@@ -215,11 +248,16 @@ def main() -> int:
     a = ap.parse_args()
     if a.cmd == "mint":
         row = mint(a.workspace, a.parent, a.child, a.target, a.client, a.ttl, a.ref)
-        print(json.dumps(row, ensure_ascii=False))
+        _emit_json(row, ws=a.workspace)
         return 0
     if a.cmd == "check":
-        row = find_valid(a.workspace, a.child, a.target, a.client)
-        print(json.dumps(row or {"valid": False}, ensure_ascii=False))
+        # 证据读取本身失败（loader 不可用/账本损坏）也必须保留“未授权”的否定结果；
+        # 不得让异常变成 traceback 或把否定结果变成空输出。
+        try:
+            row = find_valid(a.workspace, a.child, a.target, a.client)
+        except Exception:
+            row = None
+        _emit_json(row or {"valid": False}, ws=a.workspace)
         return 0 if row else 1
     if a.cmd == "revoke":
         ok = revoke(a.workspace, a.id)

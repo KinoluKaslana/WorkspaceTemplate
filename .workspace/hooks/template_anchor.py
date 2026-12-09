@@ -49,10 +49,21 @@ def _osn(ws_root: str | None = None) -> Any:
 
 
 def _emit(result: dict, pretty: bool) -> None:
-    if pretty:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+    """advisory JSON 的唯一出口：优先 osnorm.emit_stdout；装载器不可用时退回 ASCII 字节写。"""
+    text = json.dumps(result, ensure_ascii=False, indent=2 if pretty else None) + "\n"
+    try:
+        _osn().emit_stdout(text)
+        return
+    except _osnorm_loader.OsnormUnavailable:
+        pass
+    ascii_text = json.dumps(result, ensure_ascii=True, indent=2 if pretty else None) + "\n"
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is not None:
+        buffer.write(ascii_text.encode("ascii"))
+        buffer.flush()
     else:
-        print(json.dumps(result, ensure_ascii=False))
+        sys.stdout.write(ascii_text)
+        sys.stdout.flush()
 
 
 def main(argv: list[str] | None = None) -> int:
