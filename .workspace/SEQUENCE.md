@@ -43,46 +43,9 @@ rounds: 21
 | 3.8.6 | 2 | landed | 2.3.8.6 | 2 | 3.8.6 | D4：把 23 处 advisory 输出（`ensure_ascii=False`）收敛到 `emit_stdout`；hook.py 已做，其余按审计清单后续。 | ["D4"] | [1] | 23 处清单逐项收敛或豁免留痕；输出编码与管道语义测试全绿；check_all/tests 通过。 | 输出编码在 Windows/管道场景可能变化；需保持 UTF-8 管道语义与现有测试。 | c6a60e6898380896943f5f3f473ad17ef52d1ea6 | {"kind": "seats", "notes": "R2/D4 三轮复核 0 必修：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；M1 CHANGELOG 发布锚、M2 delegations 负结果 fallback、M3 测试夹具假绿均关闭；83 处/23 文件；GPT-SOL-6 附注既有 delegations mint→check→revoke→check 旧 active bug（dev 同缺陷，非 D4）。", "verdict": "pass-with-notes", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R2@3.8.6（dev 2.3.8.6）：D4 advisory 输出收敛。 |
 | 3.8.6 | 3 | landed | 3.3.8.6 | 3 | 3.8.6 | D6：回写 R35 台账状态（R39b 已修，台账仍标 open）。 | ["D6"] | [2] | 台账条目状态与 R39b 修复事实一致；WORKLIST/索引无漂移；check_all 通过。 | 只改台账/索引类文件，避免改动历史冻结锚。 | 23a62a387e4d4e5a6a6f41b9a03e25b725f568da | {"kind": "seats", "notes": "R3/D6 三席复核 0 必修：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；R35-C1 台账 open→fixed（R39b 30e6e2b），append-only 保留原 open 子串；新增回归 pin 旧实现红/当前绿；695 tests/192 hooks、check_all 13/13、anchor pass。", "verdict": "pass-with-notes", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R3@3.8.6（dev 3.3.8.6）：D6 台账状态回写。 |
 | 3.8.6 | 4 | landed | 4.3.8.6 | 4 | 3.8.6 | D8：delegations `mint → check → revoke → check` 旧 active（既有缺陷）——修复 `find_valid` 倒序跳过 revoked 后接受更早 active，补 revoke 后 invalid 回归。 | ["D8"] | [3] | D8 修复：`mint→check→revoke→check` 在 revoke 后必须 invalid，不得接受更早 active；补回归；check_all/tests 通过。 | 改动 delegations 查找逻辑；保持 mint/check/revoke 语义与历史冻结锚。 | fa8ff3a367827a2ebc15e8b06f264955622daaf1 | {"kind": "seats", "notes": "R4/D8 三席 pass 必修 0：reviewer-1 临时替代 deepseek-v4-pro（原 gpt-6.2-sol 被 OpenAI 内容策略拦截，非 usage-limit；报告已声明，不是 gpt-6.2 结果）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；revoked id 整组跳过；d11 旧红/新绿；hooks 193、check_all 13/13、tests 695（1 skip）、anchor pass。", "verdict": "pass", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R4@3.8.6（dev 4.3.8.6）：D8 delegations revoke 后旧 active 修复。 |
+| 3.8.7 | 1 | landed | 1.3.8.7 | 1 | 3.8.7 | D7 前置：dsh 长会话 gate 存活证据修复。`apply` 只证明插件加载；新增 `alive` 存活事件，`gate_status` 以 `apply` + `alive` + 账本三证判定；修 R114/docs 与 `TEMPLATE_FILES` 注册表。 | ["D7"] | [] | `gate_status --require dsh` 在旧 apply + 新 alive + 新账本时 active；只有 alive 无 apply 时 inactive；旧插件无 alive 时保持 apply TTL 兼容；`tests.test_gate_status` 全绿；`node --check plugin.js`；R114/docs 措辞同步；`check_all --check` 13/13。 | 改 gate 证据口径；必须保留 apply 的「加载过」语义，不能用 alive 伪造加载；R114 与 docs 必须同批改。 | 8f0335c43a0a94ae173d1734ef061343bb7cf0b0 | {"kind": "seats", "notes": "R1 v3 三席：reviewer-1 pass-with-notes / reviewer-2 pass / reviewer-3 pass-with-notes，均 0 必修；v1 MF-1/MF-2、v2 并发多实例均已闭环；37 tests、5 dsh_wiring、check_all 13/13。", "verdict": "pass-with-notes", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | D7 前置；独立回退。若用户要求压缩，可并入 R2；独立轮便于定位 gate 证据回归。 |
 
 ## 2. 计划（planned）
-
-### R1@3.8.7 · `1.3.8.7`
-
-- **epoch** `"3.8.7"`
-
-- **round** `1`
-
-- **status** `"planned"`
-
-- **version** `"1.3.8.7"`
-
-- **dev_seq** `1`
-
-- **policy_version** `"3.8.7"`
-
-**scope**
-
-D7 前置：dsh 长会话 gate 存活证据修复。`apply` 只证明插件加载；新增 `alive` 存活事件，`gate_status` 以 `apply` + `alive` + 账本三证判定；修 R114/docs 与 `TEMPLATE_FILES` 注册表。
-
-- **worklist_refs** `["D7"]`
-
-- **depends_on** `[]`
-
-**criteria**
-
-`gate_status --require dsh` 在旧 apply + 新 alive + 新账本时 active；只有 alive 无 apply 时 inactive；旧插件无 alive 时保持 apply TTL 兼容；`tests.test_gate_status` 全绿；`node --check plugin.js`；R114/docs 措辞同步；`check_all --check` 13/13。
-
-**risk**
-
-改 gate 证据口径；必须保留 apply 的「加载过」语义，不能用 alive 伪造加载；R114 与 docs 必须同批改。
-
-- **commit** `null`
-
-- **review** `{"kind": "seats", "notes": "R1 v3 三席：reviewer-1 pass-with-notes / reviewer-2 pass / reviewer-3 pass-with-notes，均 0 必修；v1 MF-1/MF-2、v2 并发多实例均已闭环；37 tests、5 dsh_wiring、check_all 13/13。", "verdict": "pass-with-notes", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]}`
-
-**note**
-
-D7 前置；独立回退。若用户要求压缩，可并入 R2；独立轮便于定位 gate 证据回归。
 
 ### R2@3.8.7 · `2.3.8.7`
 

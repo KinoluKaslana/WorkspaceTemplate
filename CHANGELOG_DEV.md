@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 1.3.8.7（2026-12-09，R1@3.8.7）
+
+R1@3.8.7：dsh gate 存活证据修复——alive 心跳（分钟级节流）、gate_status 全日志扫 apply + PID 归因 + 多实例任一新鲜即 active；R114/docs 同步；三席 v3 pass，0 必修；tests 37/hooks 193/check_all 13/13。
+
 ## 4.3.8.6（2026-12-09，R4@3.8.6）
 
 R4@3.8.6 D8：find_valid 按 revoked id 整组跳过；单条 revoke 后 invalid、多委托最新有效；d11 回归；CHANGELOG/rule-clauses 同步；三席 pass 必修 0（reviewer-1 临时 deepseek-v4-pro 替代）。
@@ -180,6 +184,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R1@3.8.7
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-09"`
+
+- **dev_seq** `1`
+
+- **epoch** `"3.8.7"`
+
+- **files_sha256** `null`
+
+- **iterations** `1`
+
+- **iterations_sha256** `"7b36eec5ba53ed62ca2454cc15b830c98f32579a6fac170b264c25cc47f51888"`
+
+- **policy_version** `"3.8.7"`
+
+- **round** `1`
+
+- **tag** `null`
+
+- **version** `"1.3.8.7"`
+
+- **version_rule** `"per-release"`
 
 ### R4@3.8.6
 

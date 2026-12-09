@@ -217,5 +217,19 @@
     "tag": null,
     "version": "4.3.8.6",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-09",
+    "dev_seq": 1,
+    "epoch": "3.8.7",
+    "iterations": 1,
+    "iterations_sha256": "7b36eec5ba53ed62ca2454cc15b830c98f32579a6fac170b264c25cc47f51888",
+    "policy_version": "3.8.7",
+    "round": 1,
+    "summary": "R1@3.8.7：dsh gate 存活证据修复——alive 心跳（分钟级节流）、gate_status 全日志扫 apply + PID 归因 + 多实例任一新鲜即 active；R114/docs 同步；三席 v3 pass，0 必修；tests 37/hooks 193/check_all 13/13。",
+    "tag": null,
+    "version": "1.3.8.7",
+    "version_rule": "per-release"
   }
 ]
