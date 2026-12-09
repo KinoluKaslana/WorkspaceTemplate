@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 3.3.8.6（2026-12-09，R3@3.8.6）
+
+R3@3.8.6 D6：R35-C1 台账 open→fixed（R39b 30e6e2b，append-only 保留原 open）；新增回归 pin（旧实现红/当前绿）；CHANGELOG/rule-clauses 同步；三席 pass-with-notes/pass 必修 0。
+
 ## 2.3.8.6（2026-12-09，R2@3.8.6）
 
 R2@3.8.6 D4：83 处 advisory stdout 收敛到 osnorm.emit_stdout（23 文件）；CHANGELOG 留痕、delegations check ASCII fallback、测试夹具私有树隔离；三席三轮 pass-with-notes/ pass 必修 0。
@@ -172,6 +176,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R3@3.8.6
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-09"`
+
+- **dev_seq** `3`
+
+- **epoch** `"3.8.6"`
+
+- **files_sha256** `null`
+
+- **iterations** `1`
+
+- **iterations_sha256** `"d2e8f5540377fa78700be509927bc830cf0ca23d518a0cf3ac3bc2f1678c59aa"`
+
+- **policy_version** `"3.8.6"`
+
+- **round** `3`
+
+- **tag** `null`
+
+- **version** `"3.3.8.6"`
+
+- **version_rule** `"per-release"`
 
 ### R2@3.8.6
 

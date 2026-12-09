@@ -189,5 +189,19 @@
     "tag": null,
     "version": "2.3.8.6",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-09",
+    "dev_seq": 3,
+    "epoch": "3.8.6",
+    "iterations": 1,
+    "iterations_sha256": "d2e8f5540377fa78700be509927bc830cf0ca23d518a0cf3ac3bc2f1678c59aa",
+    "policy_version": "3.8.6",
+    "round": 3,
+    "summary": "R3@3.8.6 D6：R35-C1 台账 open→fixed（R39b 30e6e2b，append-only 保留原 open）；新增回归 pin（旧实现红/当前绿）；CHANGELOG/rule-clauses 同步；三席 pass-with-notes/pass 必修 0。",
+    "tag": null,
+    "version": "3.3.8.6",
+    "version_rule": "per-release"
   }
 ]

@@ -422,7 +422,7 @@
       ]
     },
     {
-      "commit": null,
+      "commit": "23a62a387e4d4e5a6a6f41b9a03e25b725f568da",
       "criteria": "台账条目状态与 R39b 修复事实一致；WORKLIST/索引无漂移；check_all 通过。",
       "depends_on": [
         2
@@ -445,7 +445,7 @@
       "risk": "只改台账/索引类文件，避免改动历史冻结锚。",
       "round": 3,
       "scope": "D6：回写 R35 台账状态（R39b 已修，台账仍标 open）。",
-      "status": "planned",
+      "status": "landed",
       "version": "3.3.8.6",
       "worklist_refs": [
         "D6"
