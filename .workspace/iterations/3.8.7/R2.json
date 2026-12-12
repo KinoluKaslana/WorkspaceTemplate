@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "round": 2,
+  "epoch": "3.8.7",
+  "context": "R2@3.8.7（dev 2.3.8.7）：D7.1 机械认证与入口，认证-only；用户 2026-12-12 批准 B-OPS-GATE，`--migrate-init` 整条移交 R4/R5。",
+  "attempts": [
+    {
+      "it": 1,
+      "date": "2026-12-12",
+      "title": "R2c v4 认证-only 收口：core certifier、record-git、pyenv、coach B、status-only 待迁移",
+      "trigger": "用户批准 B-OPS-GATE：R2 只留认证、R3 过渡政策、R4 迁移引擎、R5 实迁+收尾；R2c v1→v4 逐轮关闭三席必修。",
+      "changes": "保留 `--check-initialized`/`--require-initialized`、`--record-git`、pyenv 非 git 激活、四端 init coach B、NEXT_ACTIONS 注册表/文档；删除整条 `--migrate-init`/apply/rollback 与事务代码/测试；S8 改 status-only `runtime_migration_pending`。v2–v4 收口 UUID、根载体、MCP 类型/空白、Git 段形状、Coach status-only/LRU、载体权限/身份传播、半提交 MCP 校验。",
+      "falsification": "三席对 C1–C6、N1–N3、V2-1/V2-2、V4-1–V4-3 逐项独立复现：UUID 尾 LF、`.local`/v1 文件/链接/000/0100、Git null/缺失/数组/字符串、MCP 非字符串/空白、派生模板 origin 未决、Coach status-only/时钟回拨 LRU、半提交恢复空白 MCP；修复后均转正，负例仍按预期 fail-closed。",
+      "conclusion": "三席 v4：reviewer-1 pass / reviewer-2 pass / reviewer-3 pass-with-notes，必修均 0；R2c v4 通过。临时模型 fallback 已披露：reviewer-1 Claude Opus 5.5、reviewer-2 DeepSeek-V4-Pro；固定 seats.json 未改。",
+      "remaining": "写 `2.3.8.7` 账本、CHANGELOG_DEV 与 release verify；R3/R4/R5 后续。",
+      "evidence": [
+        "candidate 149303a6e3fcd366ebdeca0e1c810221132f083a / tree ae249cd190f531e6230e210143b296c67d9fff34",
+        "product commit ffe5a0d304b7cca513c56830a00ea2e251abb449 / tree ae249cd190f531e6230e210143b296c67d9fff34",
+        "patch SHA-256 470672224cc83cc4184107aa192e4e8be9e2ccfe834d4d10e3ee6996529d751a",
+        "init 96/96; preflight+pyenv 63/63; template_status 12/12; gate+dsh 42/42",
+        "check_all --check 13/13; --full 15/15; discover 812 tests OK (1 skip)",
+        "clause_lint 0/0/136; verify_rules clean; docs/node/skill_audit green",
+        "review-reviewer-1-r2c-v4.md pass/0; review-reviewer-2-r2c-v4.md pass/0; review-reviewer-3-r2c-v4.md pass-with-notes/0",
+        "AGGREGATION-R2C.md AGG_VERDICT=pass MUST_FIX=0"
+      ],
+      "context": "候选 sandbox-261209/r2-fixer-1 分支 fix/r2-cert-only-261212 @ 149303a6e3fcd366ebdeca0e1c810221132f083a，tree ae249cd190f531e6230e210143b296c67d9fff34；patch fixer-1-r2c-v4.patch。"
+    }
+  ]
+}

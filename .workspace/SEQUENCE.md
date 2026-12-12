@@ -22,7 +22,7 @@ epochs: 3
 
 ## 1. 已落地（landed）
 
-rounds: 21
+rounds: 22
 
 | epoch | round | status | version | dev_seq | policy_version | scope | worklist_refs | depends_on | criteria | risk | commit | review | note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -44,46 +44,9 @@ rounds: 21
 | 3.8.6 | 3 | landed | 3.3.8.6 | 3 | 3.8.6 | D6：回写 R35 台账状态（R39b 已修，台账仍标 open）。 | ["D6"] | [2] | 台账条目状态与 R39b 修复事实一致；WORKLIST/索引无漂移；check_all 通过。 | 只改台账/索引类文件，避免改动历史冻结锚。 | 23a62a387e4d4e5a6a6f41b9a03e25b725f568da | {"kind": "seats", "notes": "R3/D6 三席复核 0 必修：SOL（gpt-6.2-sol）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；R35-C1 台账 open→fixed（R39b 30e6e2b），append-only 保留原 open 子串；新增回归 pin 旧实现红/当前绿；695 tests/192 hooks、check_all 13/13、anchor pass。", "verdict": "pass-with-notes", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R3@3.8.6（dev 3.3.8.6）：D6 台账状态回写。 |
 | 3.8.6 | 4 | landed | 4.3.8.6 | 4 | 3.8.6 | D8：delegations `mint → check → revoke → check` 旧 active（既有缺陷）——修复 `find_valid` 倒序跳过 revoked 后接受更早 active，补 revoke 后 invalid 回归。 | ["D8"] | [3] | D8 修复：`mint→check→revoke→check` 在 revoke 后必须 invalid，不得接受更早 active；补回归；check_all/tests 通过。 | 改动 delegations 查找逻辑；保持 mint/check/revoke 语义与历史冻结锚。 | fa8ff3a367827a2ebc15e8b06f264955622daaf1 | {"kind": "seats", "notes": "R4/D8 三席 pass 必修 0：reviewer-1 临时替代 deepseek-v4-pro（原 gpt-6.2-sol 被 OpenAI 内容策略拦截，非 usage-limit；报告已声明，不是 gpt-6.2 结果）/ GPT-SOL-6（gpt-6.1-sol）/ PRO（deepseek-flash）；revoked id 整组跳过；d11 旧红/新绿；hooks 193、check_all 13/13、tests 695（1 skip）、anchor pass。", "verdict": "pass", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | R4@3.8.6（dev 4.3.8.6）：D8 delegations revoke 后旧 active 修复。 |
 | 3.8.7 | 1 | landed | 1.3.8.7 | 1 | 3.8.7 | D7 前置：dsh 长会话 gate 存活证据修复。`apply` 只证明插件加载；新增 `alive` 存活事件，`gate_status` 以 `apply` + `alive` + 账本三证判定；修 R114/docs 与 `TEMPLATE_FILES` 注册表。 | ["D7"] | [] | `gate_status --require dsh` 在旧 apply + 新 alive + 新账本时 active；只有 alive 无 apply 时 inactive；旧插件无 alive 时保持 apply TTL 兼容；`tests.test_gate_status` 全绿；`node --check plugin.js`；R114/docs 措辞同步；`check_all --check` 13/13。 | 改 gate 证据口径；必须保留 apply 的「加载过」语义，不能用 alive 伪造加载；R114 与 docs 必须同批改。 | 8f0335c43a0a94ae173d1734ef061343bb7cf0b0 | {"kind": "seats", "notes": "R1 v3 三席：reviewer-1 pass-with-notes / reviewer-2 pass / reviewer-3 pass-with-notes，均 0 必修；v1 MF-1/MF-2、v2 并发多实例均已闭环；37 tests、5 dsh_wiring、check_all 13/13。", "verdict": "pass-with-notes", "verified_at": "2026-12-09", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | D7 前置；独立回退。若用户要求压缩，可并入 R2；独立轮便于定位 gate 证据回归。 |
+| 3.8.7 | 2 | landed | 2.3.8.7 | 2 | 3.8.7 | D7.1 机械认证与机械入口（认证-only）：`workspace_preflight --check-initialized`（A 极性 0/3/1）、`--record-git`、`--require-initialized`；修 preflight 读取缺陷与 pyenv 非 git 激活；CC/Codex/Hermes init coach；dsh post-execute `additionalContexts` init coach（feature flag）；测试与真实树矩阵。R2a 核心认证、R2b coach/actions、R2c 精简冻结为内部阶段；**不包含 `--migrate-init`**，整条迁移 CLI/事务移 R4/R5。 | ["D7"] | [1] | 1A 三态与 JSON state 路由；13 类 fail-closed；主工作区 S7 grandfather=true；旧 mcp S8 uninitialized + 缺本机绑定诊断/待 R4 迁移动作，不执行 `--migrate-init apply`；沙箱 S5 test-copy；CC/Codex/Hermes context 注入；dsh post-execute additionalContexts（旗标关闭时 no-op）；`tests.test_init_certification` + `tests.test_workspace_preflight` + `tests.test_pyenv_init` 全绿；`check_all --check` 13/13；R2c 冻结候选后三席各一份报告。 | 认证假阳性/假阴性；hook 注入跨 harness 差异；dsh 无 pre-prompt 注入；S8 动作/文档不得残留可执行迁移入口；R2 不做迁移写盘。feature flag 默认关闭避免调用未实现参数。 | ffe5a0d304b7cca513c56830a00ea2e251abb449 | {"kind": "seats", "notes": "reviewer-1 pass/0（临时 Claude Opus 5.5，固定 gpt 额度保护）；reviewer-2 pass/0（临时 DeepSeek-V4-Pro，固定 agy 不可用）；reviewer-3 pass-with-notes/0（deepseek-flash）；AGGREGATION-R2C pass/0；seats.json 未改。", "verdict": "pass-with-notes", "verified_at": "2026-12-12", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | D7.1：认证先行，不碰政策正文；R2a/R2b/R2c 为内部工作阶段，最终 R2c 一次三席签核。2026-12-12 用户裁决：R2 只留认证；`--migrate-init` 整条移交 R4/R5，S8 动作不指向可执行 apply。 |
 
 ## 2. 计划（planned）
-
-### R2@3.8.7 · `2.3.8.7`
-
-- **epoch** `"3.8.7"`
-
-- **round** `2`
-
-- **status** `"planned"`
-
-- **version** `"2.3.8.7"`
-
-- **dev_seq** `2`
-
-- **policy_version** `"3.8.7"`
-
-**scope**
-
-D7.1 机械认证与机械入口：`workspace_preflight --check-initialized`（A 极性 0/3/1）、`--record-git`、`--migrate-init`、`--require-initialized`；修 preflight 4 处读取缺陷与 pyenv 非 git 激活；CC/Codex/Hermes init coach；dsh post-execute `additionalContexts` init coach（feature flag）；测试与真实树矩阵。
-
-- **worklist_refs** `["D7"]`
-
-- **depends_on** `[1]`
-
-**criteria**
-
-1A 三态与 JSON state 路由；13 类 fail-closed；主工作区 S7 grandfather=true；旧 mcp S8 uninitialized + 一次迁移；沙箱 S5 test-copy；CC/Codex/Hermes context 注入；dsh post-execute additionalContexts（旗标关闭时 no-op）；`tests.test_init_certification` + `tests.test_workspace_preflight` + `tests.test_pyenv_init` 全绿；`check_all --check` 13/13。
-
-**risk**
-
-认证假阳性/假阴性；hook 注入跨 harness 差异；dsh 无 pre-prompt 注入；`--migrate-init` 写盘需用户同意；feature flag 默认关闭避免调用未实现参数。
-
-- **commit** `null`
-
-- **review** `null`
-
-**note**
-
-D7.1：认证先行，不碰政策正文；`--migrate-init` 默认 dry-run。
 
 ### R3@3.8.7 · `3.3.8.7`
 
@@ -101,7 +64,7 @@ D7.1：认证先行，不碰政策正文；`--migrate-init` 默认 dry-run。
 
 **scope**
 
-D7.2 政策精简与单一事实源：落盘 §0/§0.1/§0.2/§0.3/§16 合并稿（保留 R1..R136 与行尾 marker，净减约 31% 字节）；`clauses.meta.json` 增 `certified_by`/`sunk_to`；`clause_lint` E14；`workspace-init`/`git-init`/`legacy-workspace-upgrade` 口径对齐；清 4 处 `§0.4`；§0 写 hook 注入 + 手动 fallback。
+D7.2 政策精简与单一事实源：落盘 §0/§0.1/§0.2/§0.3/§16 合并稿（保留 R1..R136 与行尾 marker，净减约 31% 字节）；`clauses.meta.json` 增 `certified_by`/`sunk_to`；`clause_lint` E14；`workspace-init`/`git-init`/`legacy-workspace-upgrade` 口径对齐；清 4 处 `§0.4`；§0 写 hook 注入 + 手动 fallback。；R3 把 coach initialized 固定为 B（0 注入）：initialized 不投递，只投 uninitialized/error；政策/文档写死“initialized 不短路 §15、coach 只提示不代替 gate”。；迁移过渡政策：`.local` 本机权威、R4 前保留旧 `bootstrap.python`/gate、模板同步与默认启动禁止自动迁移/删除、未迁实例保留 legacy 识别与受控升级路径、显式 apply、`initialized` 与 §15 独立。
 
 - **worklist_refs** `["D7"]`
 
@@ -109,11 +72,11 @@ D7.2 政策精简与单一事实源：落盘 §0/§0.1/§0.2/§0.3/§16 合并�
 
 **criteria**
 
-`mark_rules check` + `clause_lint` 0/0/136；`verify_rules`/`policy_facts`/`skill_audit --strict` 全绿；`workspace-init:109`/`legacy-workspace-upgrade:64` 改 `--check-initialized`/`--migrate-init`；`§0.4` 归零；`check_all --full`；条款数 136 不变。
+`mark_rules check` + `clause_lint` 0/0/136；`verify_rules`/`policy_facts`/`skill_audit --strict` 全绿；`workspace-init:109`/`legacy-workspace-upgrade:64` 改 `--check-initialized`/`--migrate-init`；`§0.4` 归零；`check_all --full`；条款数 136 不变。；coach initialized 固定 B：initialized 0 输出；只 uninitialized/error 投递；tests 覆盖 initialized 无注入且 gate_status 仍独立缺证据。；迁移过渡条款随 R3 同批验收：marker/136 条不变，`clause_lint`/`verify_rules`/`policy_facts`/`skill_audit --strict` 全绿；默认路由遇旧 MCP 不调用缺失的迁移命令。
 
 **risk**
 
-授权句下沉丢失；marker/节号破坏；政策/skill/脚本漂移；hook 文案与 dsh 现实不一致（dsh 只能 post-execute）。
+授权句下沉丢失；marker/节号破坏；政策/skill/脚本漂移；hook 文案与 dsh 现实不一致（dsh 只能 post-execute）。；误投 initialized 提醒造成“初始化=gate 已接线”的错觉。；政策过渡条款与 R2 认证、R4/R5 迁移边界漂移。
 
 - **commit** `null`
 
@@ -121,7 +84,7 @@ D7.2 政策精简与单一事实源：落盘 §0/§0.1/§0.2/§0.3/§16 合并�
 
 **note**
 
-D7.2：政策与 skill 同批；先有 R2 的认证命令再改正文。
+D7.2：政策与 skill 同批；先有 R2 的认证命令再改正文。 2026-12-10 用户澄清 initialized 本意为 0 注入；R2 v2 与 R3 均按 B，A 不作目标。 2026-12-12 用户裁决：R3 增加迁移过渡政策一节；只写政策/口径，不写事务实现。
 
 ### R4@3.8.7 · `4.3.8.7`
 
@@ -139,7 +102,7 @@ D7.2：政策与 skill 同批；先有 R2 的认证命令再改正文。
 
 **scope**
 
-D7.3 统一 Python 记录：`--migrate-init --apply` 迁移主工作区与样本；`.local/runtime.json` 唯一机器事实源；删 `bootstrap.python`；迁移 manifest/sha256/回滚；`legacy-workspace-upgrade`/`workspace-init` 记录迁移能力；`TOOLS.md` 版本；CHANGELOG/UPGRADE。
+D7.3a 统一 Python 记录·迁移引擎：以 fixer-1 v4.2 迁移差异为基线，提供默认 dry-run、显式 apply、manifest schema 2、sha256/前像/回滚；修 B42-1..4 + M5-a/b/c + reviewer-2 B2-a/B2-b；覆盖 ctx 归属、用户文件保留、前像哈希、gate 前像/scope、bind 与 manifest 发布点、SIGINT。只跑隔离夹具/临时克隆，**不写主工作区、样本或真实实例**；不新增通用 `toolchain_migrate.py`/`.workspace/toolchains.json`。
 
 - **worklist_refs** `["D7"]`
 
@@ -147,11 +110,11 @@ D7.3 统一 Python 记录：`--migrate-init --apply` 迁移主工作区与样本
 
 **criteria**
 
-主工作区 `initialized=true` 且 `grandfathered` 清空；`.local` BOUND；`bootstrap.python` 不存在；`--migrate-init --rollback` 可还原；`template_sync python_mode_preserved` 过渡说明；`check_all --full`；`tests` 全绿；`sequence_check` 全绿。
+F1–F26 与 9 项事务反例全绿；S7/S8/S10/4A、旧 manifest、幂等/冲突、模板正主拒写、预存空 context；apply/rollback 夹具对 bootstrap/runtime/ctx/gate 的字节与目录归属正确；真实两树只读零写盘；`check_all --full`；三席各一份 R4 报告 + 汇总；R4 引擎签核是 R5 的前置。
 
 **risk**
 
-迁移写盘、数据丢失；先绑后删；跨机 `.local` 不共享；旧 mcp 迁移；`template_sync` 保留语义。
+事务/原子性/取消边界仍是最高风险；R4 禁止真实写盘；gate 前像、ctx 归属、manifest 提交点必须由夹具证明；引擎变更会使 R5 证据失效，须重审。
 
 - **commit** `null`
 
@@ -159,7 +122,45 @@ D7.3 统一 Python 记录：`--migrate-init --apply` 迁移主工作区与样本
 
 **note**
 
-D7.3：3.9.0 发布前收口；完成后进入 main 3.9.0 发版与 epoch 3.9.0。
+D7.3a：2026-12-12 用户裁决 B-OPS-GATE；R4 只交付已签迁移引擎，不实迁。R5 使用 R4 已签引擎执行样本/主工作区迁移；若 R5 前引擎变更，三席全部重签。
+
+### R5@3.8.7 · `5.3.8.7`
+
+- **epoch** `"3.8.7"`
+
+- **round** `5`
+
+- **status** `"planned"`
+
+- **version** `"5.3.8.7"`
+
+- **dev_seq** `5`
+
+- **policy_version** `"3.8.7"`
+
+**scope**
+
+D7.3b 统一 Python 记录·实迁与收尾：对授权样本和主工作区执行 `--migrate-init --apply`，`.local/runtime.json` 为唯一机器事实源，删 `bootstrap.python`；manifest/sha256/rollback 与迁移后认证；`template-update`/`legacy-workspace-upgrade`/`workspace-init` 迁移入口；`TOOLS.md`、CHANGELOG/UPGRADE。R4 已签引擎不重写；R5 只做实迁、入口和登记。
+
+- **worklist_refs** `["D7"]`
+
+- **depends_on** `[4]`
+
+**criteria**
+
+R5a：授权样本 dry-run → apply → 认证 → rollback → 原态校验/重试；样本通过后用户单独放行主工作区 apply；主工作区迁移后 `initialized=true`、`grandfathered=[]`、`.local` BOUND、模式保持、`bootstrap.python` 不存在，manifest/前像/回滚材料与 gate 独立检查齐全；R5b：`template-update`/`legacy-workspace-upgrade`/`workspace-init` legacy 识别与显式 apply/rollback 入口，`template_sync` 不自动迁移；`TOOLS.md`/CHANGELOG/UPGRADE；R4 引擎指纹绑定；`check_all --full`、tests、`sequence_check`；三席 R5a 实迁核证 + R5b 最终候选报告；用户放行 3.9.0。
+
+**risk**
+
+迁移写盘/数据丢失；样本必须先于主工作区；R5b 若改变执行链/参数/目标/权限/rollback 指引，须新候选三席重签并补跑样本，必要时重做实迁核证；引擎变化使 R4 证据失效；跨机 `.local` 不共享；`template_sync` 严禁自动迁移。
+
+- **commit** `null`
+
+- **review** `null`
+
+**note**
+
+D7.3b：2026-12-12 用户裁决 B-OPS-GATE；R5a/R5b 为同一 R5 内部验收门，不新增 R6。R5 使用 R4 已签引擎；实迁前用户分别放行样本/主工作区；失败按 manifest 回退，补偿失败保留材料。
 
 ## 4. 机械校验判据
 

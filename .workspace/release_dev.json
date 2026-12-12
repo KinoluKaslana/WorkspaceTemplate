@@ -231,5 +231,19 @@
     "tag": null,
     "version": "1.3.8.7",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-12",
+    "dev_seq": 2,
+    "epoch": "3.8.7",
+    "iterations": 1,
+    "iterations_sha256": "76ac134e3b6afd09533a356e2ec14e485c90f38b8b36472160cb2e82d8e3d723",
+    "policy_version": "3.8.7",
+    "round": 2,
+    "summary": "R2c v4 认证-only：机械认证、record-git、pyenv、coach B、status-only 待迁移；三席 pass/0（reviewer-1 Claude 临时 / reviewer-2 DeepSeek-V4-Pro 临时 / reviewer-3 flash）。",
+    "tag": null,
+    "version": "2.3.8.7",
+    "version_rule": "per-release"
   }
 ]
