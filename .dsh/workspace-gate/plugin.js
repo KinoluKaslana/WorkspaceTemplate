@@ -7,6 +7,7 @@
 // 失败姿态：插件自身异常 / hook 超时 → **放行并记日志**（advisory，与 R99 一致）；
 // 会话身份缺失 → 拒绝（fail-closed，因为无身份就没有读证据可言）。
 import { spawn, spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -177,7 +178,8 @@ function runHook(event, data) {
       if (hso?.permissionDecision === 'deny') {
         return resolvePromise({ decision: 'deny', reason: String(hso.permissionDecisionReason || 'denied') })
       }
-      resolvePromise({ decision: 'allow', stderr: err, code })
+      resolvePromise({ decision: 'allow', stderr: err, code,
+                       context: typeof hso?.additionalContext === 'string' ? hso.additionalContext : '' })
     })
   })
 }
@@ -334,6 +336,28 @@ export function apply(ctx) {
         logLine({ event: 'post_audit', decision: 'allow', reason: 'audit-error', error: String(e).slice(0, 120) })
       }
     }
-    return next()
+    const downstream = await next()
+    // R2@3.8.7 init coach：dsh 没有 pre-prompt 注入点，只在工具结果之后追加
+    // PostToolDecision.additionalContexts（UserMessage），不 deny、不替换工具输出。
+    if (process.env.WORKSPACE_INIT_COACH !== '1') return downstream
+    // 只在放行决策上追加：deny/block/reject 不注入，避免把 coach 文本混进拒绝路径
+    if (!downstream || (downstream.kind !== 'accept' && downstream.kind !== 'allow')) return downstream
+    try {
+      const sid = sidByCall.get(String(exec?.callId ?? '')) || sessionId(exec, ctx) || lastSid
+      if (!sid) return downstream
+      const data = { client: 'dsh', session_id: String(sid), cwd: cwdOf(),
+                     hook_event_name: 'PostToolUse', tool_name: tool, source: 'post_execute' }
+      const r = await runHook('init_coach', data)
+      if (!r || !r.context) return downstream
+      const notice = { role: 'user', id: randomUUID(),
+                       content: [{ type: 'text', text: String(r.context) }],
+                       source: { kind: 'user' } }
+      return { ...downstream,
+               additionalContexts: [...(downstream.additionalContexts || []), notice] }
+    } catch (e) {
+      logLine({ event: 'init_coach', decision: 'allow', reason: 'coach-error',
+                error: String(e).slice(0, 120) })
+      return downstream
+    }
   })
 }

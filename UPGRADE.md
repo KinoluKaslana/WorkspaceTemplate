@@ -120,6 +120,28 @@ python3 scripts/workspace_preflight.py                               # 无 misma
 - `python.mode` 仍为 `unconfigured` 时按 `AGENT_RULES.md` §0 三选一（uv 默认），用 `scripts/pyenv_init.py` 落地；
 - `AGENT_RULES.custom.md` 里失效的 `overrides: R<id>` 按 `verify_rules` findings 逐条报告后改写。
 
+### 5.1 R2（D7.1）认证入口（迁移留待 R4）
+
+R2（D7.1）只提供**只读诊断 / CI 接口**与认证机械入口；政策正文保持现行模板政策头
+（见 `AGENT_RULES.md` 第 4 行）不变，R2 不升政策版本，也不改变 Agent 默认启动流程。
+默认按 `state` 短路初始化与按 `next_actions` 路由要等 R3 政策更新后才生效；本节的
+认证输出在 R2 是可选诊断，不是 Agent 启动的默认步骤。
+
+- `python3 scripts/workspace_preflight.py --check-initialized --json` 输出 `0`（已初始化）/
+  `3`（未初始化）/ `1`（认证失败）/ `2`（用法错误）。旧工作区（无实质 `.local/v1` 绑定、
+  仍有可跑 `.venv-*` 的 `bootstrap.python`）得到
+  `grandfathered=["python:bootstrap-legacy"]` 与迁移 warning；他机 `.local/v1` 已绑定而
+  本机未绑时输出 `rc=3` 的 `python_runtime`，不回退旧 `bootstrap.python`。
+- 认证 JSON 的 `state`/`missing`/`errors`/`next_actions` 是 R3 路由的输入；R2 本身不据此
+  改写 `bootstrap.json`，也不写 gate 结论。`initialized=true` 只表示一次性配置判据通过，
+  与 §15 的 gate 接线核验彼此独立。
+- 旧 `bootstrap.python`/`gate` 的迁移**不在 R2**：R2 对旧 MCP 只输出
+  `runtime_migration_pending`（`status_only=true`、`command=""`）诊断；R4 将提供
+  `legacy-workspace-upgrade` 迁移入口，R2 不输出可执行迁移命令。
+- init coach 默认关；`WORKSPACE_INIT_COACH=1` 时只对 `uninitialized`/`error` 投递，
+  `initialized` 零注入；每会话按 state 集合去重；advisory，不 deny，dsh 只在工具结果后以
+  `additionalContexts` 投递。`initialized` 不短路 §15。
+
 ## 常见失败
 
 | 现象 | 原因 | 处置 |

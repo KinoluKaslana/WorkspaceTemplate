@@ -24,7 +24,7 @@
 | `docs_hit_report.py` | 判据集命中报告（`tests/docs_probe.json`） | `--min 9 --top 2 --json` | 0 达标 / 1 未达标 / 2 stale |
 | `docs_alias_audit.py` | 别名审计：死指针/指纹漂移/来源合规/留一验证 | `[--strict] [--restore] [--json]` | 0 / 1 |
 | `template_sync.py` | 按 ref 同步模板层：dry-run / apply / prune / rollback；**写盘与校验都是事务性的**（失败自动回滚，`--keep-on-fail` 保留现场） | `--workspace . --ref alpha [--apply --prune --verify --json]`；`--rollback <备份目录>`；`--keep-on-fail` | 0 / 1 前置失败 / 2 校验失败（已回滚）/ 3 写盘或校验器异常（已回滚）/ 4 回滚失败（需按 MANIFEST 手工恢复） |
-| `workspace_preflight.py` | 跨设备预检：逐项「登记 vs 本机实际」（条目以 `--json` 的 `items` 为准）；`--layout-only` 只读诊断 venv 布局 | `[--workspace .] [--json] [--strict] [--harness …] [--layout-only]` | 0 无 mismatch / 1 有 mismatch / `--layout-only`：0 找到解释器 / 0 mcp（`layout=n/a`，不探测）/ 3 没有、未配置或缺 identifier |
+| `workspace_preflight.py` | 跨设备预检：逐项「登记 vs 本机实际」（条目以 `--json` 的 `items` 为准）；`--layout-only` 只读诊断 venv 布局；`--check-initialized` / `--require-initialized` 五项合取认证；`--record-git` 机械入口 | `[--workspace .] [--json] [--strict] [--harness …] [--layout-only] [--check-initialized\|--require-initialized] [--record-git initialized\|declined]` | 普通预检 0/1；认证 0 已初始化 / 3 未初始化 / 1 认证失败 / 2 用法；`--layout-only`：0 找到解释器 / 0 mcp（`layout=n/a`，不探测）/ 1 本机 runtime 损坏或 root-mismatch / 3 没有、未配置或缺 identifier |
 | `pyenv_init.py` | Python 运行时初始化：uv / 手动 venv / MCP | `--mode uv\|venv\|mcp [--apply] [--json]` | 0 / 1 / 2 参数 / 3 需装 uv / 4 校验失败 / 5 已配置拒绝 |
 | `repo_identity.py` | 仓库身份三段纯函数流水线：编码规范化 → 路径格式转换 → 白名单判定 | `from repo_identity import normalize_encoding, convert_format, repair, classify` | 库：非法或不可证明输入返回 `None` |
 | `gate_status.py` | harness 接线自检：各客户端有没有**运行期** gate 证据 | `[--require cc,codex,hermes,dsh] [--ttl-minutes N] [--json]` | 0 有证据 / 1 `--require` 缺证据 |
@@ -128,6 +128,44 @@ python3 scripts/workspace_preflight.py  # R11：MCP 模式不得同时存在本�
 每项 `recorded / actual / status / action`；`mismatch` 阻塞，`warn` 记录后继续，`n/a` 跳过。
 **只报告、不改写记录**——记录是共享资产，改写由用户裁决后执行。
 
+## 5.1 初始化认证：`--check-initialized` / `--require-initialized`
+
+D7.1（R2）新增的早退模式：**只读、离线、幂等**——不建 `.local`、不补
+`workspace_id`、不改 `workspace_status`、不跑编码/skills/docs 扫描。默认人类可读；
+`--json` 输出固定契约。
+
+| 模式 | 作用 | 退出码 |
+|---|---|---|
+| `--check-initialized [--json]` | 五项合取认证；`state` ∈ `initialized\|uninitialized\|error` | 0 / 3 / 1 / 2 |
+| `--require-initialized [--json]` | CI 二值别名：仅 `initialized=true` 返 0 | 0 / 1 / 2 |
+| `--record-git initialized\|declined` | 机械写 `bootstrap.git`（含 `remote`/`initialized_at` 或 `decision_source`） | 0 / 1 / 2 |
+
+五项判据（`initialized` 是派生布尔，永不落盘）：`bootstrap`（文件合法 + `schema_version` 精确整数 1）、
+`workspace_status=active`、`python_runtime`（本机 BOUND 或受限物理 venv grandfather，解释器实跑
+`rc==0` 且 `>=3.10`）、`git`（决策与磁盘一致）、`readme`（仅 `git=initialized` 时必决）。
+`checks{}/missing[]/errors[]/warnings[]/next_actions[]` 之外，JSON 还带 `schema_version`、
+`workspace`、`state`、`initialized`、`exit_code`、`grandfathered`、`obligations_remaining`。
+`next_actions[]` 每项含 `id/for/ask_user/skill/command/reason`；`ask_user=false` 标记
+可按既有记录机械修复的项（venv 重建）或仅诊断项（旧 MCP 待迁移，`status_only=true`、
+`command=""`），`ask_user=true` 标记需用户交互确认的项；基于该字段的默认行为路由由
+R3 政策定义。R2 不包含迁移 CLI；R4 将提供 `legacy-workspace-upgrade` 迁移入口。
+id 的单一注册表与扩展契约见 [`docs/next-actions.md`](next-actions.md)。
+
+13 类 fail-closed（一律 `state=error`、`initialized=false`、`next_actions=[]`）：bootstrap
+缺失/软链/不可读、UTF-8 或 JSON 损坏/顶层非对象、`schema_version` 缺失/布尔/非 1、
+`workspace_status` 非法、`workspace_id` 非法 UUID、本机身份不可解析、`.local` 为
+`CORRUPT`/`root-mismatch`（认证器不读 `bootstrap.python` 作为回退）、venv 相对路径越界、解释器
+`rc!=0`/`<3.10`、`mcp` 与 `.venv-*` 冲突或缺元数据、`git.status` 非法、`initialized` 缺
+`.git`/origin 仍指模板正主、普通 `declined` 残留 `.git`（`test-copy:sandbox_provision`
+的本地目录 origin + BOUND 例外）、readme 非法/缺 `decided_at`/`mode` 错配。
+
+`--record-git` 写 `initialized` 的条件是 `.git` 存在、`git rev-parse --show-toplevel`
+等于工作区根、origin 不是模板正主；`declined` 在普通工作区的条件是 `.git` 不存在。
+R2 不提供迁移 CLI（dry-run/apply/rollback）；旧 `bootstrap.python`/`gate` 的迁移
+由 R4 的 `legacy-workspace-upgrade` 提供。R2 对旧 MCP 只输出
+`runtime_migration_pending` 状态（`status_only=true`、`command=""`），不生成可执行
+迁移命令。
+
 ## 5.5 Gate 接线：`gate_status.py`
 
 gate 结论按机器分片落在 `<ws>/.workspace/.hook-state/<scope>/gate.json`（`<scope>` 见 `docs/hooks-catalog.md`）；
@@ -196,6 +234,7 @@ python3 scripts/pyenv_init.py --mode mcp --mcp-server s --mcp-tool t --apply
 - uv 缺失 → exit 3 + 安装方式；**默认不联网安装**，仅当用户明确要求时才由用户执行安装（或用户自己加 `--allow-install` 跑官方脚本）；
 - 已配置的工作区 → exit 5 `already-configured`（保护既有选择；`--force` 才切换）；
 - 写**本机状态** `.workspace/.local/v1/<context_id>/runtime.json`（mode / venv 目录名 / 版本 / runtime 标识 / 能力声明），并翻转 `bootstrap.workspace_status=active`、写入 `workspace_id`、删掉旧的 `python` 节；输出一段 `TOOLS.md` 待粘贴行。
+- 激活判据：已登记 `git.status=declined`（无 `.git`）与纯本地 `git.status=initialized`（无 `origin`）可翻 `active`；`unconfigured`/无法证明脱离模板正主/`origin` 指向模板仍 fail-closed。本机 `git config --local workspace.role=canonical-template` 时硬拒绝（`E_CANONICAL_TEMPLATE_PROTECTED`，rc=4）。
 
 ## 6.5 路径归一与文本 I/O：`osnorm.py`
 

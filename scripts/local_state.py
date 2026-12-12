@@ -105,7 +105,7 @@ def workspace_id_of(workspace: Path) -> str | None:
     except (OSError, ValueError):
         return None
     wid = data.get("workspace_id")
-    return wid if isinstance(wid, str) and _UUID_RE.match(wid) else None
+    return wid if isinstance(wid, str) and _UUID_RE.fullmatch(wid) else None
 
 
 def ensure_workspace_id(workspace: Path) -> str | None:
@@ -124,7 +124,7 @@ def ensure_workspace_id(workspace: Path) -> str | None:
         except (OSError, ValueError):
             return None
         wid = data.get("workspace_id")
-        return wid if isinstance(wid, str) and _UUID_RE.match(wid) else None
+        return wid if isinstance(wid, str) and _UUID_RE.fullmatch(wid) else None
 
     wid = _read_id()
     if wid:

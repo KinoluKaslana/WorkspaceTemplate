@@ -44,6 +44,13 @@ def make_workspace(base: Path, origin: str | None) -> Path:
     return ws
 
 
+def set_git_initialized(ws: Path) -> None:
+    path = ws / ".workspace" / "bootstrap.json"
+    boot = json.loads(osnorm.read_text(path, bom=False, newline="preserve"))
+    boot["git"] = {"status": "initialized"}
+    osnorm.write_text(path, json.dumps(boot, ensure_ascii=False, indent=2) + "\n", newline="lf")
+
+
 def apply_mcp(ws: Path) -> subprocess.CompletedProcess:
     return osnorm.run_text([sys.executable, "-B", str(PYENV), "--workspace", str(ws), "--mode", "mcp",
          "--mcp-server", "test", "--mcp-tool", "python", "--apply", "--json"], errors="strict")
@@ -167,6 +174,7 @@ class TemplateStatusAuthority(unittest.TestCase):
 
     def test_t_b_other_origin_becomes_active(self):
         ws = make_workspace(self.base, "https://example.invalid/owner/derived.git")
+        set_git_initialized(ws)
         result = apply_mcp(ws)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         boot = json.loads(osnorm.read_text(ws / ".workspace/bootstrap.json", bom=False, newline="preserve"))
@@ -181,6 +189,7 @@ class TemplateStatusAuthority(unittest.TestCase):
                 local_origin.mkdir()
                 origin = local_origin.as_uri() if as_file_uri else str(local_origin)
                 ws = make_workspace(case_root, origin)
+                set_git_initialized(ws)
                 result = apply_mcp(ws)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 out = json.loads(result.stdout)
@@ -191,6 +200,7 @@ class TemplateStatusAuthority(unittest.TestCase):
 
     def test_t_c_only_python_workspace_id_status_may_change(self):
         ws = make_workspace(self.base, "git@example.invalid:owner/derived.git")
+        set_git_initialized(ws)
         path = ws / ".workspace/bootstrap.json"
         before = json.loads(osnorm.read_text(path, bom=False, newline="preserve"))
         result = apply_mcp(ws)

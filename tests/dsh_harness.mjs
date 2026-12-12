@@ -29,6 +29,8 @@ plugin.apply({ on: (e, fn) => { handlers[e] = fn } })
 const pre = handlers['tools/pre-execute']
 const post = handlers['tools/post-execute']
 const nextAllow = async () => ({ kind: 'allow' })
+const nextAccept = async () => ({ kind: 'accept', value: null, content: [] })
+const nextDeny = async () => ({ kind: 'deny', reason: 'synthetic deny' })
 const mk = (name, args) => ({
   name, arguments: args, callId: 'call-' + Math.random().toString(36).slice(2),
   agent: { id: 'session-harness' },
@@ -58,7 +60,11 @@ const physical = raw.endsWith('\n') ? lines.length - 1 : lines.length
 const numbered = lines.slice(0, physical).map((l, i) => `${i + 1}: ${l}`).join('\n')
 const dshReadResult = { isError: false, content: [{ type: 'text',
   text: `<path>${join(ws, 'AGENT_RULES.md')}</path>\n<type>file</type>\n<content>\n${numbered}\n\n(End of file - total ${physical} lines)\n</content>` }] }
-await post(mk('read', { file_path: join(ws, 'AGENT_RULES.md'), offset: 1, limit: physical }), dshReadResult, nextAllow)
+const readPost = await post(mk('read', { file_path: join(ws, 'AGENT_RULES.md'), offset: 1, limit: physical }), dshReadResult, nextAccept)
+if (process.env.WORKSPACE_INIT_COACH === '1') {
+  const ctx = (readPost && readPost.additionalContexts) || []
+  check('coach injects on accept', ctx.length > 0 && String(ctx[0]?.content?.[0]?.text || '').includes('[workspace-init] state='), JSON.stringify(ctx).slice(0, 160))
+}
 r = await pre(mk('write', { file_path: join(ws, 'AGENT_RULES.md'), content: 'x' }), nextAllow)
 check('write-after-full-read allowed', r.kind === 'allow', r.kind==='deny'?String(r.reason).slice(0,160):'')
 
@@ -92,6 +98,14 @@ r = await post(mk('some_future_writer', { path: join(ws, 'x.txt') }), { isError:
 check('unknown tool post does not block', !(r && r.kind === 'deny'))
 const afterUnknown = existsSync(logPath) ? readFileSync(logPath, 'utf8') : ''
 check('post_tool audit recorded for unknown tool', afterUnknown.length > beforeUnknown.length && afterUnknown.includes('"event":"post_tool"'))
+
+if (process.env.WORKSPACE_INIT_COACH === '1') {
+  const deniedPost = await post(mk('read', { file_path: join(ws, 'AGENT_RULES.md'), offset: 1, limit: physical }),
+                                dshReadResult, nextDeny)
+  check('coach does not inject on deny',
+        deniedPost && deniedPost.kind === 'deny' && !deniedPost.additionalContexts,
+        JSON.stringify(deniedPost).slice(0, 160))
+}
 
 const failed = results.filter((x) => !x.ok)
 if (asJson) console.log(JSON.stringify({ results, passed: results.length - failed.length, total: results.length }))

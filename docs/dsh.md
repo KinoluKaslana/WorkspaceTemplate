@@ -44,6 +44,25 @@ dsh --profile web --patch .dsh/workspace-gate/cordis.yml
 
 也可以把这段 `insert` 合并进你自己的 profile patch 层。
 
+### 2.1 初始化 coach（feature flag 默认关）
+
+`WORKSPACE_INIT_COACH=1` 时，插件在 `tools/post-execute` 末尾调用 `hook.py init_coach`：
+hook 侧跑 `workspace_preflight.py --check-initialized --json`，把 `state/missing/errors`
+拼成 `[workspace-init] ...` 文本，插件再以 `PostToolDecision.accept.additionalContexts`
+（一条 `UserMessage`）追加到工具结果之后。
+
+- **dsh 没有 pre-prompt 注入点**：这里只做 post-execute，不声称能在
+  `SessionStart`/`UserPromptSubmit` 之前注入；
+- 默认 no-op（不 spawn、不读认证器）；**只投 `uninitialized` / `error`**，
+  `initialized` 零注入（§15 仍由 Agent 独立核验）；
+- 每会话按 state 集合去重（`uninitialized → error → uninitialized` 往返不重投）；
+  状态落 `.workspace/.hook-state/<scope>/init-coach.json`（本机分片 + 同源文件锁）；
+- 仅在下游 `accept` / `allow` 决策追加；`deny`/`block` 不注入，不替换工具 `content`；
+  hook 超时/失败只记 `coach-error` 日志并返回下游决策，Agent 回退手动 `--check-initialized`；
+- 文案固定含 `state=`、`missing=`、`do not re-ask satisfied`；普通缺项提示
+  `workspace-init`，S8 的 `runtime_migration_pending` 单独标 `status_only`（待 R4、
+  无可执行命令），不提示补齐/自动绑定；`error` 追加 `error => stop` 并要求停止初始化写入。
+
 ## 3. 映射表
 
 | dsh 工具 | hook 事件 | 实测行为（真实回合：0.2.1-rc.4；0.2.2-alpha.2 已复验插件加载与 8 条合成用例） |
@@ -52,6 +71,7 @@ dsh --profile web --patch .dsh/workspace-gate/cordis.yml
 | `write` / `edit` / `str_replace_editor` | `pre_write` / `post_write` | 目标取 `file_path` 或 `path`；两者都缺 → 拒绝（不猜） |
 | `bash` / `pwsh` → hook 侧 `Bash` | `pre_bash` | 未读时：静态重定向 **拒**、解释器写 **拒**；变量间接 / `awk` 重定向 **放行（盲区）** |
 | `bash` / `pwsh` 调用结束 | `post_shell` | 最小差集审计：盲区写留下的磁盘变化 → `worktree-change` + `unobserved-write`（report-only，不改变工具结果） |
+| 任意工具结束（`WORKSPACE_INIT_COACH=1`） | `init_coach` | `additionalContexts` 追加 `UserMessage`；advisory，不 deny |
 | 其他 | — | 不拦 |
 
 **pwsh 实测矩阵**（Windows PowerShell 5.1，经 win-host 在真实 Windows 上执行；下表为**真实创建文件**通过的部分）：

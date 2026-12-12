@@ -203,7 +203,7 @@
   },
   "scripts/verify_rules.py": {
     "clauses": {},
-    "file_sha256": "b6180b5d33a6178ceab577ff1a5bc762aedddf5684f0121d5211fd3dc2628bfc",
+    "file_sha256": "675ef655f5fb765e6c213940675f25ea51ddd039bd111c797383ea3754384954",
     "marked": 0
   },
   "scripts/release_anchor.py": {
@@ -268,12 +268,12 @@
   },
   "scripts/workspace_preflight.py": {
     "clauses": {},
-    "file_sha256": "48ee7971572d49f8c9a01e146641d656e65f815e78f3eaeb8abdd3128ad78725",
+    "file_sha256": "64d12fa8923f29ac36842a102b6ca6c25c4c562ace8303dc4c6297bb00847a2c",
     "marked": 0
   },
   "scripts/pyenv_init.py": {
     "clauses": {},
-    "file_sha256": "138d69446b9d531e7cbd912952f16a3ea65ab200d45f6975bc77d5e69749fa42",
+    "file_sha256": "4f7e5ad7698a716eb64a35667e665e19b4cd56f87d1f80642b7801bb1fdc2c56",
     "marked": 0
   },
   "scripts/repo_identity.py": {
@@ -283,12 +283,12 @@
   },
   "tests/test_pyenv_init.py": {
     "clauses": {},
-    "file_sha256": "69b580613964784201915bd1e0ad9d4e8a62f53879f21a97e5944edf7e6de2f1",
+    "file_sha256": "64f48baa0f6a1ed3139862dce13e8eb409b22d85552f8dfe67c449e20a5e4787",
     "marked": 0
   },
   "tests/test_repo_identity.py": {
     "clauses": {},
-    "file_sha256": "1806f8df69ee1146d0e940f4ca2a35ab9e8fa9e1b538e03dc3a131e4d1835ee3",
+    "file_sha256": "bd7a1a2c01d6bfe31de29002b4283b2c92bba3eda3469d72a2442d21d4a6763b",
     "marked": 0
   },
   "tests/test_template_status_authority.py": {
@@ -299,6 +299,11 @@
   "tests/test_workspace_preflight.py": {
     "clauses": {},
     "file_sha256": "e63d253d87ce5dc2333f46b5ecf867c34d110e09e833414a105828dd8f01b564",
+    "marked": 0
+  },
+  "tests/test_init_certification.py": {
+    "clauses": {},
+    "file_sha256": "be551ee340c6adb04a1f1b9cc6d4a30bc82f487f562fca71700110dbfbd0772a",
     "marked": 0
   },
   "tests/test_skill_audit.py": {
@@ -323,7 +328,7 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "73bdf59bf08ed724b862be52edf8e990f322ff17b69ad80194a85b548b45d2bb",
+    "file_sha256": "41b8b7ecd9e892ae44db9a7455c7d2c06e81706ecac0cf33f15b031485f90f06",
     "marked": 0
   },
   "docs/skills.md": {
@@ -333,7 +338,12 @@
   },
   "docs/tools.md": {
     "clauses": {},
-    "file_sha256": "b4913917e1c5102a9393a903de51f577d4855070c06ee2468ca2d4c208f3dac6",
+    "file_sha256": "121ec9f542ca4a1fbf8dae8d138d66430b8716621aafc92b40b5841b52097fe2",
+    "marked": 0
+  },
+  "docs/next-actions.md": {
+    "clauses": {},
+    "file_sha256": "bd0a5c98536be323d4c8197d02800e727b5ca658ddfb0bd408ba120dc52876cc",
     "marked": 0
   },
   "docs/hooks-guide.md": {
@@ -343,7 +353,7 @@
   },
   "docs/hooks-catalog.md": {
     "clauses": {},
-    "file_sha256": "7db66f606c28a1b7dcdb8a39a6bed92f76bcedd5e65b9fa458d1cab586fafb9e",
+    "file_sha256": "ba9490b59eb43b9ac4fab8f32fb2ab29a1e4b33f7a0348fe28b448a61e623276",
     "marked": 0
   },
   "docs/docs-retrieval.md": {
@@ -353,7 +363,7 @@
   },
   "UPGRADE.md": {
     "clauses": {},
-    "file_sha256": "832b76ddd54695c1327a24f83dcbb0c733504e2e5c2b184a07ac2002f815473e",
+    "file_sha256": "73f0609656d72de7ff2cddd0096c778adb6c0ca1d3209126bcda3c13c1234989",
     "marked": 0
   },
   ".workspace/skills/legacy-workspace-upgrade/SKILL.md": {
@@ -383,7 +393,7 @@
   },
   "scripts/local_state.py": {
     "clauses": {},
-    "file_sha256": "782d3cd79febc6c94c25bdaaa00a00ba0f70caa5597ec1a2f7a51e44cfa6ece4",
+    "file_sha256": "f8b281b312b8f9bed026d9c681a722dc275f9ac4cf784099df16020b0fbd63d3",
     "marked": 0
   },
   "scripts/version_check.py": {
@@ -423,12 +433,12 @@
   },
   "docs/dsh.md": {
     "clauses": {},
-    "file_sha256": "59e865a800e5127ae78c30e228e209316289fe5ba6699642bff03f00d7feb83c",
+    "file_sha256": "672fa0f9b9871464675199fd0a7eb53315569561298e85816e810e0d4aac5590",
     "marked": 0
   },
   ".dsh/workspace-gate/plugin.js": {
     "clauses": {},
-    "file_sha256": "c940909a1fe4f5204a61781c48cc5587af6ab1418e2c77c283ad199338d25e59",
+    "file_sha256": "e535f090292eddbd189e98566ab5e78c65b6ad8d44c0121d366ac91265871a55",
     "marked": 0
   },
   ".dsh/workspace-gate/cordis.yml": {
@@ -443,12 +453,12 @@
   },
   "tests/dsh_harness.mjs": {
     "clauses": {},
-    "file_sha256": "4f90b0f715a9d48383661792c54191af1c46dbe528e28df27625d2ddbb7be6bd",
+    "file_sha256": "fd163f0778ff0e254f12c7c069a20e5dd55f65ceb28de79a2a3c741f15a6c1b0",
     "marked": 0
   },
   "tests/test_dsh_wiring.py": {
     "clauses": {},
-    "file_sha256": "c0a29567d9e805e0ba16c99061d7ea2677aca28c28e6686b8e3d7e94e8ac38e3",
+    "file_sha256": "18f6e43d251af2e0babf912e8dedad3c84f2474bcbb9ef44f41209896e3adbed",
     "marked": 0
   },
   "tests/test_pwsh_writes.py": {
@@ -503,7 +513,7 @@
   },
   ".hermes/plugins/workspace-gate/__init__.py": {
     "clauses": {},
-    "file_sha256": "3a78f82059765e9596804b97c30a2c21941c6c5a7633e1b46b64350a83420d59",
+    "file_sha256": "56162ae934507b2725b5f574e4587c59c2ab33893337178a37ba923eb6314eae",
     "marked": 0
   },
   ".hermes/plugins/workspace-gate/selfcheck.py": {
@@ -523,7 +533,12 @@
   },
   ".workspace/hooks/hook.py": {
     "clauses": {},
-    "file_sha256": "42b480fe7ba541efc040748693ea9d4dc320a99110a10ea67d1d7ba16e98a109",
+    "file_sha256": "462ec49f5a999f2ca92d0aae7ac2561bf1d5fb19ab2f589d6b061ecb0c7753bc",
+    "marked": 0
+  },
+  ".workspace/hooks/init_coach.py": {
+    "clauses": {},
+    "file_sha256": "5c8d38d5b5902d383e9329af42d99a3f83520f66d40a3487cc03dfe47a94cf30",
     "marked": 0
   },
   ".workspace/hooks/gate_core.py": {
@@ -608,7 +623,7 @@
   },
   "tests/test_regression_ledger.py": {
     "clauses": {},
-    "file_sha256": "c67de91844cfb23fb66ce2a753c662be8a0f5cb5281df0ff129f265c69fbf18b",
+    "file_sha256": "db7c24ba4b0d058b8a99e4b53d1ec48f2a2cc6fd27675752aeac32f96f892270",
     "marked": 0
   },
   "tests/test_osnorm_cases.json": {

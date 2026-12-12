@@ -116,7 +116,9 @@ class ActivationAtomicity(unittest.TestCase):
         ws = Path(tmp.name) / "ws"
         (ws / ".workspace").mkdir(parents=True)
         boot = {"schema_version": 1, "workspace_status": "template",
-                "python": {"mode": "unconfigured"}, "template": {"source_repo": SOURCE}}
+                "python": {"mode": "unconfigured"},
+                "git": {"status": "initialized"},
+                "template": {"source_repo": SOURCE}}
         osnorm.write_text(ws / ".workspace/bootstrap.json", json.dumps(boot), newline="lf")
         subprocess.run(["git", "init", "-q", str(ws)], check=True)
         subprocess.run(["git", "-C", str(ws), "remote", "add", "origin", origin], check=True)

@@ -28,6 +28,26 @@
 | 8 | **SessionEnd / SubagentStop** | 会话 / 子 agent 结束 | 冲刷账本、写边界审计 | 落 `agent-stop`、边界记录 | 账本半截，跨会话对账断裂 |
 | 9 | *（可选）* **UserPromptSubmit** | 用户每次提交提示 | 第一次工具调用前就能提醒读规则 | 客户端 hooks：未读期间每次提交都提醒（只更新活动计数，不留证据档）；Hermes 插件改用 `pre_llm_call`，**每会话至多一次** | 不影响正确性，只影响体验 |
 
+## 1.1 初始化 coach（可选，默认关）
+
+R2 的 advisory 适配器：`WORKSPACE_INIT_COACH=1` 才启用，默认完全 no-op。
+它把 `workspace_preflight.py --check-initialized --json` 的三态投递给 Agent，
+不代替政策、不执行 skill、不 deny。
+
+| harness | 投递点 | 形态 |
+|---|---|---|
+| Claude Code / Codex | `SessionStart` → `UserPromptSubmit` | `hookSpecificOutput.additionalContext` |
+| Hermes | `pre_llm_call` | `{"context": text}` |
+| dsh | `tools/post-execute`（`init_coach` 事件） | `PostToolDecision.accept.additionalContexts`（`UserMessage`） |
+
+- **只投 `uninitialized` / `error`**；`initialized` 零注入（§15 仍由 Agent 独立核验，绝不短路）；
+- 每会话按 state 集合去重（往返不重投）；状态存 `.workspace/.hook-state/<scope>/init-coach.json`；
+- 文案：`[workspace-init] state=...; missing=...; next: use workspace-init skill; do not re-ask satisfied; error => stop`；
+- `error` 明确要求停止初始化写入并原样报告 `errors[]`；dsh 仅在 `accept`/`allow` 下游决策追加；
+- S8 只有 `runtime_migration_pending`（`status_only=true`、空 command）时，文案标为
+  “待 R4、无可执行命令”，不提示 `workspace-init` 补齐、不自动绑定；
+- 认证器超时/失败/JSON 不可解析 → 不投递、不阻断；dsh 无 pre-prompt，只做 post-execute。
+
 ## 2. 三个 harness 的实际接线
 
 | 概念 | Claude Code | Codex CLI | Hermes（插件） |

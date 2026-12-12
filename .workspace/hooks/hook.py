@@ -67,6 +67,18 @@ def _context(text: str, event_name: str) -> None:
     }})
 
 
+def _init_coach_text(ws: str, sid: str) -> str | None:
+    """R2@3.8.7：feature flag 默认关；任何失败都不阻断 hook。"""
+    try:
+        import init_coach
+    except ImportError:
+        return None
+    try:
+        return init_coach.context_for(Path(ws), sid)
+    except Exception:                      # noqa: BLE001 - advisory，绝不阻断
+        return None
+
+
 def _emit_json(payload: dict) -> None:
     _osn().emit_stdout(json.dumps(payload, ensure_ascii=False) + "\n")
 
@@ -874,13 +886,23 @@ def handle(event: str, data: dict) -> None:
             core.log(ws, f"session_start client={client} session={sid}")
         result = (core.evaluate_session_start(ws, client, sid, data.get("permission_mode"))
                   if ws else {"action": "none"})
-        if result.get("action") == "context":
-            _context(result["text"], "SessionStart")
+        texts = [result["text"]] if result.get("action") == "context" else []
+        # dsh 无 pre-prompt：coach 只走 tools/post-execute 的 init_coach 事件
+        coach = _init_coach_text(ws, sid) if (ws and client in ("cc", "codex")) else None
+        if coach:
+            texts.append(coach)
+        if texts:
+            _context("\n\n".join(texts), "SessionStart")
     elif event == "prompt_submit":
         ws = core.find_workspace(cwd)
         result = core.evaluate_prompt_submit(ws, client, sid) if ws else {"action": "none"}
-        if result.get("action") == "context":
-            _context(result["text"], "UserPromptSubmit")
+        texts = [result["text"]] if result.get("action") == "context" else []
+        # dsh 无 pre-prompt：coach 只走 tools/post-execute 的 init_coach 事件
+        coach = _init_coach_text(ws, sid) if (ws and client in ("cc", "codex")) else None
+        if coach:
+            texts.append(coach)
+        if texts:
+            _context("\n\n".join(texts), "UserPromptSubmit")
     elif event == "pre_write":
         targets = _write_targets(data, client, cwd)
         # cwd is only a hint; core discovers each target's own workspace.
@@ -911,6 +933,14 @@ def handle(event: str, data: dict) -> None:
         if ws:
             core.worktree_audit(ws, client, sid, event)
         _emit_json({})
+    elif event == "init_coach":
+        # R2@3.8.7：dsh 唯一可注入点（post-execute）；feature flag 默认关，advisory。
+        ws = core.find_workspace(cwd)
+        text = _init_coach_text(ws, sid) if ws else None
+        if text:
+            _context(text, "PostToolUse")
+        else:
+            _emit_json({})
     elif event == "session_end":
         ws = core.find_workspace(cwd)
         if ws:
