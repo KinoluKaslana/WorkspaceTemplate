@@ -606,7 +606,7 @@
       ]
     },
     {
-      "commit": null,
+      "commit": "a940099968d63a5686925e08bb2cc06a4c426428",
       "criteria": "R5a：授权样本 dry-run → apply → 认证 → rollback → 原态校验/重试；样本通过后用户单独放行主工作区 apply；主工作区迁移后 `initialized=true`、`grandfathered=[]`、`.local` BOUND、模式保持、`bootstrap.python` 不存在，manifest/前像/回滚材料与 gate 独立检查齐全；R5b：`template-update`/`legacy-workspace-upgrade`/`workspace-init` legacy 识别与显式 apply/rollback 入口，`template_sync` 不自动迁移；`TOOLS.md`/CHANGELOG/UPGRADE；R4 引擎指纹绑定；`check_all --full`、tests、`sequence_check`；三席 R5a 实迁核证 + R5b 最终候选报告；用户放行 3.9.0。",
       "depends_on": [
         4
@@ -615,11 +615,21 @@
       "epoch": "3.8.7",
       "note": "D7.3b：2026-12-12 用户裁决 B-OPS-GATE；R5a/R5b 为同一 R5 内部验收门，不新增 R6。R5 使用 R4 已签引擎；实迁前用户分别放行样本/主工作区；失败按 manifest 回退，补偿失败保留材料。",
       "policy_version": "3.8.7",
-      "review": null,
+      "review": {
+        "kind": "seats",
+        "notes": "reviewer-1 pass/0（临时 Claude Opus 5.5，thinking=medium；固定 gpt 因 Codex read_file 未用）；reviewer-2 pass/0（临时 DeepSeek-V4-Pro，thinking=high；固定 agy credits 不足）；reviewer-3 pass-with-notes/0（flash max）；用户明确不重跑，接受当前 thinking；R5b product a940099；R5a samples 4/4 + main apply 20261212T171619Z；AGGREGATION-R5 pass/HOLD 后用户指令 commit。",
+        "verdict": "pass-with-notes",
+        "verified_at": "2026-12-12",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
       "risk": "迁移写盘/数据丢失；样本必须先于主工作区；R5b 若改变执行链/参数/目标/权限/rollback 指引，须新候选三席重签并补跑样本，必要时重做实迁核证；引擎变化使 R4 证据失效；跨机 `.local` 不共享；`template_sync` 严禁自动迁移。",
       "round": 5,
       "scope": "D7.3b 统一 Python 记录·实迁与收尾：对授权样本和主工作区执行 `--migrate-init --apply`，`.local/runtime.json` 为唯一机器事实源，删 `bootstrap.python`；manifest/sha256/rollback 与迁移后认证；`template-update`/`legacy-workspace-upgrade`/`workspace-init` 迁移入口；`TOOLS.md`、CHANGELOG/UPGRADE。R4 已签引擎不重写；R5 只做实迁、入口和登记。",
-      "status": "planned",
+      "status": "landed",
       "version": "5.3.8.7",
       "worklist_refs": [
         "D7"
