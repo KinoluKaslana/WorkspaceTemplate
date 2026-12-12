@@ -153,7 +153,8 @@ R3 把默认启动改为 `python3 scripts/workspace_preflight.py --check-initial
 旧 `bootstrap.python` 与旧 gate 数据继续保留，R3 不自动迁移或删除。模板同步、默认启动、
 coach、认证不得自动改共享旧字段；未迁实例保留 legacy 识别与受控升级路径，完整迁移必须
 显式 apply 并经用户确认，入口待 R4。S8 仅提示 `runtime_migration_pending`（`status_only`、
-空 command、`ask_user=false`），迁移 CLI 仍不在 R3 提供，R4 再接。
+空 command、`ask_user=false`），R4 提供 `--migrate-init` 迁移引擎（默认 dry-run；显式 `--apply`/`--rollback`），
+但实迁与 skills/TOOLS 收尾仍待 R5+用户放行；R4 不自动调用迁移。
 
 ## 常见失败
 

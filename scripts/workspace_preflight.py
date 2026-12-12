@@ -245,7 +245,7 @@ OBLIGATIONS_REMAINING = (
 _VERSION_PROBE = ("import sys;v=sys.version_info;"
                   "print('%d.%d.%d|%d'%(v[0],v[1],v[2],int(v>=(3,10))))")
 _CANONICAL_ROLE = "canonical-template"
-TOOL_VERSION = "2.3.8.7"
+TOOL_VERSION = "4.3.8.7"
 
 # next_actions 的单一注册表：所有实际发出的 action 必须从这里构造（禁止散落字符串）。
 # 用户裁决 A：id 用具体动作动词；新增动作 = 注册表 + docs/next-actions.md + 测试。
@@ -304,6 +304,10 @@ def _init_check(source: str = "", recorded=None, actual=None,
     return {"status": status, "source": source, "recorded": recorded,
             "actual": actual, "detail": detail}
 
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def _rel_text(ws: Path, path: Path) -> str:
@@ -1270,6 +1274,789 @@ def record_git(ws: Path, target: str, decision_source: str = "") -> int:
     return 0
 
 
+def _migration_id() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _migrate_manifest_dir(ws: Path, migration_id: str) -> Path:
+    if not re.match(r"^[0-9]{8}T[0-9]{6}Z(?:-[0-9]+)?$", migration_id or ""):
+        raise ValueError(f"非法迁移编号：{migration_id!r}")
+    return ws / ".workspace" / ".local" / "migrations" / migration_id
+
+
+def _clean_runtime(boot_python: dict) -> dict:
+    """只保留不含明文绝对路径的运行时元数据（local_state.bind 的硬约束）。"""
+    runtime = boot_python.get("runtime")
+    if not isinstance(runtime, dict):
+        return {}
+    keep = ("identifier", "uv_version", "mcp_server", "mcp_tool")
+    return {k: runtime[k] for k in keep if runtime.get(k) is not None}
+
+
+def _runnable_venv(ws: Path, rel: str) -> tuple[bool, dict]:
+    problem = _venv_relpath_problem(rel)
+    if problem is not None:
+        return False, {"reason": problem}
+    exe = venv_interpreter(Path(ws) / rel)
+    if exe is None:
+        return False, {"reason": "interpreter-missing"}
+    probe = _probe_python(exe)
+    return bool(probe["ok"]), {"interpreter": _rel_text(ws, exe), **probe}
+
+
+def _gate_history_path(ws: Path) -> Path:
+    """本机当前 scope 的 gate-history；组合事务只拥有这个具体目标路径。"""
+    try:
+        from gate_status import gate_record_path
+        return gate_record_path(ws).parent / "gate-history"
+    except Exception:                     # noqa: BLE001 - 旧实例无 gate_status 时退到主 scope
+        return Path(ws) / ".workspace" / ".hook-state" / "unknown" / "gate-history"
+
+
+def _gate_state(ws: Path, history: Path | None = None) -> tuple[dict[Path, bytes], set[Path]]:
+    """指定 gate-history 的文件/目录快照（用于组合事务归属追踪）。
+
+    不接受“全局扫描”：其他 scope 的并发归档不归本事务所有，不能被补偿删除/覆盖。
+    """
+    files: dict[Path, bytes] = {}
+    dirs: set[Path] = set()
+    hist = Path(history) if history is not None else _gate_history_path(ws)
+    if not hist.is_dir():
+        return files, dirs
+    dirs.add(hist)
+    for item in hist.rglob("*"):
+        if item.is_dir():
+            dirs.add(item)
+        elif item.is_file():
+            try:
+                files[item] = item.read_bytes()
+            except OSError:
+                files[item] = b""
+    return files, dirs
+
+
+def _gate_pre_snapshot(ws: Path, mdir: Path,
+                       history: Path) -> tuple[dict[Path, bytes], set[Path],
+                                                 dict[Path, tuple[str, bytes]]]:
+    """在 gate 子步骤可能改写前，把该 scope 既有归档前像落盘到迁移目录。
+
+    即使 gate 子步骤随后失败/取消、manifest 尚未发布，恢复目录也已有原始字节。
+    """
+    files, dirs = _gate_state(ws, history)
+    pre_dir = mdir / "gate-pre"
+    pre_dir.mkdir(parents=True, exist_ok=True)
+    mapping: dict[Path, tuple[str, bytes]] = {}
+    index = []
+    for idx, (path, data) in enumerate(sorted(files.items(), key=lambda kv: str(kv[0]))):
+        rel = f"gate-pre/pre-{idx}.bin"
+        osnorm.write_bytes(mdir / rel, data)
+        mapping[path] = (rel, data)
+        index.append({"path": _rel_text(ws, path), "pre_file": rel,
+                      "pre_sha256": _sha256_bytes(data)})
+    osnorm.write_text(mdir / "gate-pre" / "index.json",
+                      json.dumps(index, ensure_ascii=False, indent=2) + "\n",
+                      newline="lf")
+    return files, dirs, mapping
+
+
+def _gate_restore(created: dict[Path, bytes], rewritten: dict[Path, tuple[bytes, bytes]],
+                  created_dirs: set[Path]) -> tuple[bool, list[dict]]:
+    """只撤销本事务新建的 gate 快照 / 恢复本次改写的既有字节；保留预存文件。"""
+    ok = True
+    steps: list[dict] = []
+    warnings: list[str] = []
+
+    def record(name: str, fn) -> None:
+        nonlocal ok
+        try:
+            fn()
+            steps.append({"step": name, "ok": True})
+        except Exception as exc:          # noqa: BLE001 - 失败要逐项报告
+            ok = False
+            steps.append({"step": name, "ok": False,
+                          "detail": f"{type(exc).__name__}: {exc}"})
+
+    for path, post in sorted(created.items(), key=lambda kv: str(kv[0])):
+        def undo(path=path, post=post):
+            if path.is_file():
+                if path.read_bytes() != post:
+                    raise RuntimeError("created gate snapshot was modified; left in place")
+                path.unlink()
+        record(f"gate-created:{path.name}", undo)
+    for path, (pre, post) in sorted(rewritten.items(), key=lambda kv: str(kv[0])):
+        def undo(path=path, pre=pre, post=post):
+            if not path.is_file() or path.read_bytes() != post:
+                raise RuntimeError("rewritten gate snapshot changed; not overwritten")
+            osnorm.write_bytes(path, pre)
+        record(f"gate-rewritten:{path.name}", undo)
+    for d in sorted(created_dirs, key=lambda p: len(p.parts), reverse=True):
+        def undo(d=d):
+            if d.is_dir() and not any(d.iterdir()):
+                d.rmdir()
+        record(f"gate-dir:{d.name}", undo)
+    return ok, steps
+
+
+def _gate_artifacts(ws: Path, mdir: Path, created: dict[Path, bytes],
+                    rewritten: dict[Path, tuple[bytes, bytes]],
+                    created_dirs: set[Path],
+                    pre_map: dict[Path, tuple[str, bytes]] | None = None) -> dict:
+    """把 gate 归属写进 manifest；优先引用已落盘的子步骤前像。"""
+    entries = {"created": [], "rewritten": [], "created_dirs": []}
+    if rewritten:
+        (mdir / "gate-pre").mkdir(parents=True, exist_ok=True)
+    for path, post in sorted(created.items(), key=lambda kv: str(kv[0])):
+        entries["created"].append({"path": _rel_text(ws, path),
+                                   "post_sha256": _sha256_bytes(post)})
+    for idx, (path, (pre, post)) in enumerate(
+            sorted(rewritten.items(), key=lambda kv: str(kv[0]))):
+        saved = (pre_map or {}).get(path)
+        if saved is not None:
+            pre_rel, saved_pre = saved
+            if saved_pre != pre:
+                raise RuntimeError(f"gate 前像在快照后变化：{path}")
+        else:
+            pre_rel = f"gate-pre/fallback-{idx}.bin"
+            osnorm.write_bytes(mdir / pre_rel, pre)
+        entries["rewritten"].append({
+            "path": _rel_text(ws, path),
+            "pre_sha256": _sha256_bytes(pre),
+            "post_sha256": _sha256_bytes(post),
+            "pre_file": pre_rel,
+        })
+    entries["created_dirs"] = sorted(_rel_text(ws, d) for d in created_dirs)
+    return entries
+
+
+def _runtime_written_from_manifest(manifest: dict) -> bool | None:
+    """旧 manifest 无 runtime_written 时：能证明未写 runtime 的按共享回滚，否则冲突。"""
+    if "runtime_written" in manifest:
+        return bool(manifest.get("runtime_written"))
+    actions = manifest.get("actions") or []
+    if manifest.get("kept_existing_local_runtime"):
+        return False
+    if "bind-runtime" not in actions:
+        return False
+    return None
+
+
+def _rollback_validate_gate(ws: Path, mdir: Path, manifest: dict) -> str | None:
+    artifacts = manifest.get("gate_artifacts")
+    if not isinstance(artifacts, dict):
+        return None
+    for item in artifacts.get("created") or []:
+        path = ws / str(item.get("path"))
+        post = item.get("post_sha256")
+        if path.is_file() and _sha256_bytes(path.read_bytes()) != post:
+            return f"新建 gate 快照已被修改：{item.get('path')}"
+    for item in artifacts.get("rewritten") or []:
+        path = ws / str(item.get("path"))
+        if not path.is_file():
+            return f"改写 gate 快照缺失：{item.get('path')}"
+        if _sha256_bytes(path.read_bytes()) != item.get("post_sha256"):
+            return f"改写 gate 快照已被修改：{item.get('path')}"
+        pre_file = mdir / str(item.get("pre_file"))
+        if not pre_file.is_file() or _sha256_bytes(pre_file.read_bytes()) != item.get("pre_sha256"):
+            return f"gate 前像缺失/失配：{item.get('pre_file')}"
+    return None
+
+
+def _rollback_apply_gate(ws: Path, mdir: Path, manifest: dict) -> None:
+    artifacts = manifest.get("gate_artifacts")
+    if not isinstance(artifacts, dict):
+        return
+    for item in artifacts.get("created") or []:
+        path = ws / str(item.get("path"))
+        if path.is_file() and _sha256_bytes(path.read_bytes()) == item.get("post_sha256"):
+            path.unlink()
+    for item in artifacts.get("rewritten") or []:
+        path = ws / str(item.get("path"))
+        pre_file = mdir / str(item.get("pre_file"))
+        if path.is_file() and pre_file.is_file():
+            osnorm.write_bytes(path, pre_file.read_bytes())
+    for rel in sorted(artifacts.get("created_dirs") or [], key=len, reverse=True):
+        d = ws / rel
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
+
+
+def _remove_created_ctx(ctx_dir: Path, runtime_sha: str | None = None) -> dict:
+    """只删除本事务拥有的 runtime；绝不递归删除可能已含用户文件的 ctx。
+
+    返回 `{"ok", "cleanup_incomplete", "warnings", "runtime_removed", "dir_removed"}`。
+    `ok=False` 表示清理未能安全完成（调用方不得谎报 rc=0）；用户文件保留属于
+    `cleanup_incomplete=True` 但 `ok=True` 的可报告状态。
+    """
+    result = {"ok": True, "cleanup_incomplete": False, "warnings": [],
+              "runtime_removed": False, "dir_removed": False}
+    if not ctx_dir.exists():
+        return result
+    runtime = ctx_dir / "runtime.json"
+
+    def _owned() -> bool | None:
+        if runtime_sha is None:
+            return None
+        try:
+            return runtime.is_file() and _sha256_bytes(runtime.read_bytes()) == runtime_sha
+        except OSError:
+            return None
+
+    try:
+        list(ctx_dir.iterdir())
+    except OSError as exc:
+        if _owned() is True:
+            try:
+                runtime.unlink()
+                result["runtime_removed"] = True
+            except OSError as unlink_exc:
+                result["warnings"].append(f"runtime_unlink_failed: {unlink_exc}")
+                result["ok"] = False
+        result.update(cleanup_incomplete=True,
+                      warnings=result["warnings"] + [
+                          f"ctx_enumeration_failed: {type(exc).__name__}: {exc}"])
+        result["ok"] = False
+        return result
+
+    # 只处理精确的 runtime 路径；未知/用户文件一律保留。
+    if runtime.is_file():
+        owned = _owned()
+        if owned is True:
+            try:
+                runtime.unlink()
+                result["runtime_removed"] = True
+            except OSError as exc:
+                result["warnings"].append(f"runtime_unlink_failed: {exc}")
+                result["ok"] = False
+        elif owned is None:
+            result["warnings"].append("runtime_ownership_unconfirmed: preserved")
+            result["ok"] = False
+        else:
+            result["warnings"].append("runtime_changed: preserved")
+            result["ok"] = False
+
+    # 仅当目录已经为空时删除目录；枚举后新增的文件不会被删除。
+    try:
+        if any(ctx_dir.iterdir()):
+            result["cleanup_incomplete"] = True
+            result["warnings"].append("ctx_preserved_user_files")
+        else:
+            ctx_dir.rmdir()
+            result["dir_removed"] = True
+    except OSError as exc:
+        result["cleanup_incomplete"] = True
+        result["warnings"].append(f"ctx_finalize_failed: {type(exc).__name__}: {exc}")
+        result["ok"] = False
+    return result
+
+
+def _migrate_restore(ws: Path, raw: bytes, ctx_dir: Path | None, ctx_existed: bool,
+                     runtime_written: bool, runtime_existed: bool,
+                     runtime_backup: bytes | None, runtime_sha: str | None,
+                     mdir: Path | None, gate_created: dict[Path, bytes],
+                     gate_rewritten: dict[Path, tuple[bytes, bytes]],
+                     gate_created_dirs: set[Path]) -> dict:
+    """补偿：恢复活跃文件；只有全部必要恢复成功才清理未发布迁移目录。"""
+    ok = True
+    steps: list[dict] = []
+    warnings: list[str] = []
+
+    def record(name: str, fn) -> bool:
+        nonlocal ok
+        try:
+            fn()
+            steps.append({"step": name, "ok": True})
+            return True
+        except Exception as exc:          # noqa: BLE001 - 逐项报告
+            ok = False
+            steps.append({"step": name, "ok": False,
+                          "detail": f"{type(exc).__name__}: {exc}"})
+            return False
+
+    record("bootstrap", lambda: osnorm.write_bytes(
+        ws / ".workspace" / "bootstrap.json", raw))
+    if runtime_written and ctx_dir is not None:
+        if not ctx_existed:
+            ctx_result = _remove_created_ctx(ctx_dir, runtime_sha)
+            steps.append({"step": "ctx-dir", "ok": ctx_result["ok"],
+                          "cleanup_incomplete": ctx_result["cleanup_incomplete"],
+                          "warnings": ctx_result["warnings"]})
+            ok = ok and ctx_result["ok"]
+            warnings.extend(ctx_result["warnings"])
+        elif runtime_existed and runtime_backup is not None:
+            record("runtime", lambda: osnorm.write_bytes(
+                ctx_dir / "runtime.json", runtime_backup))
+        elif not runtime_existed:
+            record("runtime", lambda: (ctx_dir / "runtime.json").unlink()
+                   if (ctx_dir / "runtime.json").is_file() else None)
+    gate_ok, gate_steps = _gate_restore(gate_created, gate_rewritten, gate_created_dirs)
+    steps.extend(gate_steps)
+    ok = ok and gate_ok
+    if ok and mdir is not None:
+        record("migration-dir", lambda: shutil.rmtree(mdir) if mdir.exists() else None)
+    return {"ok": ok, "steps": steps, "warnings": warnings,
+            "failed": [s["step"] for s in steps if not s["ok"]],
+            "recovery_dir": _rel_text(ws, mdir) if (mdir is not None and mdir.exists()) else None}
+
+
+def _manifest_is_committed(mdir: Path, migration_id: str) -> bool:
+    """完整 schema 2 manifest 的原子发布是提交点；存在即可识别，不依赖变量赋值。"""
+    try:
+        data = json.loads(osnorm.read_text(mdir / "manifest.json", bom=True))
+    except (OSError, ValueError, UnicodeError):
+        return False
+    return (isinstance(data, dict)
+            and data.get("schema_version") == 2
+            and data.get("migration_id") == migration_id
+            and isinstance(data.get("pre_sha256"), str)
+            and isinstance(data.get("post_sha256"), str))
+
+
+def migrate_init(ws: Path, apply: bool = False, rollback: str = "") -> int:
+    """`--migrate-init`：旧 `bootstrap.python`/`gate` → 本机状态。
+
+    默认 dry-run 零写盘。manifest 原子发布是提交点；提交前失败/取消进入补偿，
+    提交后不再触碰活跃文件。`--rollback` 先校验共享与本机 post 条件再恢复。
+    """
+    ws = Path(ws).expanduser().resolve()
+    boot_path = ws / ".workspace" / "bootstrap.json"
+    if rollback:
+        return _rollback_migration(ws, boot_path, rollback)
+
+    boot, boot_err = _load_bootstrap_checked(ws)
+    if boot_err is not None:
+        return _json_fail(boot_err["code"], boot_err["detail"], field="bootstrap")
+    if boot.get("workspace_status") == "template":
+        return _json_fail("E_WORKSPACE_STATUS_TEMPLATE",
+                          "workspace_status=template：模板正主不得执行迁移",
+                          field="migrate")
+    cert = check_initialized(ws)
+    if cert["state"] == "error":
+        return _json_fail("E_STATE_ERROR",
+                          "认证状态为 error：先修复/恢复现场再迁移",
+                          field="migrate")
+    if _local_binding_present(ws) and "python_runtime" in cert["missing"]:
+        actions = [a for a in cert["next_actions"] if a.get("for") == "python_runtime"]
+        payload = {"schema_version": INIT_SCHEMA_VERSION, "workspace": str(ws),
+                   "error": "E_MIGRATE_LOCAL_BINDING_REQUIRED",
+                   "detail": "本机存在他机 .local/v1 实质绑定且本机 UNBOUND："
+                             "先用本机身份配置运行时，禁止用共享旧 bootstrap.python 建绑定",
+                   "state": cert["state"], "missing": cert["missing"],
+                   "next_actions": actions, "exit_code": 1}
+        osnorm.emit_stdout(json.dumps(payload, ensure_ascii=False) + "\n")
+        return 1
+    legacy_python = boot.get("python") if isinstance(boot.get("python"), dict) else None
+    legacy_gate = "gate" in boot
+    readme_note = ""
+    if isinstance(boot.get("readme"), dict):
+        readme_note = str(boot["readme"].get("note") or "")
+    stale_readme_note = "§0.4" in readme_note
+    pending = {
+        "legacy_python": legacy_python is not None,
+        "legacy_gate": legacy_gate,
+        "stale_readme_note": stale_readme_note,
+    }
+    if not apply:
+        osnorm.emit_stdout(json.dumps({
+            "schema_version": INIT_SCHEMA_VERSION, "workspace": str(ws),
+            "apply": False, "changed": False, "pending": pending,
+            "next": ("python3 scripts/workspace_preflight.py --migrate-init --apply"
+                     if any(pending.values()) else "nothing-to-migrate"),
+        }, ensure_ascii=False) + "\n")
+        return 0
+    if not any(pending.values()):
+        osnorm.emit_stdout(json.dumps({
+            "schema_version": INIT_SCHEMA_VERSION, "workspace": str(ws),
+            "apply": True, "changed": False, "pending": pending,
+        }, ensure_ascii=False) + "\n")
+        return 0
+
+    raw = boot_path.read_bytes()
+    pre_sha = _sha256_bytes(raw)
+    migration_id = _migration_id()
+    mdir = _migrate_manifest_dir(ws, migration_id)
+    n = 1
+    while mdir.exists():
+        migration_id = f"{_migration_id()}-{n}"
+        mdir = _migrate_manifest_dir(ws, migration_id)
+        n += 1
+    actions: list[str] = []
+    warnings: list[str] = []
+    kept_existing = False
+    ctx_dir: Path | None = None
+    ctx_existed = False
+    runtime_existed = False
+    runtime_written = False
+    runtime_sha: str | None = None
+    runtime_backup: bytes | None = None
+    bind_started = False
+    bind_pre_exists = False
+    bind_pre_sha: str | None = None
+    gate_pre_map: dict[Path, tuple[str, bytes]] = {}
+    gate_created: dict[Path, bytes] = {}
+    gate_rewritten: dict[Path, tuple[bytes, bytes]] = {}
+    gate_created_dirs: set[Path] = set()
+    committed = False
+    manifest: dict = {}
+    result: dict = {}
+    try:
+        mdir.mkdir(parents=True)
+        osnorm.write_bytes(mdir / "bootstrap.json.pre", raw)
+        recovery = {
+            "schema_version": 1, "migration_id": migration_id,
+            "created_at": _now_iso(), "tool": "workspace_preflight.py",
+            "tool_version": TOOL_VERSION, "bootstrap_pre": "bootstrap.json.pre",
+            "pre_sha256": pre_sha, "runtime_written": False,
+        }
+        osnorm.write_text(mdir / "recovery.json",
+                          json.dumps(recovery, ensure_ascii=False, indent=2) + "\n",
+                          newline="lf")
+
+        _ls = _local_state_module(ws)
+        wid = _ls.ensure_workspace_id(ws)
+        if not wid:
+            raise RuntimeError("workspace_id 生成失败")
+        actions.append("workspace_id")
+        ident = _ls.resolve_identity(os.environ, _ls.detect_platform_info())
+        if ident is None:
+            raise RuntimeError("identity-unavailable")
+        cid = _ls.context_id(wid, ident)
+        ctx_dir = _ls.state_root(ws) / cid
+        ctx_existed = ctx_dir.is_dir()
+        runtime_existed = ctx_existed and (ctx_dir / "runtime.json").is_file()
+        if runtime_existed:
+            runtime_backup = (ctx_dir / "runtime.json").read_bytes()
+            osnorm.write_bytes(mdir / "runtime.json.pre", runtime_backup)
+        recovery.update({"context_id": cid, "context_existed": ctx_existed,
+                         "runtime_existed": runtime_existed,
+                         "runtime_pre_sha256": (_sha256_bytes(runtime_backup)
+                                                if runtime_backup is not None else None)})
+        osnorm.write_text(mdir / "recovery.json",
+                          json.dumps(recovery, ensure_ascii=False, indent=2) + "\n",
+                          newline="lf")
+
+        if legacy_python is not None:
+            cur = _ls.read_state(ws, wid, ident, ephemeral=False)
+            if cur.get("status") == "BOUND":
+                # 用户裁决 4A：本机 BOUND 权威优先，不重绑、不改 mode，只清共享旧字段
+                kept_existing = True
+                actions.append("kept-existing-local-runtime")
+                warnings.append("kept_existing_local_runtime_over_legacy_bootstrap")
+            else:
+                mode = legacy_python.get("mode")
+                if mode == "venv":
+                    mode = "local-venv"
+                if mode not in ("uv", "local-venv", "mcp"):
+                    raise RuntimeError(f"bootstrap.python.mode 非法：{mode!r}")
+                runtime = _clean_runtime(legacy_python)
+                ident_text = str(runtime.get("identifier") or "").strip()
+                version = str(legacy_python.get("version") or "")
+                if mode == "mcp":
+                    if not str(runtime.get("mcp_server") or "").strip() or \
+                            not str(runtime.get("mcp_tool") or "").strip():
+                        raise RuntimeError("bootstrap.python.mode=mcp 缺 mcp_server/mcp_tool")
+                    ident_text = None
+                else:
+                    if not ident_text:
+                        raise RuntimeError("bootstrap.python.runtime.identifier 缺失")
+                    ok, probe = _runnable_venv(ws, ident_text)
+                    if not ok:
+                        raise RuntimeError(f"venv 不可跑：{probe}")
+                    version = version or str(probe.get("version") or "")
+                source = str(legacy_python.get("decision_source") or "legacy-bootstrap")
+                rt = ctx_dir / "runtime.json"
+                bind_pre_exists = rt.is_file()
+                bind_pre_sha = (_sha256_bytes(rt.read_bytes())
+                                if bind_pre_exists else None)
+                bind_started = True
+                recovery.update({"bind_started": True,
+                                 "bind_pre_exists": bind_pre_exists,
+                                 "bind_pre_sha256": bind_pre_sha})
+                osnorm.write_text(mdir / "recovery.json",
+                                  json.dumps(recovery, ensure_ascii=False, indent=2) + "\n",
+                                  newline="lf")
+                res = _ls.bind(ws, wid, ident, mode, ident_text, version, ephemeral=False,
+                               runtime=runtime or None,
+                               capabilities=legacy_python.get("capabilities"),
+                               decision_source=f"migrate-init:{source}")
+                if res.get("status") != "BOUND":
+                    raise RuntimeError(f"bind 未返回 BOUND：{res}")
+                # bind 一旦落盘就是本事务写过的 runtime：先标记归属，再做后续探测；
+                # 二次探测失败/取消时补偿必须能恢复或删除它。
+                runtime_written = True
+                rt = ctx_dir / "runtime.json"
+                runtime_sha = _sha256_bytes(rt.read_bytes()) if rt.is_file() else None
+                recovery["runtime_written"] = True
+                recovery["runtime_post_sha256"] = runtime_sha
+                osnorm.write_text(mdir / "recovery.json",
+                                  json.dumps(recovery, ensure_ascii=False, indent=2) + "\n",
+                                  newline="lf")
+                if mode != "mcp":
+                    ok, probe = _runnable_venv(ws, ident_text)
+                    if not ok:
+                        raise RuntimeError(f"BOUND 后解释器不可跑：{probe}")
+                actions.append("bind-runtime")
+
+        if legacy_gate:
+            gate_py = ws / "scripts" / "gate_status.py"
+            if not gate_py.is_file():
+                raise RuntimeError("缺 scripts/gate_status.py，无法归档 bootstrap.gate")
+            # 归属必须在调用真实子步骤之前建立：先把本 scope 既有前像落盘，
+            # 再允许 gate 写 archive；失败/取消时恢复目录已有原始字节。
+            gate_history = _gate_history_path(ws)
+            gate_before_files, gate_before_dirs, gate_pre_map = _gate_pre_snapshot(
+                ws, mdir, gate_history)
+            recovery.update({
+                "gate_pre_dir": "gate-pre",
+                "gate_pre_files": len(gate_pre_map),
+                "gate_pre_scope": _rel_text(ws, gate_history),
+            })
+            osnorm.write_text(mdir / "recovery.json",
+                              json.dumps(recovery, ensure_ascii=False, indent=2) + "\n",
+                              newline="lf")
+            gate_rc = 0
+            gate_detail = ""
+            try:
+                proc = osnorm.run_text(
+                    [sys.executable, "-B", str(gate_py), "--workspace", str(ws),
+                     "--migrate-legacy", "--json"], cwd=str(ws))
+                gate_rc = proc.returncode
+                gate_detail = (proc.stderr or proc.stdout or "")[:300]
+            finally:
+                gate_after_files, gate_after_dirs = _gate_state(ws, gate_history)
+                gate_created = {p: data for p, data in gate_after_files.items()
+                                if p not in gate_before_files}
+                gate_rewritten = {p: (gate_before_files[p], data)
+                                  for p, data in gate_after_files.items()
+                                  if p in gate_before_files
+                                  and gate_before_files[p] != data}
+                gate_created_dirs = gate_after_dirs - gate_before_dirs
+            if gate_rc != 0:
+                raise RuntimeError(f"gate 迁移失败：{gate_detail}")
+            actions.append("migrate-legacy-gate")
+
+        boot = json.loads(osnorm.read_text(boot_path, bom=True))
+        if legacy_python is not None:
+            boot.pop("python", None)
+            actions.append("remove-bootstrap-python")
+        if stale_readme_note and isinstance(boot.get("readme"), dict):
+            boot["readme"]["note"] = str(boot["readme"].get("note") or "").replace("§0.4", "§16")
+            actions.append("readme-note")
+        osnorm.write_text(boot_path, json.dumps(boot, ensure_ascii=False, indent=2) + "\n",
+                          newline="lf")
+        post_cert = check_initialized(ws)
+        if post_cert["state"] == "error":
+            codes = ",".join(str(e.get("code")) for e in post_cert.get("errors") or [])
+            raise RuntimeError(f"post-certification-error: {codes}")
+        post_sha = _sha256_bytes(boot_path.read_bytes())
+        runtime_post_sha = None
+        runtime_post_exists = False
+        if runtime_written and ctx_dir is not None:
+            rt = ctx_dir / "runtime.json"
+            runtime_post_exists = rt.is_file()
+            runtime_post_sha = _sha256_bytes(rt.read_bytes()) if runtime_post_exists else None
+        manifest = {
+            "schema_version": 2,
+            "migration_id": migration_id,
+            "created_at": _now_iso(),
+            "tool": "scripts/workspace_preflight.py",
+            "tool_version": TOOL_VERSION,
+            "source": "legacy-bootstrap",
+            "pre_sha256": pre_sha,
+            "post_sha256": post_sha,
+            "context_id": cid,
+            "context_created": not ctx_existed,
+            "runtime_existed": runtime_existed,
+            "runtime_backup": bool(runtime_backup),
+            "runtime_written": runtime_written,
+            "runtime_pre_sha256": (_sha256_bytes(runtime_backup)
+                                   if runtime_backup is not None else None),
+            "runtime_post_exists": runtime_post_exists,
+            "runtime_post_sha256": runtime_post_sha,
+            "kept_existing_local_runtime": kept_existing,
+            "warnings": warnings,
+            "actions": actions,
+            "gate_artifacts": _gate_artifacts(ws, mdir, gate_created, gate_rewritten,
+                                              gate_created_dirs, gate_pre_map),
+        }
+        osnorm.write_text(mdir / "manifest.json",
+                          json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                          newline="lf")
+        committed = True
+        result = {
+            "schema_version": INIT_SCHEMA_VERSION, "workspace": str(ws),
+            "apply": True, "changed": True, "migration": migration_id,
+            "manifest": _rel_text(ws, mdir / "manifest.json"),
+            "pre_sha256": pre_sha, "post_sha256": post_sha,
+            "actions": actions, "warnings": warnings,
+            "kept_existing_local_runtime": kept_existing,
+            "runtime_written": runtime_written,
+            "check_initialized": {"state": post_cert["state"]},
+        }
+    except BaseException as exc:          # noqa: BLE001 - 取消/异常都进入补偿
+        cancelled = isinstance(exc, KeyboardInterrupt)
+        # bind 已发布但内部调用尚未返回：按实际 runtime 字节识别归属并补偿。
+        if bind_started and not runtime_written and ctx_dir is not None:
+            try:
+                rt = ctx_dir / "runtime.json"
+                if rt.is_file():
+                    sha = _sha256_bytes(rt.read_bytes())
+                    if not bind_pre_exists or sha != bind_pre_sha:
+                        runtime_written = True
+                        runtime_sha = sha
+                        warnings.append("bind_published_before_return_detected")
+                        recovery["runtime_written"] = True
+                        recovery["runtime_post_sha256"] = sha
+                        osnorm.write_text(
+                            mdir / "recovery.json",
+                            json.dumps(recovery, ensure_ascii=False, indent=2) + "\n",
+                            newline="lf")
+            except (OSError, ValueError):
+                pass
+        # manifest 完整发布后即提交；信号落在写返回与 committed 赋值之间也不得撤销。
+        if not committed and _manifest_is_committed(mdir, migration_id):
+            committed = True
+        if committed:
+            payload = {
+                "schema_version": INIT_SCHEMA_VERSION, "workspace": str(ws),
+                "error": ("E_MIGRATE_CANCELLED" if cancelled
+                          else "E_MIGRATE_APPLY_FAILED"),
+                "detail": (f"{type(exc).__name__}: {exc}" if not cancelled else "cancelled"),
+                "migration": migration_id,
+                "committed": True,
+                "manifest": _rel_text(ws, mdir / "manifest.json"),
+                "recovery_dir": _rel_text(ws, mdir) if mdir.exists() else None,
+                "exit_code": 130 if cancelled else 1,
+            }
+            if cancelled:
+                payload["cancelled"] = True
+            osnorm.emit_stdout(json.dumps(payload, ensure_ascii=False) + "\n")
+            return 130 if cancelled else 1
+        restore = _migrate_restore(ws, raw, ctx_dir, ctx_existed, runtime_written,
+                                   runtime_existed, runtime_backup, runtime_sha, mdir,
+                                   gate_created, gate_rewritten, gate_created_dirs)
+        payload = {
+            "schema_version": INIT_SCHEMA_VERSION, "workspace": str(ws),
+            "error": ("E_MIGRATE_CANCELLED" if cancelled else "E_MIGRATE_APPLY_FAILED"),
+            "detail": (f"{type(exc).__name__}: {exc}" if not cancelled else "cancelled"),
+            "migration": migration_id, "recovery_dir": restore.get("recovery_dir"),
+            "restore": restore, "exit_code": 130 if (cancelled and restore.get("ok")) else 1,
+        }
+        if cancelled:
+            payload["cancelled"] = True
+        osnorm.emit_stdout(json.dumps(payload, ensure_ascii=False) + "\n")
+        if cancelled and restore.get("ok"):
+            return 130
+        return 1
+    if not committed:                     # pragma: no cover - 防御
+        return _json_fail("E_MIGRATE_APPLY_FAILED", "not committed", field="migrate")
+    osnorm.emit_stdout(json.dumps(result, ensure_ascii=False) + "\n")
+    return 0
+
+
+def _rollback_migration(ws: Path, boot_path: Path, rollback: str) -> int:
+    """显式回滚：先校验共享与本机 post 条件/前像，全部通过才写。"""
+    try:
+        mdir = _migrate_manifest_dir(ws, rollback)
+        manifest = json.loads(osnorm.read_text(mdir / "manifest.json", bom=True))
+        pre = mdir / "bootstrap.json.pre"
+        if not pre.is_file():
+            return _json_fail("E_MIGRATE_ROLLBACK_CONFLICT",
+                              f"缺备份：{pre}", field="migrate")
+        pre_bytes = pre.read_bytes()
+        expected_pre = manifest.get("pre_sha256")
+        if (not isinstance(expected_pre, str)
+                or _sha256_bytes(pre_bytes) != expected_pre):
+            return _json_fail(
+                "E_MIGRATE_ROLLBACK_CONFLICT",
+                "bootstrap.json.pre 前像 sha256 与 manifest.pre_sha256 不一致："
+                "拒绝恢复（保留两侧现场）", field="migrate")
+        current = boot_path.read_bytes()
+        if _sha256_bytes(current) != manifest.get("post_sha256"):
+            return _json_fail(
+                "E_MIGRATE_ROLLBACK_CONFLICT",
+                "当前 bootstrap.json sha256 与 manifest.post_sha256 不一致："
+                "拒绝回滚（防止覆盖后续手工改动）", field="migrate")
+
+        written = _runtime_written_from_manifest(manifest)
+        if written is None:
+            return _json_fail(
+                "E_MIGRATE_ROLLBACK_CONFLICT",
+                "旧 manifest 无 runtime_written 证据且记录了 bind-runtime："
+                "无法安全确认本机 post 状态；保留备份，拒绝回滚", field="migrate")
+        ctx_id = manifest.get("context_id")
+        ctx_dir = (ws / ".workspace" / ".local" / "v1" / str(ctx_id)
+                   if ctx_id else None)
+        if written:
+            if not ctx_id or ctx_dir is None:
+                return _json_fail("E_MIGRATE_ROLLBACK_CONFLICT",
+                                  "manifest 记录 runtime_written 但缺 context_id",
+                                  field="migrate")
+            rt = ctx_dir / "runtime.json"
+            exists_now = rt.is_file()
+            if exists_now != bool(manifest.get("runtime_post_exists")):
+                return _json_fail(
+                    "E_MIGRATE_ROLLBACK_CONFLICT",
+                    "本机 runtime.json 存在性与 manifest.runtime_post_exists 不一致："
+                    "拒绝回滚（可能已被重绑/移除）", field="migrate")
+            if exists_now and _sha256_bytes(rt.read_bytes()) != manifest.get(
+                    "runtime_post_sha256"):
+                return _json_fail(
+                    "E_MIGRATE_ROLLBACK_CONFLICT",
+                    "本机 runtime.json sha256 与 manifest.runtime_post_sha256 不一致："
+                    "拒绝回滚（可能已被重绑/替换）", field="migrate")
+            if manifest.get("runtime_existed"):
+                if not (mdir / "runtime.json.pre").is_file():
+                    return _json_fail("E_MIGRATE_ROLLBACK_CONFLICT",
+                                      "缺 runtime.json.pre 前像", field="migrate")
+                if _sha256_bytes((mdir / "runtime.json.pre").read_bytes()) != manifest.get(
+                        "runtime_pre_sha256"):
+                    return _json_fail("E_MIGRATE_ROLLBACK_CONFLICT",
+                                      "runtime 前像 sha256 失配", field="migrate")
+        gate_problem = _rollback_validate_gate(ws, mdir, manifest)
+        if gate_problem:
+            return _json_fail("E_MIGRATE_ROLLBACK_CONFLICT", gate_problem,
+                              field="migrate")
+        # 全部条件（含前像哈希）通过后才写
+        osnorm.write_bytes(boot_path, pre_bytes)
+        ctx_result = None
+        if written and ctx_dir is not None:
+            if manifest.get("context_created"):
+                ctx_result = _remove_created_ctx(
+                    ctx_dir, manifest.get("runtime_post_sha256"))
+            elif manifest.get("runtime_existed"):
+                osnorm.write_bytes(ctx_dir / "runtime.json",
+                                   (mdir / "runtime.json.pre").read_bytes())
+            elif (ctx_dir / "runtime.json").is_file():
+                (ctx_dir / "runtime.json").unlink()
+        _rollback_apply_gate(ws, mdir, manifest)
+        if ctx_result is not None and not ctx_result.get("ok"):
+            osnorm.emit_stdout(json.dumps({
+                "schema_version": INIT_SCHEMA_VERSION, "workspace": str(ws),
+                "error": "E_MIGRATE_ROLLBACK_CLEANUP_INCOMPLETE",
+                "detail": "shared/runtime/gate 已按 manifest 恢复，但新建 ctx 清理无法安全完成；"
+                          "ctx 与用户文件保留",
+                "migration": rollback, "rolled_back": True,
+                "cleanup_incomplete": True, "cleanup": ctx_result,
+                "recovery_dir": _rel_text(ws, mdir),
+                "post_sha256": _sha256_bytes(boot_path.read_bytes()),
+                "exit_code": 1}, ensure_ascii=False) + "\n")
+            return 1
+        payload = {
+            "schema_version": INIT_SCHEMA_VERSION, "workspace": str(ws),
+            "migration": rollback, "rolled_back": True,
+            "runtime_written": written,
+            "post_sha256": _sha256_bytes(boot_path.read_bytes()),
+            "changed": True}
+        if ctx_result is not None:
+            payload["cleanup_incomplete"] = ctx_result.get("cleanup_incomplete", False)
+            if ctx_result.get("warnings"):
+                payload["warnings"] = ctx_result["warnings"]
+        osnorm.emit_stdout(json.dumps(payload, ensure_ascii=False) + "\n")
+        return 0
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        return _json_fail("E_MIGRATE_ROLLBACK_FAILED", str(exc), field="migrate")
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workspace", default=".")
@@ -1281,10 +2068,16 @@ def main(argv: list[str]) -> int:
                       help="CI 二值别名：仅 initialized=true 时 exit 0（其余非零）")
     mode.add_argument("--record-git", default=None, metavar="STATE",
                       help="机械写 bootstrap.git：initialized|declined（不手改 JSON）")
+    mode.add_argument("--migrate-init", action="store_true",
+                      help="旧 bootstrap.python/gate → 本机状态；默认 dry-run，--apply 才写盘")
     mode.add_argument("--record-readme", default="", metavar="MODE",
                       help="记录 README 决策：auto=按工作区内容自动生成 / provided=用户提供说明后结合生成 / declined=不重构")
     mode.add_argument("--layout-only", action="store_true",
                       help="只读诊断：打印本机 venv 布局 JSON（exit 0=找到解释器，1=本机 runtime 损坏/失配，3=没有/未配置）")
+    ap.add_argument("--apply", action="store_true",
+                    help="配合 --migrate-init：执行迁移（默认 dry-run 零写盘）")
+    ap.add_argument("--rollback", default="", metavar="UTC",
+                    help="配合 --migrate-init：按 manifest post_sha256 校验后回滚")
     ap.add_argument("--decision-source", default="", metavar="TEXT",
                     help="--record-git declined 的决策来源（测试副本用 test-copy:sandbox_provision）")
     ap.add_argument("--strict", action="store_true")
@@ -1293,6 +2086,10 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
 
     ws = Path(a.workspace).expanduser().resolve()
+    if a.apply and not a.migrate_init:
+        ap.error("--apply 只用于 --migrate-init")
+    if a.rollback and not a.migrate_init:
+        ap.error("--rollback 只用于 --migrate-init")
 
     # D7.1 早退模式：在旧 preflight 的 workspace 检查之前分派，认证器自己产结构化错误。
     if a.check_initialized or a.require_initialized:
@@ -1318,6 +2115,8 @@ def main(argv: list[str]) -> int:
         return int(result["exit_code"])
     if a.record_git is not None:
         return record_git(ws, a.record_git, a.decision_source)
+    if a.migrate_init:
+        return migrate_init(ws, apply=bool(a.apply), rollback=a.rollback)
     boot_p = ws / ".workspace" / "bootstrap.json"
     boot, boot_err = _load_bootstrap_checked(ws, require_schema=False)
     if boot_err is not None:

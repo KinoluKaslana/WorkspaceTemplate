@@ -88,6 +88,7 @@ TEMPLATE_FILES = [
     "tests/test_template_status_authority.py",
     "tests/test_workspace_preflight.py",
     "tests/test_init_certification.py",
+    "tests/test_migration_r4.py",
     "tests/test_skill_audit.py",
     ".workspace/skills/_TEMPLATE.md",
     ".workspace/skills/workspace-skill-authoring/SKILL.md",

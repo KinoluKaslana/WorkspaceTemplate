@@ -24,7 +24,7 @@
 | `docs_hit_report.py` | 判据集命中报告（`tests/docs_probe.json`） | `--min 9 --top 2 --json` | 0 达标 / 1 未达标 / 2 stale |
 | `docs_alias_audit.py` | 别名审计：死指针/指纹漂移/来源合规/留一验证 | `[--strict] [--restore] [--json]` | 0 / 1 |
 | `template_sync.py` | 按 ref 同步模板层：dry-run / apply / prune / rollback；**写盘与校验都是事务性的**（失败自动回滚，`--keep-on-fail` 保留现场） | `--workspace . --ref alpha [--apply --prune --verify --json]`；`--rollback <备份目录>`；`--keep-on-fail` | 0 / 1 前置失败 / 2 校验失败（已回滚）/ 3 写盘或校验器异常（已回滚）/ 4 回滚失败（需按 MANIFEST 手工恢复） |
-| `workspace_preflight.py` | 跨设备预检：逐项「登记 vs 本机实际」（条目以 `--json` 的 `items` 为准）；`--layout-only` 只读诊断 venv 布局；`--check-initialized` / `--require-initialized` 五项合取认证；`--record-git` 机械入口 | `[--workspace .] [--json] [--strict] [--harness …] [--layout-only] [--check-initialized\|--require-initialized] [--record-git initialized\|declined]` | 普通预检 0/1；认证 0 已初始化 / 3 未初始化 / 1 认证失败 / 2 用法；`--layout-only`：0 找到解释器 / 0 mcp（`layout=n/a`，不探测）/ 1 本机 runtime 损坏或 root-mismatch / 3 没有、未配置或缺 identifier |
+| `workspace_preflight.py` | 跨设备预检：逐项「登记 vs 本机实际」（条目以 `--json` 的 `items` 为准）；`--layout-only` 只读诊断 venv 布局；`--check-initialized` / `--require-initialized` 五项合取认证；`--record-git` 机械入口；`--migrate-init` 迁移引擎（默认 dry-run，显式 apply/rollback） | `[--workspace .] [--json] [--strict] [--harness …] [--layout-only] [--check-initialized\|--require-initialized] [--record-git initialized\|declined] [--migrate-init [--apply\|--rollback UTC]]` | 普通预检 0/1；认证 0 已初始化 / 3 未初始化 / 1 认证失败 / 2 用法；`--layout-only`：0 找到解释器 / 0 mcp（`layout=n/a`，不探测）/ 1 本机 runtime 损坏或 root-mismatch / 3 没有、未配置或缺 identifier；迁移 dry-run 0，apply 0/1/130，rollback 0/1/2 |
 | `pyenv_init.py` | Python 运行时初始化：uv / 手动 venv / MCP | `--mode uv\|venv\|mcp [--apply] [--json]` | 0 / 1 / 2 参数 / 3 需装 uv / 4 校验失败 / 5 已配置拒绝 |
 | `repo_identity.py` | 仓库身份三段纯函数流水线：编码规范化 → 路径格式转换 → 白名单判定 | `from repo_identity import normalize_encoding, convert_format, repair, classify` | 库：非法或不可证明输入返回 `None` |
 | `gate_status.py` | harness 接线自检：各客户端有没有**运行期** gate 证据 | `[--require cc,codex,hermes,dsh] [--ttl-minutes N] [--json]` | 0 有证据 / 1 `--require` 缺证据 |
@@ -165,6 +165,24 @@ R2 不提供迁移 CLI（dry-run/apply/rollback）；旧 `bootstrap.python`/`gat
 由 R4 的 `legacy-workspace-upgrade` 提供。R2 对旧 MCP 只输出
 `runtime_migration_pending` 状态（`status_only=true`、`command=""`），不生成可执行
 迁移命令。
+
+## 5.2 迁移引擎：`--migrate-init`（R4）
+
+R4 提供迁移引擎，但**不执行真实实例迁移**；默认 dry-run 零写盘：
+
+```bash
+python3 scripts/workspace_preflight.py --workspace . --migrate-init --json
+python3 scripts/workspace_preflight.py --workspace . --migrate-init --apply --json
+python3 scripts/workspace_preflight.py --workspace . --migrate-init --rollback <UTC> --json
+```
+
+- dry-run 只输出 `pending`（旧 `bootstrap.python` / `bootstrap.gate` / §0.4 注记）；
+- `--apply` 显式执行，manifest schema 2 原子发布是提交点；提交前失败/取消补偿，
+  提交后保留完整可回滚清单；
+- `--rollback` 先校验 `bootstrap.json.pre` 的 `pre_sha256`、当前 `post_sha256`、
+  本机 runtime post 与 gate 前像，全部通过才写；
+- 只操作显式目标；模板同步、默认启动、coach 不自动调用。实迁、skills/TOOLS 收尾待
+  R5+用户放行；R4 不删除真实实例的 `bootstrap.python`/gate。
 
 ## 5.5 Gate 接线：`gate_status.py`
 

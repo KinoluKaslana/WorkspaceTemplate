@@ -203,7 +203,7 @@
   },
   "scripts/verify_rules.py": {
     "clauses": {},
-    "file_sha256": "675ef655f5fb765e6c213940675f25ea51ddd039bd111c797383ea3754384954",
+    "file_sha256": "f563b5000bb9800a42c54ed111fd00092c29377682692050723e9d6d40635711",
     "marked": 0
   },
   "scripts/release_anchor.py": {
@@ -268,7 +268,7 @@
   },
   "scripts/workspace_preflight.py": {
     "clauses": {},
-    "file_sha256": "a6ed064e5db09215988d47e9b950a1c4cb764e85853311ad92977df485c6d27c",
+    "file_sha256": "b63e5958676821f52cc4d899e97925b5f00e64bc05a27995c07ec65f27a3ee5b",
     "marked": 0
   },
   "scripts/pyenv_init.py": {
@@ -306,6 +306,11 @@
     "file_sha256": "31b28967c9f4731f9e27c6f4a580086e0a7ac436567a44fec8e7b47d8aa7ecd5",
     "marked": 0
   },
+  "tests/test_migration_r4.py": {
+    "clauses": {},
+    "file_sha256": "6b566fa5f6654bedaf6a2e909948f0942f74fc3ac7e299d3e815409657b7fab5",
+    "marked": 0
+  },
   "tests/test_skill_audit.py": {
     "clauses": {},
     "file_sha256": "651731b3d01883e6e37471eca654c9e859f74559138c17bb42b82a13f44a61c3",
@@ -328,7 +333,7 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "41b8b7ecd9e892ae44db9a7455c7d2c06e81706ecac0cf33f15b031485f90f06",
+    "file_sha256": "e971f612fb8c8c591796c14f2e25dde61214715df1156798f7836d5aad75724f",
     "marked": 0
   },
   "docs/skills.md": {
@@ -338,7 +343,7 @@
   },
   "docs/tools.md": {
     "clauses": {},
-    "file_sha256": "121ec9f542ca4a1fbf8dae8d138d66430b8716621aafc92b40b5841b52097fe2",
+    "file_sha256": "9368972a2cf57672a69bcb1d129c50ebf6ef2eafe2b80fff7993b3efdb03b9d2",
     "marked": 0
   },
   "docs/next-actions.md": {
@@ -363,7 +368,7 @@
   },
   "UPGRADE.md": {
     "clauses": {},
-    "file_sha256": "84e5429b6d45b4403f50ad8bc293637439e15acbaa09afef9ec8d22b3b77d783",
+    "file_sha256": "b02d46d9518ea264d50011d17b7a6f6e2035525be3282e791cb0f4bc030fa117",
     "marked": 0
   },
   ".workspace/skills/legacy-workspace-upgrade/SKILL.md": {
