@@ -386,6 +386,18 @@ class FailClosed13(CertBase):
         self.assertEqual(row["status"], "mismatch", row)
         self.assertEqual(row["recorded"].get("error_code"), "E_IDENTITY_UNAVAILABLE")
 
+    def test_initialized_does_not_short_circuit_gate(self):
+        ws = self._bound_with_old_python()
+        rc, data = cert(ws)
+        self.assertEqual(rc, 0, data)
+        self.assertTrue(data["initialized"])
+        proc = osnorm.run_text(
+            [sys.executable, "-B", str(ws / "scripts" / "gate_status.py"),
+             "--require", "dsh", "--record"],
+            cwd=str(ws), env=env_with_seed(), errors="replace")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertFalse(list((ws / ".workspace").rglob("gate.json")))
+
     def test_n1_true_unbound_still_configures(self):
         boot = default_boot(
             python={"mode": "local-venv", "version": "3.14.8",
@@ -906,7 +918,7 @@ class DocsStageBoundary(unittest.TestCase):
     def test_r2_docs_state_mechanical_facts_not_r3_obligations(self):
         targets = {
             "UPGRADE §5.1": self._slice(SRC / "UPGRADE.md",
-                                        "### 5.1", "## 常见失败"),
+                                        "### 5.1", "### 5.2"),
             "docs/tools §5.1": self._slice(SRC / "docs" / "tools.md",
                                             "## 5.1", "## 5.5"),
             "docs/dsh §2.1": self._slice(SRC / "docs" / "dsh.md",
@@ -919,6 +931,10 @@ class DocsStageBoundary(unittest.TestCase):
         self.assertIn("R3", targets["docs/next-actions"])
         self.assertIn("现行模板政策头", targets["UPGRADE §5.1"])
         self.assertIn("普通可执行动作", targets["docs/next-actions"])
+        r3 = self._slice(SRC / "UPGRADE.md", "### 5.2", "## 常见失败")
+        self.assertIn("R3（D7.2）", r3)
+        self.assertIn("runtime_migration_pending", r3)
+        self.assertIsNotNone(re.search(r"必须|不得", r3))
 
 
 class InitCoach(unittest.TestCase):
@@ -1122,6 +1138,23 @@ class InitCoach(unittest.TestCase):
         raw = json.loads(osnorm.read_text(scoped))
         self.assertEqual(raw.get("sess-old"), ["uninitialized"])
         self.assertFalse(legacy.exists())
+
+
+class ContractMetadata(unittest.TestCase):
+    def test_contract_key_coverage(self):
+        meta = json.loads(osnorm.read_text(SRC / ".workspace" / "clauses.meta.json"))
+        self.assertEqual(len(meta), 136)
+        covered = {item.get("certified_by") for item in meta.values()
+                   if item.get("certified_by")}
+        self.assertTrue(set(wp.INIT_CHECK_KEYS) - {"bootstrap"} <= covered,
+                        sorted(covered))
+        for rid, item in meta.items():
+            if "sunk_to" in item:
+                paths = item["sunk_to"] if isinstance(item["sunk_to"], list) else [
+                    item["sunk_to"]]
+                for rel in paths:
+                    self.assertTrue((SRC / rel).is_file(), (rid, rel))
+                    self.assertTrue(rel.startswith(".workspace/skills/"), (rid, rel))
 
 
 class NextActionsContract(unittest.TestCase):

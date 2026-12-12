@@ -78,7 +78,7 @@ python3 scripts/skill_audit.py --tools-snippet    # 打印需补进 TOOLS.md 的
 
 - `preflight` 报 `python` mismatch（旧记录不全或 venv 不在本机）→ 用机械入口重新绑定：
   `python3 scripts/pyenv_init.py --mode <uv|venv|mcp> --apply`；
-  旧工作区里已有 `bootstrap.python.mode` 时会被 `already-configured` 拒绝，**迁移到本机状态需 `--force` 并取得用户同意**；
+  旧工作区里已有 `bootstrap.python.mode` 时会被 `already-configured` 拒绝；`--force` 只重建/重绑本机 `runtime.json`，不删除旧共享字段。完整迁移（含删除 `bootstrap.python`/旧 gate）待 R4/R5，R3 不自动执行；
 - `runtime.identifier` 是 **venv 目录名**（如 `.venv-314`），**不是**绝对路径、也不是解释器路径；
   本机状态**不得**写明文绝对路径（R8），解释器/uv 路径只登记在 `TOOLS.md`；
 - `bootstrap.python` 只作读取兼容，不再写入；`bootstrap.workspace_status` / `workspace_id` 仍随工作区走。
@@ -141,6 +141,19 @@ R2（D7.1）只提供**只读诊断 / CI 接口**与认证机械入口；政策�
 - init coach 默认关；`WORKSPACE_INIT_COACH=1` 时只对 `uninitialized`/`error` 投递，
   `initialized` 零注入；每会话按 state 集合去重；advisory，不 deny，dsh 只在工具结果后以
   `additionalContexts` 投递。`initialized` 不短路 §15。
+
+### 5.2 R3（D7.2）政策精简与迁移过渡
+
+R3 把默认启动改为 `python3 scripts/workspace_preflight.py --check-initialized --json` 的
+`state` 路由：`initialized` 不重复初始化，`uninitialized` 只按 `next_actions` 补缺，
+`error` 停止写入并报告。`initialized` 只免除重复初始化，不短路 §15 gate；coach 只是提示层，
+`initialized` 零注入，失败时手动认证。
+
+迁移过渡（R4/R5 前）：`.workspace/.local/v1/<context_id>/runtime.json` 是本机机器事实；
+旧 `bootstrap.python` 与旧 gate 数据继续保留，R3 不自动迁移或删除。模板同步、默认启动、
+coach、认证不得自动改共享旧字段；未迁实例保留 legacy 识别与受控升级路径，完整迁移必须
+显式 apply 并经用户确认，入口待 R4。S8 仅提示 `runtime_migration_pending`（`status_only`、
+空 command、`ask_user=false`），迁移 CLI 仍不在 R3 提供，R4 再接。
 
 ## 常见失败
 

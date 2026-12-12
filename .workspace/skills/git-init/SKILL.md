@@ -60,21 +60,17 @@ git push -u origin <branch>    # 需用户凭据/授权；失败不回滚本地�
 
 ### 第 4 步：bootstrap 登记（核心动作）
 
-更新 `.workspace/bootstrap.json`，新增/翻转 `git` 节：
+不要手改 `.workspace/bootstrap.json` 的 `git` 节；用机械入口登记：
 
-```json
-"git": {
-  "status": "initialized",
-  "remote": "<地址或 null（纯本地仓）>",
-  "default_branch": "main",
-  "initialized_at": "<今天>",
-  "note": "declined → initialized 由 git-init skill 翻转；remote 变更须同步本节"
-}
+```bash
+python3 scripts/workspace_preflight.py --record-git initialized
 ```
 
-同时 TOOLS.md 记一行环境事实（仓库地址、分支、初始化日期）。
+该入口按当前工作区自身 `.git` 实体校验 remote/顶层，写入 `status`、`remote`、
+`default_branch`、`initialized_at`。同时 TOOLS.md 记一行环境事实
+（仓库地址、分支、初始化日期）。
 
-### 第 5 步：README 决策（AGENT_RULES §0.4，建仓后必问）
+### 第 5 步：README 决策（AGENT_RULES §16，建仓后必问）
 
 建仓完成后立刻问用户：**是否需要重构 README？**
 

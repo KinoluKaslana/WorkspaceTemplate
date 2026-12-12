@@ -15,37 +15,49 @@
   "severity": "MUST",
   "trigger": "python-runtime",
   "check": "manual:首次启动必须向用户询问运行时，属交互义务",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "python_runtime",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R4": {
   "severity": "INFO",
   "trigger": "python-runtime",
   "check": "",
-  "reviewed": false
+  "reviewed": false,
+  "certified_by": "python_runtime",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R5": {
   "severity": "MUST_NOT",
   "trigger": "python-runtime",
   "check": "python3 scripts/mark_rules.py check AGENT_RULES.md",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "python_runtime",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R6": {
   "severity": "MUST_NOT",
   "trigger": "python-runtime",
   "check": "manual:初始化联网行为需观察，不在脚本可判范围",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "python_runtime",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R7": {
   "severity": "INFO",
   "trigger": "python-runtime",
   "check": "",
-  "reviewed": false
+  "reviewed": false,
+  "certified_by": "python_runtime",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R8": {
   "severity": "MUST",
   "trigger": "python-runtime",
   "check": "python3 scripts/workspace_preflight.py",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "python_runtime",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R9": {
   "severity": "INFO",
@@ -57,49 +69,74 @@
   "severity": "MAY",
   "trigger": "python-runtime",
   "check": "",
-  "reviewed": false
+  "reviewed": false,
+  "certified_by": "python_runtime",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R11": {
   "severity": "MUST_NOT",
   "trigger": "python-runtime",
   "check": "python3 scripts/workspace_preflight.py",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "python_runtime",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R12": {
   "severity": "INFO",
   "trigger": "python-runtime",
   "check": "",
-  "reviewed": false
+  "reviewed": false,
+  "certified_by": "python_runtime",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R13": {
   "severity": "SHOULD",
   "trigger": "python-runtime",
   "check": "",
-  "reviewed": false
+  "reviewed": false,
+  "certified_by": "python_runtime",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R14": {
   "severity": "MUST",
   "trigger": "python-runtime",
   "check": "python3 scripts/workspace_preflight.py",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "workspace_status",
+  "sunk_to": ".workspace/skills/workspace-init/SKILL.md"
  },
  "R15": {
   "severity": "MUST",
   "trigger": "python-runtime",
   "check": "python3 scripts/mark_rules.py check AGENT_RULES.md",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "git",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R16": {
   "severity": "MAY",
   "trigger": "python-runtime",
   "check": "",
-  "reviewed": false
+  "reviewed": false,
+  "certified_by": "git",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R17": {
   "severity": "INFO",
   "trigger": "python-runtime",
   "check": "",
-  "reviewed": false
+  "reviewed": false,
+  "certified_by": "git",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R18": {
   "severity": "INFO",
@@ -711,55 +748,97 @@
   "severity": "INFO",
   "trigger": "readme-decision",
   "check": "",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "readme",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R120": {
   "severity": "MUST",
   "trigger": "readme-decision",
   "check": "manual:是否询问属交互义务；机械侧只能校记录（R126）",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "readme",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R121": {
   "severity": "MUST",
   "trigger": "readme-decision",
   "check": "manual:二选一必须由用户明确表达，Agent 不得代选",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "readme",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R122": {
   "severity": "MUST_NOT",
   "trigger": "readme-decision",
   "check": "manual:是否在用户选择前就动笔，属过程义务",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "readme",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R123": {
   "severity": "MUST",
   "trigger": "readme-decision",
   "check": "manual:是否以工作区事实为准，需人读交付物",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "readme",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R124": {
   "severity": "MUST_NOT",
   "trigger": "readme-decision",
   "check": "manual:是否编造不存在的功能/命令/目录，需人读交付物",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "readme",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R125": {
   "severity": "MUST",
   "trigger": "readme-decision",
   "check": "manual:冲突是否在交付时点名，需人读交付说明",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "readme",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R126": {
   "severity": "MUST",
   "trigger": "readme-decision",
   "check": "python3 scripts/workspace_preflight.py",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "readme",
+  "sunk_to": ".workspace/skills/git-init/SKILL.md"
  },
  "R127": {
   "severity": "MUST",
   "trigger": "readme-decision",
   "check": "manual:写盘前是否取得用户确认，属交互义务",
-  "reviewed": true
+  "reviewed": true,
+  "certified_by": "readme",
+  "sunk_to": [
+   ".workspace/skills/workspace-init/SKILL.md",
+   ".workspace/skills/git-init/SKILL.md"
+  ]
  },
  "R128": {
   "severity": "INFO",

@@ -2,22 +2,22 @@
   "AGENT_RULES.md": {
     "clauses": {
       "R1": "# 通用 Workspace Agent 规则",
-      "R2": "## 0. 首次启动：必须询问 Python 运行时选择",
-      "R3": "### 0.1 创建本地版本化 venv（uv 默认 / 手动）",
-      "R4": "1. 只读盘点 `python3`/`python` 的路径与版本，并检测 `uv` 是否存在（`command -v uv && uv --version`）；模板脚本需 Python ≥3.10，更旧时报告限制并请用户选择（装新运行时/MCP/明确授权适配），不静默降级。",
-      "R5": "2. 在 Workspace 根目录创建 `.venv-<major><minor>`（例如 `.venv-312`），**不创建无版本后缀的 `.venv`**。创建方式按模式：**uv（默认）** 用 `uv venv .venv-312 --python 3.12`、装包用 `uv pip install --python <venv>/bin/python <pkg>`；**手动 venv** 用 `<解释器> -m venv .venv-312`、装包用 `<venv>/bin/python -m pip install <pkg>`。**Windows 上解释器在 `<venv>\\Scripts\\python.exe`**，上述 `<venv>/bin/python` 一律按此替换（`scripts/workspace_preflight.py` 两种布局都认）。**uv 不存在时**：给出安装方式（官方脚本 / pipx / 包管理器）**由用户执行**，不自动联网安装；用户拒绝安装则退回手动 venv 或 MCP，并在报告中写明原因。两种创建方式**互斥**，不得对同一目录混用。",
-      "R6": "3. 初始化只创建运行时，**不得**联网升级包管理器、**不得**预装大型“万能依赖集”（uv 模式同样不 `uv pip install` 任何预设集）。后续只为实际任务安装必要包。",
-      "R7": "4. 验证 `<venv>/bin/python`（Windows：`<venv>\\Scripts\\python.exe`）的版本、`sys.prefix`、`sys.base_prefix` 与 `python -m pip --version`；之后一律用完整 venv 路径，不向系统 site-packages 安装。",
-      "R8": "5. **必须**把 `mode` 更新为 `uv`（uv 管理）或 `local-venv`（手动 venv），把 venv 目录名、Python 版本、uv 版本和核验日期写入**本机状态** `.workspace/.local/v1/<context_id>/runtime.json`（`scripts/local_state.py`）与 `TOOLS.md`；`bootstrap.json` 只保留 `workspace_id` 与 `workspace_status`。**不得**在本机状态里写明文绝对路径（解释器/uv 路径只在 `TOOLS.md` 记环境事实）。机械入口：`python3 scripts/pyenv_init.py --mode uv|venv --python <ver> --apply`（默认 dry-run；**已配置的工作区会被拒绝，需 `--force`**）。既有工作区不得因模板升级而切模式。",
-      "R9": "### 0.2 选择 MCP Python",
-      "R10": "1. 检查会话实际可用的 MCP Python 工具，记录 provider/server、tool 名、版本、文件系统/网络/依赖持久性与输出限制。",
-      "R11": "2. **不得**创建本地 venv，**不得**假设 shell 中的 `python` 与 MCP 运行时等价。本地文件编辑仍使用 Agent 的文件工具；计算才交给已登记的 MCP Python。",
-      "R12": "3. 把 `mode` 更新为 `mcp`，把工具标识、能力边界和核验日期写入**本机状态** `runtime.json` 与 `TOOLS.md`。",
-      "R13": "4. 若当前会话没有可用 MCP Python，不伪装已配置；请用户接入对应 MCP，或确认回退到本地 venv。",
+      "R2": "## 0. 工作区初始化与机械认证",
+      "R3": "### 0.1 本地版本化 venv（uv 默认 / 手动）",
+      "R4": "1. 模板脚本要求 Python ≥3.10；候选解释器缺失或更旧时报告限制并由用户选择（新运行时 / MCP / 授权适配），不静默降级。",
+      "R5": "2. 本地模式在根目录建 `.venv-<major><minor>`，不得建无后缀 `.venv`，不得混用 uv 与手动 venv；无 `uv` 时由用户安装或重选，不得未经授权自动联网安装。",
+      "R6": "3. 初始化只创建运行时，不得联网升级包管理器，也不得预装预设依赖集。",
+      "R7": "4. 校验步骤见 `workspace-init`；后续一律使用完整 venv 解释器路径，不装入系统 site-packages。",
+      "R8": "5. 运行时配置必须经 `python3 scripts/pyenv_init.py --mode uv|venv --python <ver> --apply` 写入本机 `.workspace/.local/v1/<context_id>/runtime.json` 与 `TOOLS.md`（覆写需 `--force`）；本机状态不得含明文绝对路径，也不得再写 `bootstrap.python`（迁移须先绑本机再删旧节）。",
+      "R9": "### 0.2 MCP Python 模式",
+      "R10": "1. 选择 MCP 时可检查会话可用 MCP Python 工具，按 `workspace-init` 记录标识与能力边界。",
+      "R11": "2. MCP 模式下不得创建本地 `.venv-*`，也不得假设 shell `python` 与 MCP 运行时等价。",
+      "R12": "3. 模式经 `python3 scripts/pyenv_init.py --mode mcp --mcp-server <s> --mcp-tool <t> --apply` 写入本机 `runtime.json` 与 `TOOLS.md`。",
+      "R13": "4. 会话无可用 MCP Python 时应当如实报告并请用户接入或改选本地 venv，不伪装已配置。",
       "R14": "### 0.3 git 仓库决策（可选初始化项）",
-      "R15": "1. **抹除模板 git 标记**：确认 `.git` 的 remote 指向模板库（`KinoluKaslana/WorkspaceTemplate`）后，先导出本地独有 commit 为 patch 备份（若有），再删除 `.git`。remote 指向他处或存在无法确认的提交历史时，**暂停并请用户裁决**，不得擅自删除。",
-      "R16": "2. **询问建仓决策**：用户选择（a）立即建仓——Agent 引导 `git init` + 首次提交 + 用户自己的 remote（多设备同步）；或（b）暂不建仓——保持纯文件工作区，后续用户可随时要求执行 git-init skill。",
-      "R17": "3. **记录到 bootstrap**：`git` 节记录 `status`（`initialized` / `declined`）、remote、初始化日期；`declined` 不是终态，后续执行 git-init skill 时翻转为 `initialized`。",
+      "R15": "1. 抹除模板 `.git` 前必须确认 remote 指向模板正主仓并导出独有提交 patch 备份；remote 指向他处或历史不可确认时必须暂停由用户裁决；不得擅自删除 `.git`。",
+      "R16": "2. 用户可选择立即建仓（执行 `git-init`）或暂不建仓（保持纯文件工作区，后续随时可执行 `git-init`）。",
+      "R17": "3. 决策经 `python3 scripts/workspace_preflight.py --record-git initialized|declined` 写入 `bootstrap.git`；`declined` 可经 `git-init` 翻转为 `initialized`。",
       "R18": "4. 本节流程由 `.workspace/skills/` 下两个 skill 承载：`workspace-init`（首次初始化）、`git-init`（后补建仓）；步骤以 skill 正文为准。模板层文件同步（含按分支/标签/提交取用）走 `template-update`。",
       "R19": "## 1. 角色、业务与工作模式",
       "R20": "- **问答/只读模式**：仅在对话中解答、评审或给出片段；可做范围内的只读检查，但**不得**写文件、安装依赖、改变外部状态或向第三方发送用户数据。",
@@ -120,14 +120,14 @@
       "R117": "4. `gate.status` 已是 `configured` 时，后续 Agent 必须只复核证据是否在 TTL 内，不重复询问；状态翻转只能由用户明确要求。",
       "R118": "5. gate 缺失不阻断问答/只读任务，但任何受管写入之前必须有结论：接线，或用户明确接受无 gate。",
       "R119": "## 16. 建仓后的 README 决策（§0.3 的补充）",
-      "R120": "1. 建仓动作完成后，Agent **必须**询问用户是否需要重构 README。",
-      "R121": "2. 用户回答需要时，Agent **必须**让用户在两种生成方式中明确选择其一：自动生成（仅依据工作区现有内容）或说明后生成（用户先提供说明/要点，再结合工作区现有内容）。",
-      "R122": "3. 用户未明确选择前，Agent **不得**开始生成 README。",
-      "R123": "4. 两种方式都**必须**以工作区现有内容为准（现有文件、skills、脚本、notes、政策条款）。",
-      "R124": "5. Agent **不得**编造工作区中不存在的功能、命令或目录。",
-      "R125": "6. 用户说明与工作区事实冲突时，按用户说明写，并**必须**在交付时指出冲突点。",
-      "R126": "7. 决策**必须**写入 `.workspace/bootstrap.json` 的 `readme` 节（`status` 为 `generated-auto` / `generated-provided` / `declined`，未决策保持 `undecided`，并记 `mode` 与 `decided_at`），机械入口 `python3 scripts/workspace_preflight.py --record-readme auto|provided|declined`。",
-      "R127": "8. 生成结果**必须**经用户确认后才写入 `README.md`；该文件是用户首页，模板同步豁免。",
+      "R120": "1. 建仓后，Agent 必须询问用户是否重构 README。",
+      "R121": "2. 需要时，Agent 必须让用户在 `auto`（仅现有内容）与 `provided`（用户先说明再结合现有内容）中二选一。",
+      "R122": "3. 用户未明确选择前，Agent 不得开始生成。",
+      "R123": "4. 两种方式都必须以现有文件、skills、脚本、notes 与政策为准。",
+      "R124": "5. Agent 不得编造不存在的功能、命令或目录。",
+      "R125": "6. 用户说明与事实冲突时按用户说明写，并必须在交付时指出冲突。",
+      "R126": "7. 决策必须经 `python3 scripts/workspace_preflight.py --record-readme auto|provided|declined` 写入 `bootstrap.readme`（含 `status`、`mode`、`decided_at`）。",
+      "R127": "8. 生成结果必须经用户确认后才写入 `README.md`；该文件属用户首页，模板同步豁免。",
       "R128": "## 17. 工作区级（本地）skill",
       "R129": "1. 本地层**必须**固定为 `.workspace/skills-local/`，其下三个物理区：`<name>/`（在役）、`_drafts/<name>/`（草稿）、`_retired/<name>/`（退役）；目录位置即状态主事实，frontmatter 的 `status` 只用于对账。",
       "R130": "2. 本地 skill 的创建与修改**必须**仅在用户明确要求时进行；落盘**必须**由父 Agent 独占，可派子 Agent 提供思路与对抗评审，拍板只在父 Agent 与用户。",
@@ -138,7 +138,7 @@
       "R135": "## 18. 破坏性目录操作的目标归属（§13 的补充）",
       "R136": "1. **目标归属判定**：本条适用于静态识别的递归目录删除与目录移动源。会话锚定工作区是 `find_workspace(cwd)`；实现**必须**同时比较目标的词法规范路径与解析后路径，任一路径落在锚定工作区内时**必须**按该工作区守门，目录移动**必须**把源作为破坏性目标、目的地作为普通写目标分别判定。锚定工作区外的目标，如其最近工作区同时满足 `workspace_status == \"template\"` 且本机 `mode`（本机状态优先，回退 `bootstrap.python.mode`）缺失或为 `unconfigured`，**可以**只审计不拦；已接管工作区**必须**继续守门。该例外**不得**用于普通文件写、目录新增或改写、移动目的地、含通配符的目标，或目标不可静态确定的操作。PowerShell 变量目标只有在同一工具调用内能由字面量与**未在该命令中被改写**的环境变量求得单一绝对路径时才算静态确定；其余变量目标**必须**拒绝并要求给出可静态解析的目标。"
     },
-    "file_sha256": "04d638efd8344e63a0e14b7fced59507abb4fbd84326a38305d4d1e2feb16476",
+    "file_sha256": "13830ccc41858b163117304ae4b64bfb51689858c57066787fcb7b27e83ae014",
     "marked": 136
   },
   "LICENSE": {
@@ -223,12 +223,12 @@
   },
   ".workspace/skills/workspace-init/SKILL.md": {
     "clauses": {},
-    "file_sha256": "89c7962cfbb0c4be00fab38a7ab80ca191208d5751c1d495cbed1e3f40ca319b",
+    "file_sha256": "359bde4d5dc1c3fc4fa0793447437dfda3d97c9326f8e9d28aaa9a4fd987f965",
     "marked": 0
   },
   ".workspace/skills/git-init/SKILL.md": {
     "clauses": {},
-    "file_sha256": "0c4b17cb8627d231d48b167f266130d5a6c9b2a16d663a1118988904b9048341",
+    "file_sha256": "4ea3fe8e976c7e1d7c0dd9ab3346e451ca461f22a9c14dd6d7df4c953ac1772b",
     "marked": 0
   },
   ".workspace/skills/delivery-closure/SKILL.md": {
@@ -268,7 +268,7 @@
   },
   "scripts/workspace_preflight.py": {
     "clauses": {},
-    "file_sha256": "64d12fa8923f29ac36842a102b6ca6c25c4c562ace8303dc4c6297bb00847a2c",
+    "file_sha256": "a6ed064e5db09215988d47e9b950a1c4cb764e85853311ad92977df485c6d27c",
     "marked": 0
   },
   "scripts/pyenv_init.py": {
@@ -303,7 +303,7 @@
   },
   "tests/test_init_certification.py": {
     "clauses": {},
-    "file_sha256": "be551ee340c6adb04a1f1b9cc6d4a30bc82f487f562fca71700110dbfbd0772a",
+    "file_sha256": "31b28967c9f4731f9e27c6f4a580086e0a7ac436567a44fec8e7b47d8aa7ecd5",
     "marked": 0
   },
   "tests/test_skill_audit.py": {
@@ -363,12 +363,12 @@
   },
   "UPGRADE.md": {
     "clauses": {},
-    "file_sha256": "73f0609656d72de7ff2cddd0096c778adb6c0ca1d3209126bcda3c13c1234989",
+    "file_sha256": "84e5429b6d45b4403f50ad8bc293637439e15acbaa09afef9ec8d22b3b77d783",
     "marked": 0
   },
   ".workspace/skills/legacy-workspace-upgrade/SKILL.md": {
     "clauses": {},
-    "file_sha256": "658fefa381aa7504bbc388e9a4924ba57f29025bc9717529241fd355df8f69b9",
+    "file_sha256": "a7ed0ce06a6b40178e066b708e64969656048bfc695f89e5b6c2c54765a61db6",
     "marked": 0
   },
   "tests/test_docs_consistency.py": {
@@ -383,7 +383,7 @@
   },
   "tests/test_clause_lint.py": {
     "clauses": {},
-    "file_sha256": "2c93e6e3c7386f08dceb9248161d54208049b44fb4fa21bc84ec86ab5042727f",
+    "file_sha256": "4115998f14bf7baf1fb8d86eb8aa7eb567c969bb7c7c77c9b387df82e5709cc6",
     "marked": 0
   },
   "tests/test_check_scripts.py": {
@@ -468,12 +468,12 @@
   },
   "scripts/clause_lint.py": {
     "clauses": {},
-    "file_sha256": "8f3ad5c0d6961420216135b89f2a322a8278c544f617689cd49369e333576745",
+    "file_sha256": "186e2029efa79a2abad7c02fc8e1b79c0151199ca7e37f5bdec360bc2211f38c",
     "marked": 0
   },
   ".workspace/clauses.meta.json": {
     "clauses": {},
-    "file_sha256": "7da05978c9a33e60238df73c708b4dc4bea6d4d20f83afc9d352608c3246ec56",
+    "file_sha256": "084e236d24d6cce049ebc8d708e312abc83e07d3449604da4e6882a7bd810c54",
     "marked": 0
   },
   "docs/harness-onboarding.md": {

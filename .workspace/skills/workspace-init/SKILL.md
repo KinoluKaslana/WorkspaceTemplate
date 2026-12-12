@@ -106,9 +106,11 @@ registry 用**模板最新版**：报告 `[file] MISSING`（工作区缺 v2.0 �
 
 ### 第 5 步：Python 运行时（必须项，AGENT_RULES §0）
 
-**先判断，再问**：读 `bootstrap.python.mode`——
-- 已配置（`uv` / `local-venv` / `mcp`）→ **保持原样**，不提问、不重建 venv、不切 uv；只在报告里记录"沿用既有模式 X"。
-- `unconfigured` 或缺失 → 按三选一询问（默认 uv）。
+**先认证，再问**：运行 `python3 scripts/workspace_preflight.py --check-initialized --json`，以 `state`/`missing`/`next_actions` 路由——
+- `state=initialized` → 不重复执行本节，不提问、不重建 venv；本机 `runtime.json` 优先。
+- `state=uninitialized` → 只按 `next_actions` 补缺；`ask_user=false` 项不重问。
+- `state=error` → 停止初始化写入，原样报告 `errors[]`。
+- 旧工作区在 R4 前仅按认证的 legacy 识别/受限回退读取 `bootstrap.python`；迁移待 R4，不自动迁移。
 
 三种模式由用户选：**uv（默认推荐）** / 手动 venv / MCP。机械入口（已配置工作区会被 exit 5 拒绝，需 `--force`）：
 
@@ -121,11 +123,16 @@ python3 scripts/pyenv_init.py --mode mcp  --mcp-server <s> --mcp-tool <t> --appl
 uv 未安装时脚本 exit 3 并给安装方式；**不得**替用户联网安装（除非用户明确要求并加 `--allow-install`）。
 
 
-读 `bootstrap.json` 的 `python.mode`：
+认证输出 `missing` 含 `python_runtime` 且 `ask_user=true` 时，按 §0 询问用户：
+本地版本化 venv（推荐，`§0.1` 流程）或 MCP Python（`§0.2` 流程）；完成绑定后
+`workspace_status` 由 `pyenv_init --apply` 翻为 `active`。`missing` 含
+`python_runtime.venv`（`ask_user=false`）时按既有模式重建 venv，不重问模式。
+验证用完整 venv 解释器路径（POSIX `.venv-*/bin/python`，Windows
+`.venv-*\Scripts\python.exe`；`preflight` 两种布局都认），结果写入 TOOLS.md。
 
-- `unconfigured` → 按 §0 询问用户：本地版本化 venv（推荐，`§0.1` 流程）或 MCP Python（`§0.2` 流程）。完成后 `workspace_status: active`。
-- `local-venv`/`mcp` → 核验登记信息仍有效（venv 存在、解释器版本一致），失效则按上条重新配置。
-- 验证：`"$WS/.venv-*/bin/python" --version`（Windows 是 `.venv-*\Scripts\python.exe`；`preflight` 两种布局都认），结果写入 TOOLS.md。
+路径 A（新克隆首次初始化）按认证 `next_actions` 逐项补齐；路径 B（pre-v2.0 旧工作区）
+先按本 skill 的备份/迁移流程保留本地差异，legacy 运行时仅由认证识别；实际迁移待 R4，
+本 skill 不调用已移除的迁移 CLI。
 
 ### 第 6 步：git 标记处置 + 建仓决策（AGENT_RULES §0.3）
 
@@ -148,7 +155,7 @@ remote 指向他处 / 历史无法确认 → **暂停，向用户展示发现并
 - **现在建** → 执行 git-init skill 全流程；
 - **暂不建** → bootstrap `git.status: "declined"`，报告注明"后续说'建 git 仓库'即可触发 git-init skill"。
 
-### 第 6b 步：README 决策（AGENT_RULES §0.4）
+### 第 6b 步：README 决策（AGENT_RULES §16）
 
 本步在建仓决策之后、skills 登记之前执行：问用户是否需要重构 README；需要时让用户在
 `auto`（仅按工作区现有内容生成）与 `provided`（用户先给说明再结合现有内容生成）中明确选一个，

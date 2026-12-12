@@ -48,6 +48,12 @@ class ClauseLint(unittest.TestCase):
         shutil.copy2(LINT, self.root / "scripts" / "clause_lint.py")
         # R38e：clause_lint 的文本 I/O 走兄弟模块 osnorm（随 TEMPLATE_FILES 分发）
         shutil.copy2(ROOT / "scripts" / "osnorm.py", self.root / "scripts" / "osnorm.py")
+        shutil.copy2(ROOT / "scripts" / "workspace_preflight.py",
+                     self.root / "scripts" / "workspace_preflight.py")
+        shutil.copy2(ROOT / "scripts" / "repo_identity.py",
+                     self.root / "scripts" / "repo_identity.py")
+        shutil.copy2(ROOT / "scripts" / "verify_rules.py",
+                     self.root / "scripts" / "verify_rules.py")
         self.write(N_BODY, N_META)
 
     def tearDown(self):
@@ -64,6 +70,15 @@ class ClauseLint(unittest.TestCase):
         p = self.run_lint()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("0 errors", p.stdout)
+
+    def test_e14_bad_certification_contract(self):
+        meta = dict(N_META)
+        meta["R3"] = {**meta["R3"], "certified_by": "git_repo",
+                      "sunk_to": ".workspace/skills/missing/SKILL.md"}
+        self.write(N_BODY, meta)
+        p = self.run_lint()
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("E14", p.stdout)
 
     def test_t2_missing_meta_is_error(self):
         meta = dict(N_META)

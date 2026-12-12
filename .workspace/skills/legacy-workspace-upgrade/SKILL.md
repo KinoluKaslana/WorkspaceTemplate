@@ -61,7 +61,12 @@ python3 scripts/skill_audit.py --sync-registry
 python3 scripts/skill_audit.py --tools-snippet    # 按完整输出补 TOOLS.md（当前 7 行，少一行即失败）
 ```
 
-旧 `bootstrap.python` 缺 `runtime.identifier` 时：写**venv 目录绝对路径**（非 `bin/python`），版本写 `python.version`（`preflight` 读它，缺失才回退 `runtime.version`）；记录指向的 venv 已不存在则按 §0.1 重建**同模式** venv；仅 `unconfigured` 才走 `pyenv_init.py`。
+旧 `bootstrap.python` 的迁移待 R4/R5：R3 只运行
+`python3 scripts/workspace_preflight.py --check-initialized --json` 识别 legacy 状态与本机
+`runtime.json` 优先关系，不手改 `bootstrap.json` 的 `python` 节、不写明文绝对路径、不自动迁移。
+记录指向的 venv 已不存在时按 §0.1 重建**同模式** venv；仅认证返回
+`python_runtime` 未配置时才走 `pyenv_init.py`（旧 MCP 的 `python_runtime.local_binding`
+待 R4 的迁移入口，R3 不调用）。
 
 ### 第 4 步：验收
 

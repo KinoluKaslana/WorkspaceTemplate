@@ -6,51 +6,43 @@
 
 ---
 
-## 0. 首次启动：必须询问 Python 运行时选择 <!-- id:R2 -->
+## 0. 工作区初始化与机械认证 <!-- id:R2 -->
 
-每个 Agent 开始前先读 `.workspace/bootstrap.json`，再读**本机状态** `.workspace/.local/v1/<context_id>/runtime.json` 的 `mode`。该 `mode` 缺失或为 `unconfigured` 时，当前 Agent 是模板的“第一个 Agent”，必须在任何 Python 任务/依赖安装/持久化初始化之前询问：
+启动后主 Agent 必须运行只读认证 `python3 scripts/workspace_preflight.py --check-initialized --json`，并以 JSON `state` 唯一路由（默认 `0`=已初始化、`3`=未初始化、`1`=失败）。`initialized` 不得重复本节/§16 或重复提问；认证只免除重复初始化，不免除 §2、§15、§11 等常态义务。非 JSON、`error` 或 `errors` 非空必须立即停止初始化写入并原样报告。不得把损坏/矛盾状态当未初始化覆盖。`uninitialized` 只按 `next_actions` 补缺（`ask_user=false` 不重问）；本机 `runtime.json.mode` 未配置且无旧 `bootstrap.python` 回退时，必须先问三选一（uv 默认/手动/MCP，见 `workspace-init`）。不得静默代选或并行初始化。未表态按 uv；uv 不可用且用户不安装必须交回重选。不得静默降级。`mode` 配置后升级/迁移/同步不得改写。切换必须用户明确要求；子 Agent 无用户通道不得追问，父未配置报告阻塞。hook/coach 只提示：仅投递 `uninitialized`/`error`，`initialized` 零注入；注入失败/超时/非 JSON 必须手动认证；coach 不得代替 §15 gate，`initialized` 不短路 §15。
 
-> 本工作区的 Python 运行时用哪种？（**推荐默认：uv**）
-> 1. **uv 管理**（`uv venv`，默认）——机器上没有 uv 时我先提示安装方式，由你执行安装；
-> 2. **手动 venv**（`python -m venv`，用你指定的解释器）；
-> 3. **MCP Python**（用当前会话提供的 Python 工具，不在本地建 venv）。
+### 0.1 本地版本化 venv（uv 默认 / 手动） <!-- id:R3 -->
 
-用户若已在同一条消息中明确选择，直接执行该选择，不重复提问。三种模式互斥，不默认同时初始化。
-**未表态时的默认**：按 uv 走；uv 不可用且用户不愿安装，再回到手动 venv / MCP，二者由用户选，不得静默降级。
-**既有工作区不回改**：本机 `mode` 一旦配置（`uv` / `local-venv` / `mcp`），模板升级、迁移、仓库同步**均不得改写**（它不在随仓库分发的文件里）；uv 默认只作用于 `unconfigured` 的新工作区。切模式只能由用户明确要求。
+1. 模板脚本要求 Python ≥3.10；候选解释器缺失或更旧时报告限制并由用户选择（新运行时 / MCP / 授权适配），不静默降级。 <!-- id:R4 -->
+2. 本地模式在根目录建 `.venv-<major><minor>`，不得建无后缀 `.venv`，不得混用 uv 与手动 venv；无 `uv` 时由用户安装或重选，不得未经授权自动联网安装。 <!-- id:R5 -->
+3. 初始化只创建运行时，不得联网升级包管理器，也不得预装预设依赖集。 <!-- id:R6 -->
+4. 校验步骤见 `workspace-init`；后续一律使用完整 venv 解释器路径，不装入系统 site-packages。 <!-- id:R7 -->
+5. 运行时配置必须经 `python3 scripts/pyenv_init.py --mode uv|venv --python <ver> --apply` 写入本机 `.workspace/.local/v1/<context_id>/runtime.json` 与 `TOOLS.md`（覆写需 `--force`）；本机状态不得含明文绝对路径，也不得再写 `bootstrap.python`（迁移须先绑本机再删旧节）。 <!-- id:R8 -->
 
-**子 Agent 无用户通道时不得反复追问**：沿用父会话已记录的模式（本机状态 `runtime.json` 的 `mode`，旧工作区回退 `.workspace/bootstrap.json` 的 `python.mode`）；父也未配置时，报告该阻塞并停止依赖 Python 的操作，把决定交回父 Agent/用户。守门接线核验与 Python 选择同属启动前必须项，见 §15。
+解释器或 `venv` 模块缺失且需系统包或提权时，向用户报告阻塞，不绕过审批。
 
-### 0.1 创建本地版本化 venv（uv 默认 / 手动） <!-- id:R3 -->
+### 0.2 MCP Python 模式 <!-- id:R9 -->
 
-1. 只读盘点 `python3`/`python` 的路径与版本，并检测 `uv` 是否存在（`command -v uv && uv --version`）；模板脚本需 Python ≥3.10，更旧时报告限制并请用户选择（装新运行时/MCP/明确授权适配），不静默降级。 <!-- id:R4 -->
-2. 在 Workspace 根目录创建 `.venv-<major><minor>`（例如 `.venv-312`），**不创建无版本后缀的 `.venv`**。创建方式按模式：**uv（默认）** 用 `uv venv .venv-312 --python 3.12`、装包用 `uv pip install --python <venv>/bin/python <pkg>`；**手动 venv** 用 `<解释器> -m venv .venv-312`、装包用 `<venv>/bin/python -m pip install <pkg>`。**Windows 上解释器在 `<venv>\Scripts\python.exe`**，上述 `<venv>/bin/python` 一律按此替换（`scripts/workspace_preflight.py` 两种布局都认）。**uv 不存在时**：给出安装方式（官方脚本 / pipx / 包管理器）**由用户执行**，不自动联网安装；用户拒绝安装则退回手动 venv 或 MCP，并在报告中写明原因。两种创建方式**互斥**，不得对同一目录混用。 <!-- id:R5 -->
-3. 初始化只创建运行时，**不得**联网升级包管理器、**不得**预装大型“万能依赖集”（uv 模式同样不 `uv pip install` 任何预设集）。后续只为实际任务安装必要包。 <!-- id:R6 -->
-4. 验证 `<venv>/bin/python`（Windows：`<venv>\Scripts\python.exe`）的版本、`sys.prefix`、`sys.base_prefix` 与 `python -m pip --version`；之后一律用完整 venv 路径，不向系统 site-packages 安装。 <!-- id:R7 -->
-5. **必须**把 `mode` 更新为 `uv`（uv 管理）或 `local-venv`（手动 venv），把 venv 目录名、Python 版本、uv 版本和核验日期写入**本机状态** `.workspace/.local/v1/<context_id>/runtime.json`（`scripts/local_state.py`）与 `TOOLS.md`；`bootstrap.json` 只保留 `workspace_id` 与 `workspace_status`。**不得**在本机状态里写明文绝对路径（解释器/uv 路径只在 `TOOLS.md` 记环境事实）。机械入口：`python3 scripts/pyenv_init.py --mode uv|venv --python <ver> --apply`（默认 dry-run；**已配置的工作区会被拒绝，需 `--force`**）。既有工作区不得因模板升级而切模式。 <!-- id:R8 -->
+1. 选择 MCP 时可检查会话可用 MCP Python 工具，按 `workspace-init` 记录标识与能力边界。 <!-- id:R10 -->
+2. MCP 模式下不得创建本地 `.venv-*`，也不得假设 shell `python` 与 MCP 运行时等价。 <!-- id:R11 -->
+3. 模式经 `python3 scripts/pyenv_init.py --mode mcp --mcp-server <s> --mcp-tool <t> --apply` 写入本机 `runtime.json` 与 `TOOLS.md`。 <!-- id:R12 -->
+4. 会话无可用 MCP Python 时应当如实报告并请用户接入或改选本地 venv，不伪装已配置。 <!-- id:R13 -->
 
-若候选解释器不存在、`venv` 模块缺失或创建需要系统包/提权，不绕过审批；向用户报告精确阻塞，征求安装授权或改用 MCP Python。
-
-### 0.2 选择 MCP Python <!-- id:R9 -->
-
-1. 检查会话实际可用的 MCP Python 工具，记录 provider/server、tool 名、版本、文件系统/网络/依赖持久性与输出限制。 <!-- id:R10 -->
-2. **不得**创建本地 venv，**不得**假设 shell 中的 `python` 与 MCP 运行时等价。本地文件编辑仍使用 Agent 的文件工具；计算才交给已登记的 MCP Python。 <!-- id:R11 -->
-3. 把 `mode` 更新为 `mcp`，把工具标识、能力边界和核验日期写入**本机状态** `runtime.json` 与 `TOOLS.md`。 <!-- id:R12 -->
-4. 若当前会话没有可用 MCP Python，不伪装已配置；请用户接入对应 MCP，或确认回退到本地 venv。 <!-- id:R13 -->
-
-完成任一模式配置后，将 `workspace_status` 从 `template` 改为 `active`。之后的 Agent 只核验已选运行时，不重复提问；切换模式必须由用户明确要求并同步两个状态文件。
+脱离模板正主并完成运行时绑定后，`workspace_status` 必须为 `active`；切换模式必须由用户明确要求并同步状态文件。
 
 ### 0.3 git 仓库决策（可选初始化项） <!-- id:R14 -->
 
-模板仓库自带 `.git`（指向模板库）。工作区开通后，git 与 venv 一起进入初始化流程，但两者地位不同：**venv 是必须项（§0.1/§0.2），git 是可选项**。首次初始化时 Agent 必须：
+Python 运行时是必须项，git 是可选项。当 `--check-initialized` 报告 git 决策未完成时：
 
-1. **抹除模板 git 标记**：确认 `.git` 的 remote 指向模板库（`KinoluKaslana/WorkspaceTemplate`）后，先导出本地独有 commit 为 patch 备份（若有），再删除 `.git`。remote 指向他处或存在无法确认的提交历史时，**暂停并请用户裁决**，不得擅自删除。 <!-- id:R15 -->
-2. **询问建仓决策**：用户选择（a）立即建仓——Agent 引导 `git init` + 首次提交 + 用户自己的 remote（多设备同步）；或（b）暂不建仓——保持纯文件工作区，后续用户可随时要求执行 git-init skill。 <!-- id:R16 -->
-3. **记录到 bootstrap**：`git` 节记录 `status`（`initialized` / `declined`）、remote、初始化日期；`declined` 不是终态，后续执行 git-init skill 时翻转为 `initialized`。 <!-- id:R17 -->
+1. 抹除模板 `.git` 前必须确认 remote 指向模板正主仓并导出独有提交 patch 备份；remote 指向他处或历史不可确认时必须暂停由用户裁决；不得擅自删除 `.git`。 <!-- id:R15 -->
+2. 用户可选择立即建仓（执行 `git-init`）或暂不建仓（保持纯文件工作区，后续随时可执行 `git-init`）。 <!-- id:R16 -->
+3. 决策经 `python3 scripts/workspace_preflight.py --record-git initialized|declined` 写入 `bootstrap.git`；`declined` 可经 `git-init` 翻转为 `initialized`。 <!-- id:R17 -->
 4. 本节流程由 `.workspace/skills/` 下两个 skill 承载：`workspace-init`（首次初始化）、`git-init`（后补建仓）；步骤以 skill 正文为准。模板层文件同步（含按分支/标签/提交取用）走 `template-update`。 <!-- id:R18 -->
 
-
 建仓完成后按 §16 处理 README（是否重构、以及用哪种方式生成）。
+
+**0.4 迁移过渡（R4/R5 前）**
+
+本机 `.workspace/.local/v1/<context_id>/runtime.json` 是机器事实。R4/R5 实迁前，旧 `bootstrap.python` 与旧 gate 数据继续保留。模板同步、默认启动、coach 与认证不自动迁移或删除共享旧字段；未迁实例保留 legacy 识别与受控升级路径。迁移为显式 apply 并经用户确认，入口由 R4 提供。R3 不提供迁移 CLI。`initialized` 与 §15 正交；S8 仅提示 `runtime_migration_pending`，待 R4。
 
 ## 1. 角色、业务与工作模式 <!-- id:R19 -->
 
@@ -219,16 +211,16 @@ gate 是否在跑取决于 **harness 的启动方式**，不是工作区的属�
 
 ## 16. 建仓后的 README 决策（§0.3 的补充） <!-- id:R119 -->
 
-用户完成建仓（`git.status` 变为 `initialized`，含当场建仓）后，Agent 按本节处理 README。
+本节仅在 `bootstrap.git.status == "initialized"` 且 `--check-initialized` 报告 readme 未完成时触发；其他状态不触发。
 
-1. 建仓动作完成后，Agent **必须**询问用户是否需要重构 README。 <!-- id:R120 -->
-2. 用户回答需要时，Agent **必须**让用户在两种生成方式中明确选择其一：自动生成（仅依据工作区现有内容）或说明后生成（用户先提供说明/要点，再结合工作区现有内容）。 <!-- id:R121 -->
-3. 用户未明确选择前，Agent **不得**开始生成 README。 <!-- id:R122 -->
-4. 两种方式都**必须**以工作区现有内容为准（现有文件、skills、脚本、notes、政策条款）。 <!-- id:R123 -->
-5. Agent **不得**编造工作区中不存在的功能、命令或目录。 <!-- id:R124 -->
-6. 用户说明与工作区事实冲突时，按用户说明写，并**必须**在交付时指出冲突点。 <!-- id:R125 -->
-7. 决策**必须**写入 `.workspace/bootstrap.json` 的 `readme` 节（`status` 为 `generated-auto` / `generated-provided` / `declined`，未决策保持 `undecided`，并记 `mode` 与 `decided_at`），机械入口 `python3 scripts/workspace_preflight.py --record-readme auto|provided|declined`。 <!-- id:R126 -->
-8. 生成结果**必须**经用户确认后才写入 `README.md`；该文件是用户首页，模板同步豁免。 <!-- id:R127 -->
+1. 建仓后，Agent 必须询问用户是否重构 README。 <!-- id:R120 -->
+2. 需要时，Agent 必须让用户在 `auto`（仅现有内容）与 `provided`（用户先说明再结合现有内容）中二选一。 <!-- id:R121 -->
+3. 用户未明确选择前，Agent 不得开始生成。 <!-- id:R122 -->
+4. 两种方式都必须以现有文件、skills、脚本、notes 与政策为准。 <!-- id:R123 -->
+5. Agent 不得编造不存在的功能、命令或目录。 <!-- id:R124 -->
+6. 用户说明与事实冲突时按用户说明写，并必须在交付时指出冲突。 <!-- id:R125 -->
+7. 决策必须经 `python3 scripts/workspace_preflight.py --record-readme auto|provided|declined` 写入 `bootstrap.readme`（含 `status`、`mode`、`decided_at`）。 <!-- id:R126 -->
+8. 生成结果必须经用户确认后才写入 `README.md`；该文件属用户首页，模板同步豁免。 <!-- id:R127 -->
 
 ## 17. 工作区级（本地）skill <!-- id:R128 -->
 

@@ -1685,7 +1685,7 @@ def main(argv: list[str]) -> int:
     else:
         rows.append(item("git", "initialized?", "no .git", WARN, "本机无仓库：clone 或按 git-init 建仓"))
 
-    # 10) README 决策（§0.4）：建仓后必须问过用户"要不要重构 README"，并记录用户选的方式
+    # 10) README 决策（§16）：建仓后必须问过用户"要不要重构 README"，并记录用户选的方式
     README_STATES = {"undecided", "generated-auto", "generated-provided", "declined"}
     rd = boot.get("readme") or {}
     rd_status = (rd.get("status") or "undecided").strip()
