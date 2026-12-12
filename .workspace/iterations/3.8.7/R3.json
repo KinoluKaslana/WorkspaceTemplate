@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "round": 3,
+  "epoch": "3.8.7",
+  "context": "R3@3.8.7（dev 3.3.8.7）：D7.2 政策精简与单一事实源；R2 认证-only 与 B-OPS-GATE 后，R3 只写政策/口径与 skill 下沉，迁移实迁留 R4/R5。",
+  "attempts": [
+    {
+      "it": 1,
+      "date": "2026-12-12",
+      "title": "R3 v2 政策精简、独立迁移过渡、coach B/§15、E14 合同键",
+      "trigger": "用户批准 B-OPS-GATE：R3 增加迁移过渡政策；R2 已移除迁移 CLI；R3 v1 双修复席对比后汇总席选 fixer-1，M1/M2 阻断由 v2 修复。",
+      "changes": "`AGENT_RULES.md` §0/§0.1/§0.2/§0.3/§16 语义不变精简（核心块 −33.3%，含新增独立 §0.4 为 −27.1%）；新增 §0.4 迁移过渡（`.local` 本机权威、R4 前保留旧 bootstrap/gate、禁止自动迁移/删除、显式 apply、S8 待 R4、§15 独立）；coach B 写死；`clauses.meta.json` 23 条 `certified_by`/`sunk_to`；`clause_lint` E14；skill 下沉到 `--check-initialized`/`--record-git`，legacy 待 R4；UPGRADE/docs 同步。",
+      "falsification": "M1：两份候选都曾改 CHANGELOG 3.5.9 历史 §0.4；v2 恢复基线字节，`git diff 90e972f -- CHANGELOG.md` 为空。M2：v1 曾把迁移过渡塞进 R18 并改 severity/check；v2 恢复 R18 INFO/trigger/check/无合同键，§0.4 独立无 marker。三席独立复现这两点并确认 136 markers、23 合同键、E14。",
+      "conclusion": "三席 R3 v2：reviewer-1 pass / reviewer-2 pass / reviewer-3 pass-with-notes，必修均 0；临时 Claude Opus 5.5、DeepSeek-V4-Pro fallback 已披露，seats.json 未改。",
+      "remaining": "写 `3.3.8.7` 账本、CHANGELOG_DEV 与 release verify；R4/R5 继续。",
+      "evidence": [
+        "candidate fc1c90925b26970c646d73b7f5437e623904da22 / tree d55c95d0f771f0ef7b1c7c18786f83d5995d981a",
+        "product commit c47b2b818bc87227d90f0643dcfe94870f302fd0 / tree d55c95d0f771f0ef7b1c7c18786f83d5995d981a",
+        "patch SHA-256 39c3445b704b60eb5f7d573bebecf31fd2c2bb95544c5cad5b7b1a466592b624",
+        "mark_rules 136; clause_lint 0/0/136; verify_rules clean; policy_facts ok; skill_audit 0 findings",
+        "check_all --check 13/13; --full 15/15; discover 815 tests OK (1 skip)",
+        "M1 CHANGELOG diff empty; M2 R18 restored, §0.4 independent no marker; current docs §0.4=0, history=3",
+        "review-reviewer-1-r3.md pass/0; review-reviewer-2-r3.md pass/0; review-reviewer-3-r3.md pass-with-notes/0",
+        "AGGREGATION-R3.md AGG_VERDICT=pass MUST_FIX=0"
+      ],
+      "context": "候选 sandbox-261212/r3-fixer-1 分支 fix/r3-d7-2-261212 @ fc1c90925b26970c646d73b7f5437e623904da22；patch fixer-1-r3-v2.patch；基线 90e972f。"
+    }
+  ]
+}

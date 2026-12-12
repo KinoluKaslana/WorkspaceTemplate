@@ -245,5 +245,19 @@
     "tag": null,
     "version": "2.3.8.7",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-12",
+    "dev_seq": 3,
+    "epoch": "3.8.7",
+    "iterations": 1,
+    "iterations_sha256": "dcd8361d901c24b7b4540fa1a09deabfba03fa4e93261d8e58e2bad2020bd5c3",
+    "policy_version": "3.8.7",
+    "round": 3,
+    "summary": "R3 v2 政策精简与单一事实源：§0/§0.1–0.3/§16 语义不变精简（核心块 −33.3%，含独立 §0.4 为 −27.1%）；新增迁移过渡、coach B/§15、E14 合同键、skill 下沉；三席 pass/0（reviewer-1 Claude 临时 / reviewer-2 DeepSeek-V4-Pro 临时 / reviewer-3 flash）。",
+    "tag": null,
+    "version": "3.3.8.7",
+    "version_rule": "per-release"
   }
 ]

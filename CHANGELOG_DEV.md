@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 3.3.8.7（2026-12-12，R3@3.8.7）
+
+R3 v2 政策精简与单一事实源：§0/§0.1–0.3/§16 语义不变精简（核心块 −33.3%，含独立 §0.4 为 −27.1%）；新增迁移过渡、coach B/§15、E14 合同键、skill 下沉；三席 pass/0（reviewer-1 Claude 临时 / reviewer-2 DeepSeek-V4-Pro 临时 / reviewer-3 flash）。
+
 ## 2.3.8.7（2026-12-12，R2@3.8.7）
 
 R2c v4 认证-only：机械认证、record-git、pyenv、coach B、status-only 待迁移；三席 pass/0（reviewer-1 Claude 临时 / reviewer-2 DeepSeek-V4-Pro 临时 / reviewer-3 flash）。
@@ -188,6 +192,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R3@3.8.7
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-12"`
+
+- **dev_seq** `3`
+
+- **epoch** `"3.8.7"`
+
+- **files_sha256** `null`
+
+- **iterations** `1`
+
+- **iterations_sha256** `"dcd8361d901c24b7b4540fa1a09deabfba03fa4e93261d8e58e2bad2020bd5c3"`
+
+- **policy_version** `"3.8.7"`
+
+- **round** `3`
+
+- **tag** `null`
+
+- **version** `"3.3.8.7"`
+
+- **version_rule** `"per-release"`
 
 ### R2@3.8.7
 
