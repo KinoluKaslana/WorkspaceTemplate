@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 4.3.8.7（2026-12-12，R4@3.8.7）
+
+R4 v2 迁移引擎：从 v4.2 接回 manifest schema 2/dry-run/apply/rollback，修 9 项事务必修（ctx 所有权、前像哈希、gate 前像、bind 发布、manifest 提交点、gate scope、S7、4A、恢复材料）；三席 pass/0（reviewer-1 Claude 临时 / reviewer-2 DeepSeek-V4-Pro 临时 / reviewer-3 flash）；不实迁。
+
 ## 3.3.8.7（2026-12-12，R3@3.8.7）
 
 R3 v2 政策精简与单一事实源：§0/§0.1–0.3/§16 语义不变精简（核心块 −33.3%，含独立 §0.4 为 −27.1%）；新增迁移过渡、coach B/§15、E14 合同键、skill 下沉；三席 pass/0（reviewer-1 Claude 临时 / reviewer-2 DeepSeek-V4-Pro 临时 / reviewer-3 flash）。
@@ -192,6 +196,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R4@3.8.7
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-12"`
+
+- **dev_seq** `4`
+
+- **epoch** `"3.8.7"`
+
+- **files_sha256** `null`
+
+- **iterations** `1`
+
+- **iterations_sha256** `"94d81538b2cb8abf9d7ccb6bffdba4bcfebcbd76fdf9f08eabf7bbf54eb95ae6"`
+
+- **policy_version** `"3.8.7"`
+
+- **round** `4`
+
+- **tag** `null`
+
+- **version** `"4.3.8.7"`
+
+- **version_rule** `"per-release"`
 
 ### R3@3.8.7
 

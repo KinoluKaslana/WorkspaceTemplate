@@ -259,5 +259,19 @@
     "tag": null,
     "version": "3.3.8.7",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-12",
+    "dev_seq": 4,
+    "epoch": "3.8.7",
+    "iterations": 1,
+    "iterations_sha256": "94d81538b2cb8abf9d7ccb6bffdba4bcfebcbd76fdf9f08eabf7bbf54eb95ae6",
+    "policy_version": "3.8.7",
+    "round": 4,
+    "summary": "R4 v2 迁移引擎：从 v4.2 接回 manifest schema 2/dry-run/apply/rollback，修 9 项事务必修（ctx 所有权、前像哈希、gate 前像、bind 发布、manifest 提交点、gate scope、S7、4A、恢复材料）；三席 pass/0（reviewer-1 Claude 临时 / reviewer-2 DeepSeek-V4-Pro 临时 / reviewer-3 flash）；不实迁。",
+    "tag": null,
+    "version": "4.3.8.7",
+    "version_rule": "per-release"
   }
 ]

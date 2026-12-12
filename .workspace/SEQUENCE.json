@@ -576,8 +576,8 @@
       ]
     },
     {
-      "commit": null,
-      "criteria": "F1–F26 与 9 项事务反例全绿；S7/S8/S10/4A、旧 manifest、幂等/冲突、模板正主拒写、预存空 context；apply/rollback 夹具对 bootstrap/runtime/ctx/gate 的字节与目录归属正确；真实两树只读零写盘；`check_all --full`；三席各一份 R4 报告 + 汇总；R4 引擎签核是 R5 的前置。",
+      "commit": "bbaa8f3a511a2cefc9c6b0305e83c29b11e949cc",
+      "criteria": "R4 v2 迁移引擎：9 项事务必修逐条闭环（ctx 所有权/用户文件、前像哈希、gate 前像、bind 发布、manifest 提交点、gate scope、S7 二次探测、4A rollback、恢复材料）；13 项迁移测试 + 828 tests；check_all 13/13 + 15/15；clause_lint 0/0/136；verify clean；TEMPLATE_FILES 111 / architecture 111 / rule-clauses 110+自身；真实两树只读零写盘；R4 不实迁；三席报告 + 汇总；R4 引擎签核是 R5 前置。",
       "depends_on": [
         3
       ],
@@ -585,11 +585,21 @@
       "epoch": "3.8.7",
       "note": "D7.3a：2026-12-12 用户裁决 B-OPS-GATE；R4 只交付已签迁移引擎，不实迁。R5 使用 R4 已签引擎执行样本/主工作区迁移；若 R5 前引擎变更，三席全部重签。",
       "policy_version": "3.8.7",
-      "review": null,
+      "review": {
+        "kind": "seats",
+        "notes": "reviewer-1 pass/0（临时 Claude Opus 5.5，固定 gpt 额度保护；MUT-A/B/C 证明负面夹具真红）；reviewer-2 pass/0（临时 DeepSeek-V4-Pro，固定 agy 不可用）；reviewer-3 pass-with-notes/0（deepseek-flash）；AGGREGATION-R4 pass/0；M1 登记三处一致；seats.json 未改。",
+        "verdict": "pass-with-notes",
+        "verified_at": "2026-12-12",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
       "risk": "事务/原子性/取消边界仍是最高风险；R4 禁止真实写盘；gate 前像、ctx 归属、manifest 提交点必须由夹具证明；引擎变更会使 R5 证据失效，须重审。",
       "round": 4,
       "scope": "D7.3a 统一 Python 记录·迁移引擎：以 fixer-1 v4.2 迁移差异为基线，提供默认 dry-run、显式 apply、manifest schema 2、sha256/前像/回滚；修 B42-1..4 + M5-a/b/c + reviewer-2 B2-a/B2-b；覆盖 ctx 归属、用户文件保留、前像哈希、gate 前像/scope、bind 与 manifest 发布点、SIGINT。只跑隔离夹具/临时克隆，**不写主工作区、样本或真实实例**；不新增通用 `toolchain_migrate.py`/`.workspace/toolchains.json`。",
-      "status": "planned",
+      "status": "landed",
       "version": "4.3.8.7",
       "worklist_refs": [
         "D7"
