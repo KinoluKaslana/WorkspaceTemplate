@@ -1,7 +1,7 @@
 ---
 name: workspace-init
 description: "Use when initializing or adopting a workspace created from an OLD WorkspaceTemplate version (pre-v2.0), or any workspace whose governance files predate the locked-template + custom-override architecture. 初始化/接管老版本模板工作区时使用。"
-version: 1.3.0
+version: 1.3.1
 ---
 
 # Workspace Init — 老版本工作区初始化 skill
@@ -110,7 +110,10 @@ registry 用**模板最新版**：报告 `[file] MISSING`（工作区缺 v2.0 �
 - `state=initialized` → 不重复执行本节，不提问、不重建 venv；本机 `runtime.json` 优先。
 - `state=uninitialized` → 只按 `next_actions` 补缺；`ask_user=false` 项不重问。
 - `state=error` → 停止初始化写入，原样报告 `errors[]`。
-- 旧工作区在 R4 前仅按认证的 legacy 识别/受限回退读取 `bootstrap.python`；迁移待 R4，不自动迁移。
+- 旧工作区只按认证做 legacy 识别/受限回退读取 `bootstrap.python`；**新工作区以本机
+  `.local/v1/<context_id>/runtime.json` 为权威**。旧共享字段（`bootstrap.python` / 旧 gate）
+  的迁移是独立的显式动作（R5 入口），不在初始化默认流程内，**不得自动迁移**；用户要求时
+  按第 5.1 步先 dry-run。
 
 三种模式由用户选：**uv（默认推荐）** / 手动 venv / MCP。机械入口（已配置工作区会被 exit 5 拒绝，需 `--force`）：
 
@@ -130,9 +133,28 @@ uv 未安装时脚本 exit 3 并给安装方式；**不得**替用户联网安�
 验证用完整 venv 解释器路径（POSIX `.venv-*/bin/python`，Windows
 `.venv-*\Scripts\python.exe`；`preflight` 两种布局都认），结果写入 TOOLS.md。
 
+#### 5.1 legacy 运行时 / 旧 gate 迁移（R5 入口，默认 dry-run）
+
+初始化**不包含**旧共享字段迁移；只有用户明确要求时才执行以下显式序列，且每一步先展示
+再征得同意：
+
+```bash
+python3 scripts/workspace_preflight.py --migrate-init --json            # dry-run，零写盘
+python3 scripts/workspace_preflight.py --migrate-init --apply --json    # 用户确认后
+python3 scripts/workspace_preflight.py --migrate-init --rollback <UTC> --json  # 需要时
+```
+
+- 识别：认证的 `grandfathered` / `runtime_migration_pending`（`status_only=true`）与
+  `bootstrap.python` / 旧 gate 节仍在，都只表示待迁移；
+- apply 记录 `migration`、`manifest`、`pre/post_sha256` 与 `.local/migrations/<UTC>/` 回滚材料；
+- 迁移后验收：`initialized=true`、`grandfathered=[]`、本机 `.local` 为 `BOUND`、模式保持、
+  `bootstrap.python` 不存在、§15 独立；
+- `E_MIGRATE_ROLLBACK_CONFLICT` 时保留现场并停，不手改 JSON；默认启动、coach、模板同步
+  都**不得**自动调用迁移。
+
 路径 A（新克隆首次初始化）按认证 `next_actions` 逐项补齐；路径 B（pre-v2.0 旧工作区）
-先按本 skill 的备份/迁移流程保留本地差异，legacy 运行时仅由认证识别；实际迁移待 R4，
-本 skill 不调用已移除的迁移 CLI。
+先按本 skill 的备份/迁移流程保留本地差异，legacy 运行时仅由认证识别；实际迁移是第 5.1 步的
+独立显式动作，本 skill 不自动调用。
 
 ### 第 6 步：git 标记处置 + 建仓决策（AGENT_RULES §0.3）
 

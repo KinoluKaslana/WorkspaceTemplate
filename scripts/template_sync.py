@@ -325,6 +325,56 @@ def encoding_report(ws: Path) -> dict | None:
     }
 
 
+def _runtime_migration_report(ws: Path) -> dict:
+    """同步后的运行时迁移待办：只读识别，绝不调用 `--migrate-init` 的写路径。
+
+    `pending` 只表示共享旧字段或本机未绑定仍在，必须由用户确认后显式调用
+    `--migrate-init` 的 `--apply`；template_sync 不迁移、不删除旧字段，也不把
+    `python_mode_preserved=true` 解读成“已迁移”。
+    """
+    out = {
+        "pending": False,
+        "legacy_bootstrap_python": False,
+        "legacy_bootstrap_gate": False,
+        "certification_state": "unavailable",
+        "runtime_migration_pending": False,
+        "dry_run": "python3 scripts/workspace_preflight.py --migrate-init --json",
+        "auto_migrate": False,
+        "note": "status-only：同步不迁移；显式 --apply 须用户确认",
+    }
+    try:
+        boot = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json", bom=True))
+    except (OSError, ValueError):
+        boot = {}
+    out["legacy_bootstrap_python"] = isinstance(boot.get("python"), dict)
+    out["legacy_bootstrap_gate"] = "gate" in boot
+
+    preflight = ws / "scripts" / "workspace_preflight.py"
+    if preflight.is_file():
+        try:
+            proc = osnorm.run_text([sys.executable, "-B", str(preflight),
+                                    "--check-initialized", "--json"],
+                                   cwd=str(ws), errors="replace")
+        except OSError:
+            proc = None
+        if proc is not None:
+            try:
+                cert = json.loads(proc.stdout or "")
+            except ValueError:
+                cert = None
+            if isinstance(cert, dict) and cert.get("state") in (
+                    "initialized", "uninitialized", "error"):
+                out["certification_state"] = cert["state"]
+                out["runtime_migration_pending"] = any(
+                    isinstance(action, dict)
+                    and action.get("id") == "runtime_migration_pending"
+                    for action in (cert.get("next_actions") or []))
+    out["pending"] = bool(out["legacy_bootstrap_python"]
+                          or out["legacy_bootstrap_gate"]
+                          or out["runtime_migration_pending"])
+    return out
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workspace", required=True)
@@ -480,6 +530,7 @@ def main(argv: list[str]) -> int:
                   "clauses_removed": sorted(old_ids - new_ids),
                   "custom_dangling": dangling_custom(ws, new_ids) if new_ids else [],
                   "apply": bool(a.apply)}
+        report["runtime_migration"] = _runtime_migration_report(ws)
 
         if not a.apply:
             if a.json:
@@ -495,6 +546,9 @@ def main(argv: list[str]) -> int:
                     print("条款删除:", ", ".join(report["clauses_removed"]))
                 if report["custom_dangling"]:
                     osnorm.emit_stdout("custom 悬空引用: " + json.dumps(report["custom_dangling"], ensure_ascii=False) + "\n")
+                if report["runtime_migration"]["pending"]:
+                    print("运行时迁移待办（status-only，不自动迁移）:",
+                          report["runtime_migration"]["dry_run"])
             return 0
 
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -615,6 +669,7 @@ def main(argv: list[str]) -> int:
         gate_after = json.dumps(json.loads(osnorm.read_text(boot_path, bom=True)).get("gate"),
                                 sort_keys=True)
         report["gate_preserved"] = (gate_before == gate_after)
+        report["runtime_migration"] = _runtime_migration_report(ws)
         report.update({"backup": str(backup), "copied": copied,
                        "bootstrap": {"current_policy_version": after,
                                      "last_synced_ref": wanted,
@@ -684,6 +739,9 @@ def main(argv: list[str]) -> int:
                 print("已刷新:", ", ".join(report["refreshed"]))
             if report["pruned"]:
                 print("已删除上游移除的文件:", ", ".join(report["pruned"]))
+            if report["runtime_migration"]["pending"]:
+                print("运行时迁移待办（status-only，不自动迁移）:",
+                      report["runtime_migration"]["dry_run"])
             if a.verify:
                 print("verify clean:", (verify or {}).get("clean"))
             if enc and enc["files"]:

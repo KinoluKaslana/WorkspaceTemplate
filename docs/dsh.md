@@ -60,8 +60,9 @@ hook 侧跑 `workspace_preflight.py --check-initialized --json`，把 `state/mis
 - 仅在下游 `accept` / `allow` 决策追加；`deny`/`block` 不注入，不替换工具 `content`；
   hook 超时/失败只记 `coach-error` 日志并返回下游决策，Agent 回退手动 `--check-initialized`；
 - 文案固定含 `state=`、`missing=`、`do not re-ask satisfied`；普通缺项提示
-  `workspace-init`，S8 的 `runtime_migration_pending` 单独标 `status_only`（待 R4、
-  无可执行命令），不提示补齐/自动绑定；`error` 追加 `error => stop` 并要求停止初始化写入。
+  `workspace-init`，S8 的 `runtime_migration_pending` 单独标 `status_only`（R2 识别，
+  R4 引擎 + R5 升级入口仍不自动执行、无 `next_actions` 命令），不提示补齐/自动绑定；
+  `error` 追加 `error => stop` 并要求停止初始化写入。
 
 ## 3. 映射表
 

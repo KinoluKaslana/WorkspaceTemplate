@@ -1,7 +1,7 @@
 ---
 name: template-update
 description: "Use when syncing a workspace's template layer from any template source revision (branch, tag, or commit) — not tied to one branch. 从任意模板来源（分支/标签/提交）更新工作区模板层时使用。"
-version: 3.2.1
+version: 3.2.2
 ---
 
 # Template Update — 工作区模板同步 skill（任意来源 ref）
@@ -12,7 +12,7 @@ version: 3.2.1
 **职责边界（先说清）**：本 skill 只处理**模板仓库**的来源与 ref——同步模板层文件、并在该模板源上选分支/标签/提交。
 **工作区自身 git 仓库**的分支（创建后切到哪条、要不要迁移）由**用户自行维护**：本 skill 不切换、不迁移、不改写工作区仓库的分支或远程。
 
-**Python 运行时不动**：同步只改 `bootstrap.template.*`，**不得**改写 `bootstrap.python`（`mode` / `runtime` / `version`）与 `.venv-*` 目录。`template_sync.py` 会回报 `python_mode_preserved`，必须为 `true`。
+**Python 运行时不动（过渡语义）**：同步只改 `bootstrap.template.*`，**不得**改写 `bootstrap.python`（`mode` / `runtime` / `version`）与 `.venv-*` 目录。`template_sync.py` 会回报 `python_mode_preserved`，必须为 `true`；它只证明共享旧字段**未被同步改动**，**不等于已迁移**。是否迁移由用户显式决定，入口见第 5.5 步。
 
 **v3.0 泛用化**：不再假定"追最新 main"，也不再枚举 `main/dev/alpha`。
 `ref` 是一个参数，可以是 `main`、`release/2026`、`v3.1.0` 标签、或某个 commit sha；
@@ -134,6 +134,33 @@ python3 "$TEMPLATE_DIR/scripts/template_sync.py" --workspace . --ref "$REF" \
 `last_synced_branch`（仅当 ref 解析为分支/标签）、`last_synced_commit`。手工流程必须等价写回。
 `template.source_repo` 只在首次接入时写。
 
+### 第 5.5 步：运行时迁移待办（只识别，不自动迁）
+
+`--json` 报告的 `runtime_migration` 是同步后的**只读**待办视图：
+
+| 字段 | 含义 |
+|---|---|
+| `pending` | 仍有旧共享字段或本机待迁移；`true` 不代表同步失败 |
+| `legacy_bootstrap_python` / `legacy_bootstrap_gate` | `bootstrap.python` / 旧 `gate` 节仍在 |
+| `certification_state` | 目标工作区 `--check-initialized` 的 `state`；旧脚本不可用时为 `unavailable` |
+| `runtime_migration_pending` | 认证输出里存在 `status_only` 的 `runtime_migration_pending` |
+| `dry_run` / `auto_migrate` | 只给 dry-run 命令；`auto_migrate` 恒为 `false` |
+
+`pending=true` 时：
+
+1. 在同步报告里单列“运行时迁移待办”，说明旧字段仍在；**不得**把它写成“已迁移”；
+2. **不得**在同步流程内执行 `--migrate-init`（尤其 `--apply`）；`template_sync.py` 没有自动迁移路径；
+3. 用户明确要求后，先 dry-run：`python3 scripts/workspace_preflight.py --migrate-init --json`，
+   把 `pending`（旧 python / 旧 gate / §0.4 注记）展示给用户；
+4. 用户逐次确认后才 `--migrate-init --apply --json`；记录 `migration`、`manifest`、
+   `pre_sha256` / `post_sha256`，以及回滚材料目录 `.workspace/.local/migrations/<UTC>/`；
+5. 迁移后复核 `initialized=true`、`grandfathered=[]`、本机 `.local` 为 `BOUND`、模式保持、
+   `bootstrap.python` 不存在、§15 独立；
+6. 需要撤销时 `--migrate-init --rollback <UTC> --json`；`E_MIGRATE_ROLLBACK_CONFLICT`
+   表示前像/post 条件不符，保留两侧现场并停，不手改 JSON。
+
+旧工作区还缺现行 skill / `template_sync.py` 时，先走 `legacy-workspace-upgrade` 自举，再回到本 skill。
+
 ### 第 6 步：同步后验证（三项全过）
 
 ```bash
@@ -158,10 +185,12 @@ grep -qxF '.workspace/.local/' .gitignore || echo '.workspace/.local/' >> .gitig
 ### 第 7 步：报告
 
 `结果 → 来源（repo + ref + kind + commit）→ 漂移判定 → 替换/跳过清单 → custom 引用裁决 →
-版本决策（PATCH/MINOR/MAJOR）→ 校验结果 → 备份位置 → 前后版本号`。
+版本决策（PATCH/MINOR/MAJOR）→ 校验结果 → 备份位置 → 前后版本号 → 运行时迁移待办
+（`runtime_migration.pending` 与 dry-run 入口；不声称已迁移）`。
 
 ## 陷阱
 
+- **别把 `python_mode_preserved=true` 当成迁移完成**：它只证明同步没改共享旧字段；迁移必须显式 `--migrate-init --apply` 并经用户确认。
 - **别把 ref 写死成某个分支名**：模板可能同时有发布线、集成分支、实验线，选哪个是用户决策；skill 只保证"给什么 ref 就同步什么"。
 - **别在文档里写死 `TEMPLATE_FILES` 条数**：数量跟着模板走，唯一事实源是脚本。
 - **改了 `TEMPLATE_FILES` 内的文件后必须重建注册表**：`python3 scripts/mark_rules.py registry AGENT_RULES.md`，否则实例同步后 `verify_rules` 会报 `HASH-DIFF`（注册表里的哈希还是旧的）。

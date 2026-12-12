@@ -45,7 +45,8 @@ R2 的 advisory 适配器：`WORKSPACE_INIT_COACH=1` 才启用，默认完全 no
 - 文案：`[workspace-init] state=...; missing=...; next: use workspace-init skill; do not re-ask satisfied; error => stop`；
 - `error` 明确要求停止初始化写入并原样报告 `errors[]`；dsh 仅在 `accept`/`allow` 下游决策追加；
 - S8 只有 `runtime_migration_pending`（`status_only=true`、空 command）时，文案标为
-  “待 R4、无可执行命令”，不提示 `workspace-init` 补齐、不自动绑定；
+  “status-only、无可执行命令”（R4 引擎 + R5 入口仍不自动迁移），不提示 `workspace-init`
+  补齐、不自动绑定；
 - 认证器超时/失败/JSON 不可解析 → 不投递、不阻断；dsh 无 pre-prompt，只做 post-execute。
 
 ## 2. 三个 harness 的实际接线

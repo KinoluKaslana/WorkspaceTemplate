@@ -78,7 +78,7 @@ python3 scripts/skill_audit.py --tools-snippet    # 打印需补进 TOOLS.md 的
 
 - `preflight` 报 `python` mismatch（旧记录不全或 venv 不在本机）→ 用机械入口重新绑定：
   `python3 scripts/pyenv_init.py --mode <uv|venv|mcp> --apply`；
-  旧工作区里已有 `bootstrap.python.mode` 时会被 `already-configured` 拒绝；`--force` 只重建/重绑本机 `runtime.json`，不删除旧共享字段。完整迁移（含删除 `bootstrap.python`/旧 gate）待 R4/R5，R3 不自动执行；
+  旧工作区里已有 `bootstrap.python.mode` 时会被 `already-configured` 拒绝；`--force` 只重建/重绑本机 `runtime.json`，不删除旧共享字段。旧 `bootstrap.python`/gate 的完整迁移在 R4 引擎 + R5 升级入口（见 §5.3），必须显式 `--apply` 并经用户确认，默认 dry-run；同步/初始化都不会自动执行；
 - `runtime.identifier` 是 **venv 目录名**（如 `.venv-314`），**不是**绝对路径、也不是解释器路径；
   本机状态**不得**写明文绝对路径（R8），解释器/uv 路径只登记在 `TOOLS.md`；
 - `bootstrap.python` 只作读取兼容，不再写入；`bootstrap.workspace_status` / `workspace_id` 仍随工作区走。
@@ -136,8 +136,8 @@ R2（D7.1）只提供**只读诊断 / CI 接口**与认证机械入口；政策�
   改写 `bootstrap.json`，也不写 gate 结论。`initialized=true` 只表示一次性配置判据通过，
   与 §15 的 gate 接线核验彼此独立。
 - 旧 `bootstrap.python`/`gate` 的迁移**不在 R2**：R2 对旧 MCP 只输出
-  `runtime_migration_pending`（`status_only=true`、`command=""`）诊断；R4 将提供
-  `legacy-workspace-upgrade` 迁移入口，R2 不输出可执行迁移命令。
+  `runtime_migration_pending`（`status_only=true`、`command=""`）诊断；R4 引擎与 R5 升级
+  入口已就绪（§5.3），R2 不输出可执行迁移命令。
 - init coach 默认关；`WORKSPACE_INIT_COACH=1` 时只对 `uninitialized`/`error` 投递，
   `initialized` 零注入；每会话按 state 集合去重；advisory，不 deny，dsh 只在工具结果后以
   `additionalContexts` 投递。`initialized` 不短路 §15。
@@ -152,9 +152,39 @@ R3 把默认启动改为 `python3 scripts/workspace_preflight.py --check-initial
 迁移过渡（R4/R5 前）：`.workspace/.local/v1/<context_id>/runtime.json` 是本机机器事实；
 旧 `bootstrap.python` 与旧 gate 数据继续保留，R3 不自动迁移或删除。模板同步、默认启动、
 coach、认证不得自动改共享旧字段；未迁实例保留 legacy 识别与受控升级路径，完整迁移必须
-显式 apply 并经用户确认，入口待 R4。S8 仅提示 `runtime_migration_pending`（`status_only`、
+显式 apply 并经用户确认，入口由 R4 提供、R5 接入（§5.3）。S8 仅提示 `runtime_migration_pending`（`status_only`、
 空 command、`ask_user=false`），R4 提供 `--migrate-init` 迁移引擎（默认 dry-run；显式 `--apply`/`--rollback`），
-但实迁与 skills/TOOLS 收尾仍待 R5+用户放行；R4 不自动调用迁移。
+实迁与 skills/TOOLS 收尾由 R5 接续，且仍须用户逐次放行；两者都不自动调用迁移。
+
+### 5.3 R5（D7.3b）升级入口与显式迁移
+
+R5 把 R4 的 `--migrate-init` 引擎接入升级入口、skills 与 TOOLS；**仍不自动迁移**。
+模板同步只读报告 `runtime_migration`：`pending` / `legacy_bootstrap_python` /
+`legacy_bootstrap_gate` / `certification_state` / `runtime_migration_pending`，
+并固定 `auto_migrate=false`。`python_mode_preserved=true` 只表示同步没有改写共享
+`bootstrap.python`，**不是**迁移完成。
+
+```bash
+# 1) 只读认证 + dry-run（零写盘）
+python3 scripts/workspace_preflight.py --check-initialized --json
+python3 scripts/workspace_preflight.py --migrate-init --json
+
+# 2) 用户逐次确认后才写盘
+python3 scripts/workspace_preflight.py --migrate-init --apply --json
+
+# 3) 需要时按 manifest 显式回滚（先把 <UTC> 换成输出里的 migration）
+python3 scripts/workspace_preflight.py --migrate-init --rollback <UTC> --json
+```
+
+- `--apply` 输出 `migration` / `manifest` / `pre_sha256` / `post_sha256` / `actions`；
+  回滚材料在 `.workspace/.local/migrations/<UTC>/`（`bootstrap.json.pre`、
+  `recovery.json`、`runtime.json.pre`、`gate-pre/`、`manifest.json`）；
+- 迁移后验证：`initialized=true`、`grandfathered=[]`、本机 `.local` 为 `BOUND`、模式保持、
+  `bootstrap.python` 不存在、§15 独立；
+- 失败/冲突：`E_MIGRATE_ROLLBACK_CONFLICT` 表示前像或 post 条件不符，保留现场并停；
+  提交前的失败由引擎补偿，提交后按 manifest 回滚或交用户裁决；
+- R5a 实迁顺序：先临时样本 `--migrate-init` dry-run → `--apply` → 认证 → `--rollback`
+  → 原态校验；样本通过后才对主工作区执行，且每次写盘前都要用户放行。
 
 ## 常见失败
 

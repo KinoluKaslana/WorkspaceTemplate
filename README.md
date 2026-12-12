@@ -127,6 +127,8 @@ https://raw.githubusercontent.com/KinoluKaslana/WorkspaceTemplate/main/UPGRADE.m
    skill_audit.py --tools-snippet，并按输出把行补进 TOOLS.md（先 grep 再写）；
 5) 四条验收原样贴输出：verify_rules --vs-template、mark_rules check、
    skill_audit --strict、workspace_preflight；
+5.5) 如同步/认证报告 runtime_migration.pending，只贴待办与 dry-run 入口，等我另行放行；
+   不要执行 --migrate-init --apply；
 6) 再跑一次 dry-run 证明幂等（应为「将替换 0 个文件」）。
 
 硬约束：不许改本机运行时模式；不许动业务文件/notes 正文/WORKSPACE.md 业务内容；
@@ -279,13 +281,13 @@ skill 随模板分发在 `.workspace/skills/`（workspace-skills 命名空间）
 
 | Skill | 版本 | 触发 | 做什么 |
 |---|---|---|---|
-| [template-update](.workspace/skills/template-update/SKILL.md) | 3.2.1 | "同步模板/换成某个分支或标签"，或版本落后、`verify_rules` 报漂移 | 按 **任意 ref**（分支/标签/提交）同步模板层：dry-run → 备份（MANIFEST）→ 整文件替换 → custom 引用迁移 → `--vs-template` 验证；`--prune` 清理上游已删文件 |
+| [template-update](.workspace/skills/template-update/SKILL.md) | 3.2.2 | "同步模板/换成某个分支或标签"，或版本落后、`verify_rules` 报漂移 | 按 **任意 ref**（分支/标签/提交）同步模板层：dry-run → 备份（MANIFEST）→ 整文件替换 → custom 引用迁移 → `--vs-template` 验证；`--prune` 清理上游已删文件；报告运行时迁移待办（不自动迁） |
 | [workspace-repo-sync](.workspace/skills/workspace-repo-sync/SKILL.md) | 1.1.2 | 换设备、别端改了 notes/TOOLS、怀疑工具失效 | 先 `workspace_preflight.py` 核验登记与实机 → 用户裁决方向/分叉/冲突 → 拉后重建索引与四验 |
-| [workspace-init](.workspace/skills/workspace-init/SKILL.md) | 1.3.0 | "初始化/接管这个工作区"，或无可信血缘、无条款标记 | 盘点 → 差异判定 → pre-v2.0 迁移（本地语义进 custom）→ Python（已配置则不动）→ git 决策 → 登记 → 验证 |
+| [workspace-init](.workspace/skills/workspace-init/SKILL.md) | 1.3.1 | "初始化/接管这个工作区"，或无可信血缘、无条款标记 | 盘点 → 差异判定 → pre-v2.0 迁移（本地语义进 custom）→ Python（已配置则不动；旧字段迁移不自动）→ git 决策 → 登记 → 验证 |
 | [git-init](.workspace/skills/git-init/SKILL.md) | 1.2.0 | "建 git 仓库"，或 `git.status=declined` 后改主意 | init → .gitignore → 登记 → 审查暂存清单 → 提交 → 核提交树；含撤销建仓 |
 | [delivery-closure](.workspace/skills/delivery-closure/SKILL.md) | 1.1.0 | 任务模式产物落盘、准备声明完成 | 产物清点（无仓用时间戳列举）→ 查 INDEX → note 三选一 → 索引回写 → 外部动作验证 → 三档口径声明 |
 | [commit-gate](.workspace/skills/commit-gate/SKILL.md) | 1.1.0 | 任何 `git commit` 之前、`release.py --apply` 之后、合并 main 之前 | 一条命令收敛全部质量门：`check_all.py --fix` → `--check` → `--full`（阶段表 1–17）；格式类回修，判据类必须人判 |
-| [legacy-workspace-upgrade](.workspace/skills/legacy-workspace-upgrade/SKILL.md) | 1.0.0 | 工作区模板版本旧、缺现行 skill / 无 `template_sync.py` | 从模板快照自举 → `--apply` → `--sync-registry` + TOOLS 补登 → 四条验收 |
+| [legacy-workspace-upgrade](.workspace/skills/legacy-workspace-upgrade/SKILL.md) | 1.1.0 | 工作区模板版本旧、缺现行 skill / 无 `template_sync.py` | 从模板快照自举 → `--apply` → `--sync-registry` + TOOLS 补登 → 运行时迁移（dry-run/apply/rollback，用户放行）→ 四条验收 |
 | [workspace-skill-authoring](.workspace/skills/workspace-skill-authoring/SKILL.md) | 1.0.0 | 用户明确要求新建/修改**工作区级** skill | 缺口证据 → 重叠检查 → kebab 命名 → 草稿 → 8 维契约 → 转正与三处登记 → 审批/试用 |
 | [docs-retrieval-maintenance](.workspace/skills/docs-retrieval-maintenance/SKILL.md) | 1.3.0 | docs 改动、索引 stale、命中率下降 | build/check → 命中报告 → 只在真实缺口下加别名（上限 8、留一验证）→ 五条验收 |
 

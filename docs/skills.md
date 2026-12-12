@@ -9,14 +9,14 @@
 
 | skill | 版本 | 一句话 | 进入条件 |
 |---|---|---|---|
-| [`template-update`](../.workspace/skills/template-update/SKILL.md) | 3.2.1 | 从**任意 ref**（分支/标签/提交）同步模板层 | 用户要同步模板；bootstrap 版本落后；`verify_rules` 报漂移 |
+| [`template-update`](../.workspace/skills/template-update/SKILL.md) | 3.2.2 | 从**任意 ref**（分支/标签/提交）同步模板层，并报告运行时迁移待办 | 用户要同步模板；bootstrap 版本落后；`verify_rules` 报漂移 |
 | [`workspace-repo-sync`](../.workspace/skills/workspace-repo-sync/SKILL.md) | 1.1.2 | 跨设备同步**工作区自身**仓库 | 换设备；别端改了 notes/TOOLS；工具疑似失效 |
-| [`workspace-init`](../.workspace/skills/workspace-init/SKILL.md) | 1.3.0 | 初始化/接管老版本或半初始化工作区 | 无 bootstrap 血缘；无条款标记；全新实例化 |
+| [`workspace-init`](../.workspace/skills/workspace-init/SKILL.md) | 1.3.1 | 初始化/接管老版本或半初始化工作区（不自动迁移运行时） | 无 bootstrap 血缘；无条款标记；全新实例化 |
 | [`git-init`](../.workspace/skills/git-init/SKILL.md) | 1.2.0 | 为工作区建 git 仓库并登记 | `git.status=declined` 后用户改主意；"建 git 仓库" |
 | [`delivery-closure`](../.workspace/skills/delivery-closure/SKILL.md) | 1.1.0 | 声明完成前的交付闭环 | 任务模式产物落盘、准备说"完成" |
 | [`docs-retrieval-maintenance`](../.workspace/skills/docs-retrieval-maintenance/SKILL.md) | 1.3.0 | 维护 docs 索引与别名表 | docs 改动、`check` 报 stale、命中率下降 |
 | [`workspace-skill-authoring`](../.workspace/skills/workspace-skill-authoring/SKILL.md) | 1.0.0 | 把用户要的能力落成**工作区级** skill（含 kebab 命名、审批证据、三处登记） | 用户明确要求新建/修改本地 skill |
-| [`legacy-workspace-upgrade`](../.workspace/skills/legacy-workspace-upgrade/SKILL.md) | 1.0.0 | 旧版本工作区**自举**升级（缺现行 skill 时） | 工作区模板版本落后且没有 `template-update` 3.x / `template_sync.py` |
+| [`legacy-workspace-upgrade`](../.workspace/skills/legacy-workspace-upgrade/SKILL.md) | 1.1.0 | 旧版本工作区**自举**升级（缺现行 skill 时），含显式运行时迁移入口 | 工作区模板版本落后且没有 `template-update` 3.x / `template_sync.py` |
 | [`release`](../.workspace/skills/release/SKILL.md) | 1.2.0 | 发版事务、tag 身份闭环、dev 四段版本账本与 epoch 启动（dev-only） | 升政策版本、打 tag、发版、记 dev 迭代版本（NN.X.Y.Z） |
 | [`commit-gate`](../.workspace/skills/commit-gate/SKILL.md) | 1.1.0 | 提交前质量门（一条命令跑完全部格式修复与判据检查；阶段表 1–17，含 `sequence`） | 任何 `git commit` 之前、`release.py --apply` 之后、合并 main 之前 |
 
@@ -53,6 +53,7 @@ python3 scripts/template_sync.py --workspace . --ref alpha --apply --verify --js
 - `--prune` 删除"上游已移除"的模板层文件（先备份；默认只报告）。
 - 备份含 `MANIFEST.txt`；**回滚 = 放回旧文件 + 删除本次新增**。
 - 铁律：只改 `bootstrap.template.*`，**不动** `bootstrap` 的既有 `python`/`gate` 旧节（`python_mode_preserved` / `gate_preserved`）；运行时模式与 gate 结论在本机状态里，本来就不该同步。
+- 同步后看 `runtime_migration.pending`：`legacy_bootstrap_python` / `legacy_bootstrap_gate` 仍在时只报告待办，`auto_migrate=false`；迁移要用户 dry-run 后显式 `--migrate-init --apply`。
 
 ### 2.2 `workspace-repo-sync`
 
@@ -72,6 +73,7 @@ git fetch --all --prune && git status -sb         # 只读看清差异
 - 备份集必须 ⊇ 替换集（读 `TEMPLATE_FILES`），空备份即停。
 - Python：**已配置就保持**（不提问、不重建、不切 uv）；`unconfigured` 才三选一（默认 uv）。
 - 登记核验：入口集合 = `.workspace/skills/*/SKILL.md` 目录集合，用 `skill_audit --sync-registry`。
+- 新工作区以本机 `.local/v1/<context_id>/runtime.json` 为权威；旧 `bootstrap.python` / 旧 gate 只识别，不在初始化默认流程里迁移；用户放行后走 `--migrate-init` 显式序列。
 
 ### 2.4 `git-init`（1.2.0)
 
@@ -96,7 +98,7 @@ python3 scripts/docs_alias_audit.py --strict      # 死指针/指纹/来源/留�
 - 「停用 / 删除 / 重指」三档分开，不得混用。
 - 实测结论：省**账单**不省 **token**（见 [`docs-retrieval.md`](docs-retrieval.md)）。
 
-### 2.7 `legacy-workspace-upgrade`（1.0.0）
+### 2.7 `legacy-workspace-upgrade`（1.1.0）
 
 工作区来自旧模板、`.workspace/skills/` 里没有现行 skill 时的**唯一入口**（没有它就只能靠人读文档）：
 
@@ -110,6 +112,15 @@ python3 scripts/skill_audit.py --sync-registry
 python3 scripts/skill_audit.py --tools-snippet      # 按输出补 TOOLS.md
 ```
 
+随后按需做运行时迁移（默认 dry-run，必须用户逐次放行）：
+
+```bash
+python3 scripts/workspace_preflight.py --check-initialized --json
+python3 scripts/workspace_preflight.py --migrate-init --json            # dry-run
+python3 scripts/workspace_preflight.py --migrate-init --apply --json    # 用户确认后
+python3 scripts/workspace_preflight.py --migrate-init --rollback <UTC> --json
+```
+
 随后四条验收（`verify_rules --vs-template` / `mark_rules check` / `skill_audit --strict` / `workspace_preflight`）。
 与 `workspace-init` 的分界：**有模板血缘但版本旧** → 本 skill；**无血缘/pre-v2.0 接管** → `workspace-init`。
 完整说明见仓库根 [`UPGRADE.md`](../UPGRADE.md)。
@@ -119,11 +130,11 @@ python3 scripts/skill_audit.py --tools-snippet      # 按输出补 TOOLS.md
 | 用户目标 | 顺序 |
 |---|---|
 | 新工作区落地 | §0 Python 三选一 → `git-init`（可选）→ `delivery-closure` 收尾 |
-| 老工作区升级 | `workspace-init`（迁移）→ `template-update --apply` → `verify_rules` |
+| 老工作区升级 | `workspace-init`（接管）→ `template-update --apply` → `--migrate-init`（用户放行）→ `verify_rules` |
 | 模板换分支 | `template-update --ref <ref>` → `verify_rules --vs-template` |
 | 换台机器继续 | `workspace-repo-sync`（预检 → 拉 → 重建索引 → 复验） |
 | 改完 docs | `docs-retrieval-maintenance`（build → hit → audit）→ `delivery-closure` |
-| 老工作区升上来 | `legacy-workspace-upgrade`（自举）→ 之后改用 `template-update` |
+| 老工作区升上来 | `legacy-workspace-upgrade`（自举）→ `--migrate-init`（用户放行）→ 之后改用 `template-update` |
 
 ## 4. 维护
 

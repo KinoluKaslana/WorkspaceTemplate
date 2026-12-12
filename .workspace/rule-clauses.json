@@ -173,12 +173,12 @@
   },
   "README.md": {
     "clauses": {},
-    "file_sha256": "223d648c2e8970ece0f5bc3673f5cf070db390ba34776a294a3152531ae5060b",
+    "file_sha256": "6b8bf183800a2793eabb89027dddd77c897e721e517cfa02361880ee406ae7da",
     "marked": 0
   },
   "README_EN.md": {
     "clauses": {},
-    "file_sha256": "2138a03299236bad6bb4f81c6d890b93a146a2c444d372f1ee87fca5ac46ba2d",
+    "file_sha256": "a50f7d808a942e62a117e4aea37667f96865188b9d1c22997869a53280116570",
     "marked": 0
   },
   "notes/rebuild_index.py": {
@@ -203,7 +203,7 @@
   },
   "scripts/verify_rules.py": {
     "clauses": {},
-    "file_sha256": "f563b5000bb9800a42c54ed111fd00092c29377682692050723e9d6d40635711",
+    "file_sha256": "af101b610d41314ebe0274654d6f4bf9463408f9a694aaef05dd1e80c8fc6613",
     "marked": 0
   },
   "scripts/release_anchor.py": {
@@ -213,7 +213,7 @@
   },
   ".workspace/skills/template-update/SKILL.md": {
     "clauses": {},
-    "file_sha256": "c78f0a9114d1d09443977ac796ed421e4249e1f456657d81a851fbdf2bba1694",
+    "file_sha256": "30a782cec8e3e57f60aa22021493e3137579d557831f97c3b6925623004ec656",
     "marked": 0
   },
   ".workspace/skills/template-update/check_template.py": {
@@ -223,7 +223,7 @@
   },
   ".workspace/skills/workspace-init/SKILL.md": {
     "clauses": {},
-    "file_sha256": "359bde4d5dc1c3fc4fa0793447437dfda3d97c9326f8e9d28aaa9a4fd987f965",
+    "file_sha256": "7d6c113380cfcaeb8e18ad2e7e6cf8213e56f438e66c9968ce317d91bc419609",
     "marked": 0
   },
   ".workspace/skills/git-init/SKILL.md": {
@@ -258,7 +258,7 @@
   },
   "scripts/template_sync.py": {
     "clauses": {},
-    "file_sha256": "711b970e0c940244f55cd805c4c43986e4edfd5d1cc37f1073b21431df6ea406",
+    "file_sha256": "db100551acc5d8e3b143cb74396799e55e33545d5805cc4573dbfd27afde3719",
     "marked": 0
   },
   "scripts/skill_audit.py": {
@@ -268,7 +268,7 @@
   },
   "scripts/workspace_preflight.py": {
     "clauses": {},
-    "file_sha256": "b63e5958676821f52cc4d899e97925b5f00e64bc05a27995c07ec65f27a3ee5b",
+    "file_sha256": "fc2c4ecd3bbb61eba08ee8f9f55922c74968e54bc1b0b43ba74001a364c0da67",
     "marked": 0
   },
   "scripts/pyenv_init.py": {
@@ -311,6 +311,11 @@
     "file_sha256": "6b566fa5f6654bedaf6a2e909948f0942f74fc3ac7e299d3e815409657b7fab5",
     "marked": 0
   },
+  "tests/test_migration_r5.py": {
+    "clauses": {},
+    "file_sha256": "0f29bcf3a594daaf3c8291097a1e81e99c51f403c5715eee67967c992a2ebac1",
+    "marked": 0
+  },
   "tests/test_skill_audit.py": {
     "clauses": {},
     "file_sha256": "651731b3d01883e6e37471eca654c9e859f74559138c17bb42b82a13f44a61c3",
@@ -333,22 +338,22 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "e971f612fb8c8c591796c14f2e25dde61214715df1156798f7836d5aad75724f",
+    "file_sha256": "d126f87b87bd055eb8a9f5c9692156bd4d40726ebc3660bcabc4b0e5e433d758",
     "marked": 0
   },
   "docs/skills.md": {
     "clauses": {},
-    "file_sha256": "d0524fd32ae8544c108040dd2f94e31305f9e55f34a2b28b0f4540e0782cba93",
+    "file_sha256": "6f89997eb58698e9c250ceb1b3366dd43728edb7fccb409b74d5b8cb4bf8b1d6",
     "marked": 0
   },
   "docs/tools.md": {
     "clauses": {},
-    "file_sha256": "9368972a2cf57672a69bcb1d129c50ebf6ef2eafe2b80fff7993b3efdb03b9d2",
+    "file_sha256": "09b9bfc9d163ad93e78626cf9bced5213d448f4849e99434fe18dde2d09cf4ab",
     "marked": 0
   },
   "docs/next-actions.md": {
     "clauses": {},
-    "file_sha256": "bd0a5c98536be323d4c8197d02800e727b5ca658ddfb0bd408ba120dc52876cc",
+    "file_sha256": "9f67af3adc3f671cbee8a79e98d93c1cf0ebea13ae3b81a507dfea41a1ecf770",
     "marked": 0
   },
   "docs/hooks-guide.md": {
@@ -358,7 +363,7 @@
   },
   "docs/hooks-catalog.md": {
     "clauses": {},
-    "file_sha256": "ba9490b59eb43b9ac4fab8f32fb2ab29a1e4b33f7a0348fe28b448a61e623276",
+    "file_sha256": "de01f91efe8f458945ebe18cec333d82153629d0e64ebd21d108500c1f73398d",
     "marked": 0
   },
   "docs/docs-retrieval.md": {
@@ -368,12 +373,12 @@
   },
   "UPGRADE.md": {
     "clauses": {},
-    "file_sha256": "b02d46d9518ea264d50011d17b7a6f6e2035525be3282e791cb0f4bc030fa117",
+    "file_sha256": "eae6239876f8ca78df32a1027c3955f32456281fc04facdd180309d4ab2c3267",
     "marked": 0
   },
   ".workspace/skills/legacy-workspace-upgrade/SKILL.md": {
     "clauses": {},
-    "file_sha256": "a7ed0ce06a6b40178e066b708e64969656048bfc695f89e5b6c2c54765a61db6",
+    "file_sha256": "bb56c734c5ab34cab7f5f89ce9c973ef86623348d3f497e63b77eb2d55bfee4e",
     "marked": 0
   },
   "tests/test_docs_consistency.py": {
@@ -438,7 +443,7 @@
   },
   "docs/dsh.md": {
     "clauses": {},
-    "file_sha256": "672fa0f9b9871464675199fd0a7eb53315569561298e85816e810e0d4aac5590",
+    "file_sha256": "76c7fb64f9403cfe4ca770429794c0c184e94bb7a1b8c5dc9eff3e8f1fb0e03a",
     "marked": 0
   },
   ".dsh/workspace-gate/plugin.js": {

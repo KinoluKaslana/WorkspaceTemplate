@@ -277,8 +277,9 @@ NEXT_ACTIONS = {
         "skill": "legacy-workspace-upgrade",
         "command": "",
         "status_only": True,
-        "reason": "旧 bootstrap.python=mcp 尚未绑定本机；R2 只诊断该状态，"
-                  "迁移由 R4 的 legacy-workspace-upgrade 提供，本候选不输出可执行迁移命令",
+        "reason": "旧 bootstrap.python=mcp 尚未绑定本机；R4 迁移引擎已提供"
+                  "（--migrate-init，默认 dry-run、显式 --apply），本动作仍为 "
+                  "status-only：不产生可执行命令，也不自动迁移",
     },
     "decide_git_repo": {
         "for": "git.decision",

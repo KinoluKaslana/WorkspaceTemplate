@@ -146,9 +146,11 @@ D7.1（R2）新增的早退模式：**只读、离线、幂等**——不建 `.l
 `checks{}/missing[]/errors[]/warnings[]/next_actions[]` 之外，JSON 还带 `schema_version`、
 `workspace`、`state`、`initialized`、`exit_code`、`grandfathered`、`obligations_remaining`。
 `next_actions[]` 每项含 `id/for/ask_user/skill/command/reason`；`ask_user=false` 标记
-可按既有记录机械修复的项（venv 重建）或仅诊断项（旧 MCP 待迁移，`status_only=true`、
-`command=""`），`ask_user=true` 标记需用户交互确认的项；基于该字段的默认行为路由由
-R3 政策定义。R2 不包含迁移 CLI；R4 将提供 `legacy-workspace-upgrade` 迁移入口。
+可按既有记录机械修复的项（venv 重建）或仅诊断项（旧运行时 / 旧 gate 待迁移，
+`status_only=true`、`command=""`），`ask_user=true` 标记需用户交互确认的项；基于该字段的默认行为路由由
+R3 政策定义。R2 未提供迁移 CLI；R4 已提供 `--migrate-init` 引擎、R5 已接升级入口
+（§5.2 / [`next-actions.md`](next-actions.md) §4）；认证对旧 MCP 仍只输出
+`runtime_migration_pending`（`status_only=true`、`command=""`），不生成可执行迁移命令。
 id 的单一注册表与扩展契约见 [`docs/next-actions.md`](next-actions.md)。
 
 13 类 fail-closed（一律 `state=error`、`initialized=false`、`next_actions=[]`）：bootstrap
@@ -161,14 +163,15 @@ id 的单一注册表与扩展契约见 [`docs/next-actions.md`](next-actions.md
 
 `--record-git` 写 `initialized` 的条件是 `.git` 存在、`git rev-parse --show-toplevel`
 等于工作区根、origin 不是模板正主；`declined` 在普通工作区的条件是 `.git` 不存在。
-R2 不提供迁移 CLI（dry-run/apply/rollback）；旧 `bootstrap.python`/`gate` 的迁移
-由 R4 的 `legacy-workspace-upgrade` 提供。R2 对旧 MCP 只输出
-`runtime_migration_pending` 状态（`status_only=true`、`command=""`），不生成可执行
-迁移命令。
+R2 未提供迁移 CLI；R4 已提供 `--migrate-init` 引擎（§5.2），R5 完成升级入口 / skills /
+TOOLS 收尾。旧 `bootstrap.python` / 旧 gate 的迁移入口在 `legacy-workspace-upgrade`；
+认证对旧 MCP 仍只输出 `runtime_migration_pending`（`status_only=true`、`command=""`），
+R5 不新增可执行迁移 action。
 
-## 5.2 迁移引擎：`--migrate-init`（R4）
+## 5.2 迁移引擎与升级入口：`--migrate-init`（R4 引擎 / R5 收尾）
 
-R4 提供迁移引擎，但**不执行真实实例迁移**；默认 dry-run 零写盘：
+R4 提供迁移引擎，R5 把入口写进 skills / TOOLS / UPGRADE；两者都**不执行真实实例迁移**，
+默认 dry-run 零写盘：
 
 ```bash
 python3 scripts/workspace_preflight.py --workspace . --migrate-init --json
@@ -178,11 +181,19 @@ python3 scripts/workspace_preflight.py --workspace . --migrate-init --rollback <
 
 - dry-run 只输出 `pending`（旧 `bootstrap.python` / `bootstrap.gate` / §0.4 注记）；
 - `--apply` 显式执行，manifest schema 2 原子发布是提交点；提交前失败/取消补偿，
-  提交后保留完整可回滚清单；
+  提交后保留完整可回滚清单（`.workspace/.local/migrations/<UTC>/`）；
 - `--rollback` 先校验 `bootstrap.json.pre` 的 `pre_sha256`、当前 `post_sha256`、
-  本机 runtime post 与 gate 前像，全部通过才写；
-- 只操作显式目标；模板同步、默认启动、coach 不自动调用。实迁、skills/TOOLS 收尾待
-  R5+用户放行；R4 不删除真实实例的 `bootstrap.python`/gate。
+  本机 runtime post 与 gate 前像，全部通过才写；冲突返回
+  `E_MIGRATE_ROLLBACK_CONFLICT` 并保留两侧现场；
+- 只操作显式目标；模板同步、默认启动、coach、`workspace-init` 都不自动调用。R5 只做
+  入口与文档收尾，不删除真实实例的 `bootstrap.python` / gate；
+- `template_sync.py --json` 的 `runtime_migration` 是同步后的只读待办：
+  `pending` / `legacy_bootstrap_python` / `legacy_bootstrap_gate` /
+  `certification_state` / `runtime_migration_pending`，并固定 `auto_migrate=false`；
+- `python_mode_preserved=true` 只证明同步前后共享 `bootstrap.python` 字节一致，
+  **不表示已迁移**；实迁需用户 dry-run 后逐次放行。
+
+真实实例的 R5a 顺序（样本 → 主工作区）见仓库根 [`UPGRADE.md`](../UPGRADE.md) §5.3。
 
 ## 5.5 Gate 接线：`gate_status.py`
 
