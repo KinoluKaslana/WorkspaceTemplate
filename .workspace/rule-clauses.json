@@ -203,7 +203,7 @@
   },
   "scripts/verify_rules.py": {
     "clauses": {},
-    "file_sha256": "af101b610d41314ebe0274654d6f4bf9463408f9a694aaef05dd1e80c8fc6613",
+    "file_sha256": "29e1d5b0af5c433f6c02a7fd66078be70008409833b6308d922a6b085ac78535",
     "marked": 0
   },
   "scripts/release_anchor.py": {
@@ -338,7 +338,7 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "d126f87b87bd055eb8a9f5c9692156bd4d40726ebc3660bcabc4b0e5e433d758",
+    "file_sha256": "6843fee6b28e1c83b59cefe2bbf9cbcf941d0bb674e30c49fda9f654386600bc",
     "marked": 0
   },
   "docs/skills.md": {
@@ -543,7 +543,7 @@
   },
   ".workspace/hooks/hook.py": {
     "clauses": {},
-    "file_sha256": "462ec49f5a999f2ca92d0aae7ac2561bf1d5fb19ab2f589d6b061ecb0c7753bc",
+    "file_sha256": "f057d0a9bec4c05f0e125df70aec1fc9a14526ac50418f717b9a4a8d0a8811b0",
     "marked": 0
   },
   ".workspace/hooks/init_coach.py": {
@@ -634,6 +634,11 @@
   "tests/test_regression_ledger.py": {
     "clauses": {},
     "file_sha256": "db7c24ba4b0d058b8a99e4b53d1ec48f2a2cc6fd27675752aeac32f96f892270",
+    "marked": 0
+  },
+  "tests/test_hook_codex_bash.py": {
+    "clauses": {},
+    "file_sha256": "e734cdf4d2f2f46e760e503838f26156c05c97f03ed9beb3bd6674d7fc3ec474",
     "marked": 0
   },
   "tests/test_osnorm_cases.json": {

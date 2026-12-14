@@ -157,6 +157,8 @@ TEMPLATE_FILES = [
     "tests/test_registry_freshness.py",
     "tests/test_gitignore_ensure.py",
     "tests/test_regression_ledger.py",
+    # Track 1：Codex 0.177 Bash 字符串读（cat/sed -n 原文锚定）的进程级回归。
+    "tests/test_hook_codex_bash.py",
     # R38a：osnorm 归一化层（R38e 起 10 个脚本已迁入为唯一实现；
     # R41 起 `scripts/osnorm.py` 本体上移到 hooks 之前，理由见该处注释）
     "tests/test_osnorm_cases.json",

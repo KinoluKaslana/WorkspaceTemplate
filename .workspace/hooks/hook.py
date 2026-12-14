@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import ntpath
 import os
 import re
 import shlex
@@ -154,6 +155,83 @@ def _client(data: dict) -> str:
     return "cc"
 
 
+def _device_namespace(value: str) -> bool:
+    """``\\\\?\\`` / ``\\\\.\\`` 设备命名空间前缀（DOS device / 扩展 UNC 路径）。
+
+    Track 1 不处理这类非普通用户读路径，一律 fail-closed。
+    """
+    return value.replace("/", "\\")[:4] in ("\\\\?\\", "\\\\.\\")
+
+
+def _unc_complete(drive: str) -> bool:
+    """UNC 卷必须 server + share：去掉前两个分隔符后至少两个非空段。"""
+    body = drive[2:].replace("\\", "/")
+    return len([part for part in body.split("/") if part]) >= 2
+
+
+def _cwd_fully_qualified(value: str, windows: bool | None = None) -> bool:
+    """原始 cwd 是否「完全限定」——不依赖进程当前目录/盘符。
+
+    POSIX：``os.path.isabs``。Windows：盘符 + 分隔符（``C:\\…`` / ``C:/…``）
+    或**完整**普通 UNC（``\\\\server\\share\\…`` / ``//server/share/…``，必须
+    server + share）；拒绝 ``\\foo``、``/foo``、``C:foo`` 等依赖当前盘符的
+    单斜杠形态、缺共享名的 ``\\server`` / ``//server/``，以及 ``\\\\?\\`` /
+    ``\\\\.\\`` 设备命名空间（``ntpath.splitdrive`` 判定；Python 3.10–3.12 的
+    ``os.path.isabs`` 对这类输入返回 True，不可用作守卫）。``windows=None``
+    按运行平台判定；纯函数，可注入平台做词法矩阵测试。
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        return os.path.isabs(value)
+    if _device_namespace(value):
+        return False  # v5：扩展/设备 UNC 一律拒绝
+    drive, tail = ntpath.splitdrive(value)
+    if not drive:
+        return False
+    if drive[:1] in ("\\", "/"):
+        return _unc_complete(drive)  # v4：UNC 必须 server + share
+    return bool(tail) and tail[0] in ("\\", "/")
+
+
+def _read_target_kind(value: str, windows: bool | None = None) -> str:
+    """Codex Bash 读目标三分类（不依赖 hook 进程目录/盘符）。
+
+    - ``qualified``：完全限定（POSIX 绝对；Windows 盘符+分隔符或完整普通 UNC）；
+    - ``relative``：普通相对（不以分隔符开头、无盘符前缀），按事件 cwd 拼接；
+    - ``unresolvable``：根相对（``\\x`` / ``/x``）、盘符相对（``C:x``）、
+      不完整 UNC、``\\\\?\\`` / ``\\\\.\\`` 设备命名空间——不得交给
+      ``_absolute`` 用进程目录/盘符解析。
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        return "qualified" if os.path.isabs(value) else "relative"
+    if _device_namespace(value):
+        return "unresolvable"  # v5：扩展/设备 UNC 一律拒绝
+    drive, tail = ntpath.splitdrive(value)
+    if drive:
+        if drive[:1] in ("\\", "/"):
+            return "qualified" if _unc_complete(drive) else "unresolvable"
+        return "qualified" if (bool(tail) and tail[0] in ("\\", "/")) \
+            else "unresolvable"
+    if value[:1] in ("\\", "/"):
+        return "unresolvable"
+    return "relative"
+
+
+def _codex_bash_read_supported(windows: bool | None = None) -> bool:
+    """Codex Bash 读证是否支持当前平台。
+
+    Track 1 v5b（§9.4 停止规则）：Windows 读证关闭——string/dict 同径在路径
+    解析前即无证据，Windows 路径细节移交 D13；POSIX 正常授证。
+    ``windows=None`` 按运行平台判定；纯函数可注入平台做测试。
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    return not windows
+
+
 def _session(data: dict) -> tuple[str, str]:
     """返回 (作用域键, cwd)。作用域键 = session；子 agent 再拼 `.agent_id`。
 
@@ -164,6 +242,10 @@ def _session(data: dict) -> tuple[str, str]:
     cwd = data.get("cwd")
     if not isinstance(sid, str) or not sid or not isinstance(cwd, str) or not cwd:
         raise ValueError("missing session identity")
+    # Track 1 v2/v3：保留原始 cwd 是否「完全限定」的证据。abspath 会用 hook
+    # 进程目录/盘符把相对或盘符依赖的 cwd 补成绝对，Codex Bash 读证不得以该
+    # 合成目录为准（相对/盘符依赖读无可信执行目录 → 无读证）。
+    data["_cwd_was_abs"] = _cwd_fully_qualified(cwd)
     cwd = os.path.abspath(os.path.expanduser(cwd))
     return core.scoped_id(sid, data.get("agent_id")), cwd
 
@@ -589,6 +671,15 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
         return
     if client == "codex" and tool != "Bash":
         return
+    if client == "codex" and not _codex_bash_read_supported():
+        # Track 1 v5b（§9.4 停止规则）：Windows 上一律无读证（string/dict
+        # 同径，路径解析前即 return）；Windows 路径细节移交 D13。
+        return
+    if client == "codex" and data.get("_cwd_was_abs") is False:
+        # Track 1 v2：原始 cwd 非绝对（_session 已用 hook 进程目录补成绝对）时，
+        # 相对读没有可信执行目录 → 无读证。不按正文/workdir/进程目录补猜；
+        # 可信绝对 cwd 下的相对 cat/sed 正例保留。
+        return
     inp = data.get("tool_input")
     if not isinstance(inp, dict):
         return
@@ -647,19 +738,40 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
         if (not path or path != path.strip() or path.startswith(("-", "~"))
                 or any(ord(c) < 32 for c in path)):
             return
+        # Track 1 v4：Windows 读目标不得依赖 hook 进程盘符。根相对（\\x / /x）、
+        # 盘符相对（C:x）、不完整 UNC 不交给 _absolute 用进程盘符解析（无读证）；
+        # 普通相对按事件 cwd 拼接、完全限定原样保留（_absolute 语义不改）。
+        if _read_target_kind(path) == "unresolvable":
+            return
+        # Track 1 v5b：按原始路径与事件 cwd 保留文件系统解析顺序——不先用
+        # normpath 折叠 `..`（symlink+`..` 组合会归到另一文件）。绝对路径直接
+        # realpath（归属交给 find_workspace 校验）；相对路径 realpath(join(
+        # realpath(cwd), raw)) 且必须仍在 realpath(cwd) 下（commonpath 对根
+        # `/` 安全，避免 `//` 前缀）。其他 client 的 _absolute 语义不变。
+        raw_target = os.path.expanduser(path.strip())
+        if os.path.isabs(raw_target):
+            real = os.path.realpath(raw_target)
+        else:
+            real_cwd = os.path.realpath(cwd)
+            real = os.path.realpath(os.path.join(real_cwd, raw_target))
+            if os.path.commonpath([real, real_cwd]) != real_cwd:
+                return
         response = data.get("tool_response")
-        if isinstance(response, str) and read_info.get("strict_interval"):
+        if isinstance(response, str) and (
+                read_info.get("strict_interval")
+                or (len(words) == 2 and words[0] == "cat")):
             # Native Codex Bash PostToolUse exposes body only, NOT exit status.
-            # For this single-file, nonexpanding sed subset the exact requested
-            # bytes prove content delivery, not process exit=0. Core must check
-            # bounds, body and revision together; syntax alone grants nothing.
+            # cat 全文与 sed -n 精确区间都按原文做内容锚定；不跑 json_text、
+            # 不把字符串当 envelope。字符串没有独立成功状态（不合成
+            # exit_code=0 / ok），内容不匹配/空串/stderr 由 gate_core.record_read
+            # 的内容锚定拒绝。
             body = response
         elif (isinstance(response, dict) and not _failed_response(response)
               and type(response.get("exit_code")) is int and response["exit_code"] == 0):
             body = response.get("stdout")
         else:
             return
-        read_info.update(path=_absolute(path, cwd), tool_response=body)
+        read_info.update(path=real, tool_response=body)
     ws = core.find_workspace(read_info["path"])
     if not ws:
         return
