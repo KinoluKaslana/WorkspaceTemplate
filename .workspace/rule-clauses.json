@@ -203,7 +203,7 @@
   },
   "scripts/verify_rules.py": {
     "clauses": {},
-    "file_sha256": "29e1d5b0af5c433f6c02a7fd66078be70008409833b6308d922a6b085ac78535",
+    "file_sha256": "834c6c0a40bc58dc56c98d8b145036f6ec8ecf79da90a6eac103ea3b2c6973ca",
     "marked": 0
   },
   "scripts/release_anchor.py": {
@@ -338,7 +338,7 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "6843fee6b28e1c83b59cefe2bbf9cbcf941d0bb674e30c49fda9f654386600bc",
+    "file_sha256": "6e7499f091dcc05c304f9da2d488231e8319b9a274e813c3aa114a4380d6006d",
     "marked": 0
   },
   "docs/skills.md": {
@@ -363,7 +363,7 @@
   },
   "docs/hooks-catalog.md": {
     "clauses": {},
-    "file_sha256": "de01f91efe8f458945ebe18cec333d82153629d0e64ebd21d108500c1f73398d",
+    "file_sha256": "d78b978d7aa70719e28e06ac12b82fd98d451c23155423d733469297f590814f",
     "marked": 0
   },
   "docs/docs-retrieval.md": {
@@ -543,7 +543,7 @@
   },
   ".workspace/hooks/hook.py": {
     "clauses": {},
-    "file_sha256": "f057d0a9bec4c05f0e125df70aec1fc9a14526ac50418f717b9a4a8d0a8811b0",
+    "file_sha256": "52338d70ba7bdc44acc4c5788f0e31e72fe0813ebcc8107bef4f540114edc867",
     "marked": 0
   },
   ".workspace/hooks/init_coach.py": {
@@ -579,6 +579,31 @@
   ".workspace/hooks/delegations.py": {
     "clauses": {},
     "file_sha256": "4d7dff201564b1897efe3eabd7f75a5530be604db6bd6f2ef1931ea77395e43a",
+    "marked": 0
+  },
+  ".workspace/hooks/clients.py": {
+    "clauses": {},
+    "file_sha256": "0f080df516d2a9a3bcffa69b4d6833e2c2bd1a8b7f6bac2b880e202ca995da2f",
+    "marked": 0
+  },
+  ".workspace/hooks/clients/codex.json": {
+    "clauses": {},
+    "file_sha256": "29e56ab1c32670ec9cfcdb41a5c0a09affed6b512f1e8daaaa95b1b1e972e1fe",
+    "marked": 0
+  },
+  ".workspace/hooks/clients/cc.json": {
+    "clauses": {},
+    "file_sha256": "4ff556ef6f6546df16c6c5764d1b3c156a7f4bb943d0d8ee9431a7b20ad6c8b7",
+    "marked": 0
+  },
+  ".workspace/hooks/clients/dsh.json": {
+    "clauses": {},
+    "file_sha256": "7ebcb59293b3d5b716c8db9f16683f137550d8619db210fae0406447a26c821a",
+    "marked": 0
+  },
+  ".workspace/hooks/clients/hermes.json": {
+    "clauses": {},
+    "file_sha256": "d76dcadad5befe32f8c0b29cc5edbead6e9c32d7c03522d9a74d7f7e3a385c35",
     "marked": 0
   },
   ".codex/hooks.json": {
@@ -639,6 +664,16 @@
   "tests/test_hook_codex_bash.py": {
     "clauses": {},
     "file_sha256": "e734cdf4d2f2f46e760e503838f26156c05c97f03ed9beb3bd6674d7fc3ec474",
+    "marked": 0
+  },
+  "tests/test_normalize_response.py": {
+    "clauses": {},
+    "file_sha256": "771af23798c1d9cba053ebd8b66a53a13b475378d6dda1f57afdf0a1d9224d0d",
+    "marked": 0
+  },
+  "tests/test_hook_clients.py": {
+    "clauses": {},
+    "file_sha256": "651bfc584678e799e99e7a0b3c054d28284bba0fede8e79ffa3ac760c7f0bd0e",
     "marked": 0
   },
   "tests/test_osnorm_cases.json": {

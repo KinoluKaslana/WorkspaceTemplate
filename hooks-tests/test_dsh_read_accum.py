@@ -33,6 +33,7 @@ def numbered(lines: list[str], start: int) -> str:
     return "\n".join(f"{start + i}: {ln}" for i, ln in enumerate(lines))
 
 
+@unittest.skipIf(os.name == "nt", "D13: read intervals are credited on POSIX")
 class DshReadAccum(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="dsh-read-accum-")

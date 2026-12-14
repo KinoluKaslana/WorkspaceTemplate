@@ -145,6 +145,12 @@ TEMPLATE_FILES = [
     ".workspace/hooks/cc_transcript.py",
     ".workspace/hooks/template_anchor.py",
     ".workspace/hooks/delegations.py",
+    # Track 2：通用响应归一化（单层 clients.py + 数据驱动 profiles）。
+    ".workspace/hooks/clients.py",
+    ".workspace/hooks/clients/codex.json",
+    ".workspace/hooks/clients/cc.json",
+    ".workspace/hooks/clients/dsh.json",
+    ".workspace/hooks/clients/hermes.json",
     ".codex/hooks.json",
     ".claude/settings.json",
     ".workspace/rule-clauses.json",
@@ -159,6 +165,9 @@ TEMPLATE_FILES = [
     "tests/test_regression_ledger.py",
     # Track 1：Codex 0.177 Bash 字符串读（cat/sed -n 原文锚定）的进程级回归。
     "tests/test_hook_codex_bash.py",
+    # Track 2：通用归一化契约（函数级 + 进程级）。
+    "tests/test_normalize_response.py",
+    "tests/test_hook_clients.py",
     # R38a：osnorm 归一化层（R38e 起 10 个脚本已迁入为唯一实现；
     # R41 起 `scripts/osnorm.py` 本体上移到 hooks 之前，理由见该处注释）
     "tests/test_osnorm_cases.json",

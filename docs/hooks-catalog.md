@@ -73,7 +73,7 @@ R2 的 advisory 适配器：`WORKSPACE_INIT_COACH=1` 才启用，默认完全 no
 
 **Codex 静态可判写清单**：`>` / `>>` / `tee` / `sed -i` / `perl -i` / `truncate` / `cp` / `mv` / `install` / `dd of=`；解释器/包装类（`python*` / `sh` / `bash` / `zsh` / `dash` / `perl` / `make` / `env` / `sudo` / `nice` / `nohup` / `timeout` / `xargs` / `command` / `exec`）未读即 deny；其余形态只审计。
 
-**hook 脚本**：`.workspace/hooks/` 七个（`hook` / `gate_core` / `wtarget` / `authz` / `template_anchor` / `cc_transcript` / `delegations`）+ `.codex/hooks.json` + `.claude/settings.json`，均随 `TEMPLATE_FILES` 哈希锁定。
+**hook 脚本**：`.workspace/hooks/` 八个（`hook` / `gate_core` / `wtarget` / `authz` / `template_anchor` / `cc_transcript` / `delegations` / `clients`）+ `.codex/hooks.json` + `.claude/settings.json`，均随 `TEMPLATE_FILES` 哈希锁定。
 
 ## 2.7 实现细则（自政策 R98/R100/R104/R105 迁出的机械事实）
 
@@ -84,6 +84,8 @@ R2 的 advisory 适配器：`WORKSPACE_INIT_COACH=1` 才启用，默认完全 no
 `<scope>` 的算法：`HMAC-SHA256(机器身份, "hook-scope")` 的前 12 位十六进制，由 `<工作区>/scripts/local_state.py` 的 `machine_scope()` 给出（机器身份：Linux `/etc/machine-id`、Windows `MachineGuid`、macOS `IOPlatformUUID`）。工作区里没有该脚本时，`gate_core._fallback_scope()` 自带同一套身份读取（不依赖工作区 `scripts/`），**不得**因为缺脚本就静默落进共享的 `unknown` 桶；取不到机器身份时改用本机持久种子（Linux/macOS：`$XDG_STATE_HOME/workspace-template/scope-seed`，Windows 未设置 `XDG_STATE_HOME` 时：`%LOCALAPPDATA%/workspace-template/scope-seed`；文件权限 `0600`，不在工作区内，故不会被工作区同步带走；同步整个家目录的 dotfiles 方案会带上它）派生的 scope；两者都拿不到才是 `unknown`。**为什么不回退到根目录**：`.hook-state/` 会被同步盘带到别的机器，不分片就会把另一台机器的读证据当成自己的（Helper 事故同型）。旧根目录在过渡期**只读兼容**。Hermes 插件订阅 `on_session_start`/`subagent_start`/`subagent_stop`；放行落 `intents{target,base_sha}`，写后落 `commits` 并追加工作区级 `commits.jsonl`（`client="hermes"`），无 intent 的写落 `unobserved`；`on_session_finalize` 落边界审计。客户端 hooks 把 `gate-intent`/`gate-commit`/`unobserved-write`/`gate-deny`/`agent-start`/`agent-stop` 写进 `audit-<client>.jsonl`，`commits.jsonl` 按 sha 精确匹配、轮转时按 target 压缩。
 
 **CC 转录回放**：只读 payload 给的 `transcript_path`（校验 slug 与 session，不遍历 `projects/`）；按静态可判目标分类转录里的 `Bash`，用 `Read` 记录重建读证据并复算 `would_deny`（记 `cc-bash-write`），归因不上的记 `cc-bash-gap`。命令原文默认只记 digest，`audit_command_text=true` 才落原文。
+
+**通用读响应归一化（Track 2）**：`hook.py` 的读路径只把原生 payload 映射成标准事件（`transport` / `tool` / `tool_input` / `response`），再交给 `clients.normalize_response(profile, data)`：选字段 → 容器 → 固定 `content_blocks` 解包（对象/数组同一 `text`/`input_text`/`output_text` 白名单，显式 `type` 先于递归）→ 负向全容器扫、正向只认 profile 的 `response.success` → 声明的序列化包络解码后重入同一流程。`transport` 取 `plain_text` / `structured` / `serialized_envelope` / `unknown`；`unknown`、允许表冲突、未声明形态一律无读证。内置 profile 在 `.workspace/hooks/clients/{codex,cc,dsh,hermes}.json`，CC 只有 `file.content`，dsh 只认 `content` / `result.content` / `data.content`（无裸 `result`/`data`），Windows 全部 `unknown`。
 
 **委托记录（delegations）**：`.workspace/.hook-state/<scope>/delegations.jsonl` 存 `{id,parent_scope,child_scope,targets[],client,gate_fingerprint,issued_at,expires_at,status}`。签发命令：
 ```

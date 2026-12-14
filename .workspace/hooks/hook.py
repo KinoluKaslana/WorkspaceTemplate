@@ -17,6 +17,7 @@ from typing import Any
 import gate_core as core
 import wtarget
 import cc_transcript
+import clients
 import osnorm_loader as _osnorm_loader
 
 
@@ -601,8 +602,79 @@ def _dsh_text(value: object, depth: int = 0) -> str | None:
 
 
 
+def _read_transport(client: str, tool: object, response: object) -> str:
+    """Adapt a native read payload to the standard event ``transport``.
+
+    This is the adapter (one-hand source identified by Track 1/2 contracts):
+    the profile is only an allow table, so a carrier that the adapter cannot
+    classify becomes ``unknown`` and yields no evidence.
+    """
+    if client == "codex":
+        if tool != "Bash":
+            return "unknown"
+        if isinstance(response, str):
+            return "plain_text"
+        if isinstance(response, dict):
+            return "structured"
+        return "unknown"
+    if client == "cc":
+        return "structured" if tool == "Read" else "unknown"
+    if client == "dsh":
+        if tool != "read":
+            return "unknown"
+        if isinstance(response, str):
+            return "plain_text"
+        if isinstance(response, dict):
+            return "structured"
+        return "unknown"
+    return "unknown"
+
+
+def _normalize_read(client: str, tool: object, inp: object,
+                    response: object) -> dict | None:
+    """Build the standard event and run the single generic normalizer.
+
+    ``None`` means the profile is unusable (fail closed, no read evidence).
+    """
+    event = {"transport": _read_transport(client, tool, response),
+             "tool": tool, "tool_input": inp, "response": response}
+    try:
+        profile = clients.load_profile(client)
+    except clients.ProfileError:
+        return None
+    return clients.normalize_response(profile, event)
+
+
+def _posix_read_target(path: object, cwd: str) -> str | None:
+    """POSIX 读目标：realpath；相对路径必须 under realpath(cwd)。
+
+    Track 2 对 CC/dsh 的路径口径与 Codex Track 1 对齐（Windows 全部 unknown，
+    见 `_record_read` 顶部）。解析不出/逃逸 → ``None``（不授证）。
+    """
+    if not isinstance(path, str) or not path.strip():
+        return None
+    raw = os.path.expanduser(path.strip())
+    real_cwd = os.path.realpath(cwd)
+    if os.path.isabs(raw):
+        return os.path.realpath(raw)
+    real = os.path.realpath(os.path.join(real_cwd, raw))
+    try:
+        if os.path.commonpath([real, real_cwd]) != real_cwd:
+            return None
+    except ValueError:
+        return None
+    return real
+
+
 def _record_read(data: dict, client: str, cwd: str) -> None:
 
+    if os.name == "nt":
+        # Track 2 冻结：Windows 下所有 client 读证 unknown（D13 承接）。
+        return
+    if data.get("_cwd_was_abs") is False:
+        # 原始 cwd 非绝对（`_session` 已用 hook 进程目录补成绝对）时，相对路径
+        # 没有可信执行目录 → 无读证（CC/dsh 与 Codex Track 1 同口径）。
+        return
     if data.get("hook_event_name") != "PostToolUse" or _failed_response(data):
         return
     tool = data.get("tool_name")
@@ -618,11 +690,16 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
         off0 = inp.get("offset")
         if off0 is not None and (type(off0) is not int or off0 < 1):
             return
-        parsed = _dsh_read_body(data.get("tool_response"), off0)
+        norm = _normalize_read(client, tool, inp, data.get("tool_response"))
+        if norm is None or norm.get("body") is None:
+            return                       # 未声明/失败/截断 → 无读证（方向安全）
+        parsed = _dsh_read_body(norm["body"], off0)
         if parsed is None:
             return                       # 形态不符 → 不记账（方向安全）
         body, inferred_start, inferred_end = parsed
-        target = _absolute(path, cwd)
+        target = _posix_read_target(path, cwd)
+        if target is None:
+            return
         try:
             # bom=False：与原 `Path.read_text(encoding="utf-8")` 一致（不剥 BOM）；
             # newline 默认 "lf" 与 open() 的 universal newlines 等价。
@@ -675,11 +752,6 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
         # Track 1 v5b（§9.4 停止规则）：Windows 上一律无读证（string/dict
         # 同径，路径解析前即 return）；Windows 路径细节移交 D13。
         return
-    if client == "codex" and data.get("_cwd_was_abs") is False:
-        # Track 1 v2：原始 cwd 非绝对（_session 已用 hook 进程目录补成绝对）时，
-        # 相对读没有可信执行目录 → 无读证。不按正文/workdir/进程目录补猜；
-        # 可信绝对 cwd 下的相对 cat/sed 正例保留。
-        return
     inp = data.get("tool_input")
     if not isinstance(inp, dict):
         return
@@ -691,8 +763,17 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
         file = response.get("file")
         if not isinstance(file, dict):
             return
-        path = _absolute(file.get("filePath"), cwd)
-        if path != _absolute(inp.get("file_path"), cwd):
+        norm = _normalize_read(client, tool, inp, response)
+        if norm is None or norm.get("body") is None:
+            return
+        # MF-1 绑定：正文只能来自 file.content，且 file 元数据容器必须参与
+        # 状态判定；根层候选永远不是正文源（cc.json 不声明）。
+        if norm.get("chosen_path") != "file.content":
+            return
+        if not any(item is file for item in (norm.get("containers") or ())):
+            return
+        path = _posix_read_target(file.get("filePath"), cwd)
+        if path is None or path != _posix_read_target(inp.get("file_path"), cwd):
             return
         start, count, total = (file.get(k) for k in ("startLine", "numLines", "totalLines"))
         if any(type(n) is not int or n < 1 for n in (start, count, total)):
@@ -711,7 +792,7 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
             "offset": start,
             "limit": count,
             "total_lines": total,
-            "tool_response": file.get("content"),
+            "tool_response": norm["body"],
             "read_ok": True,
         }
     else:
@@ -743,6 +824,12 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
         # 普通相对按事件 cwd 拼接、完全限定原样保留（_absolute 语义不改）。
         if _read_target_kind(path) == "unresolvable":
             return
+        norm = _normalize_read(client, tool, inp, data.get("tool_response"))
+        if norm is None or norm.get("body") is None:
+            return
+        if norm["transport"] == "structured" and norm.get("ok") is not True:
+            # 旧字典接入合同：缺正向 exit_code=0 不授证（Track 1 兼容，不合成成功）。
+            return
         # Track 1 v5b：按原始路径与事件 cwd 保留文件系统解析顺序——不先用
         # normpath 折叠 `..`（symlink+`..` 组合会归到另一文件）。绝对路径直接
         # realpath（归属交给 find_workspace 校验）；相对路径 realpath(join(
@@ -756,22 +843,7 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
             real = os.path.realpath(os.path.join(real_cwd, raw_target))
             if os.path.commonpath([real, real_cwd]) != real_cwd:
                 return
-        response = data.get("tool_response")
-        if isinstance(response, str) and (
-                read_info.get("strict_interval")
-                or (len(words) == 2 and words[0] == "cat")):
-            # Native Codex Bash PostToolUse exposes body only, NOT exit status.
-            # cat 全文与 sed -n 精确区间都按原文做内容锚定；不跑 json_text、
-            # 不把字符串当 envelope。字符串没有独立成功状态（不合成
-            # exit_code=0 / ok），内容不匹配/空串/stderr 由 gate_core.record_read
-            # 的内容锚定拒绝。
-            body = response
-        elif (isinstance(response, dict) and not _failed_response(response)
-              and type(response.get("exit_code")) is int and response["exit_code"] == 0):
-            body = response.get("stdout")
-        else:
-            return
-        read_info.update(path=real, tool_response=body)
+        read_info.update(path=real, tool_response=norm["body"])
     ws = core.find_workspace(read_info["path"])
     if not ws:
         return
