@@ -1,0 +1,34 @@
+{
+  "description": "Codex CLI 0.177 exec_command variant: sed interval read",
+  "payload": {
+    "client": "codex",
+    "session_id": "fixture-session",
+    "cwd": "/tmp/ws",
+    "tool_name": "exec_command",
+    "tool_input": {
+      "cmd": "sed -n 1,2p AGENT_RULES.md",
+      "workdir": "/tmp/ws"
+    },
+    "tool_response": {
+      "chunk_id": "b1c2d3",
+      "wall_time_seconds": 0.00001,
+      "exit_code": 0,
+      "original_token_count": 4,
+      "output": "# 通用 Workspace Agent 规则\n\n"
+    }
+  },
+  "expected": {
+    "tool": "exec_command",
+    "kind": "read",
+    "read": {
+      "path": "/tmp/ws/AGENT_RULES.md",
+      "offset": 1,
+      "limit": 2,
+      "body": "# 通用 Workspace Agent 规则\n\n"
+    },
+    "result": {
+      "ok": true,
+      "exit_code": 0
+    }
+  }
+}

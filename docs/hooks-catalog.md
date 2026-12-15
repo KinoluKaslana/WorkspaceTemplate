@@ -87,6 +87,8 @@ R2 的 advisory 适配器：`WORKSPACE_INIT_COACH=1` 才启用，默认完全 no
 
 **通用读响应归一化（Track 2）**：`hook.py` 的读路径只把原生 payload 映射成标准事件（`transport` / `tool` / `tool_input` / `response`），再交给 `clients.normalize_response(profile, data)`：选字段 → 容器 → 固定 `content_blocks` 解包（对象/数组同一 `text`/`input_text`/`output_text` 白名单，显式 `type` 先于递归）→ 负向全容器扫、正向只认 profile 的 `response.success` → 声明的序列化包络解码后重入同一流程。`transport` 取 `plain_text` / `structured` / `serialized_envelope` / `unknown`；`unknown`、允许表冲突、未声明形态一律无读证。内置 profile 在 `.workspace/hooks/clients/{codex,cc,dsh,hermes}.json`，CC 只有 `file.content`，dsh 只认 `content` / `result.content` / `data.content`（无裸 `result`/`data`），Windows 全部 `unknown`。
 
+**本地 gate profile（R6b）**：工作区可在 `.workspace` 下 `gate.clients/<id>.json` 声明本地 profile（不进 `TEMPLATE_FILES`）：`extends` 只解析内置 profile，`tools` 在继承结果上新增/整规则覆盖同名工具，合并后仍走同一 `validate_profile`；任何错误/缺失 extends/重复声明/超限 → `ProfileError` → 无读证（不回落内置）。工具规则可声明 `transport` / `response` 与 `input.command` 点路径（如 `cmd`/`command`）。Codex 读路径按有效 profile 的工具允许表处理：`Bash` 保持 Track 1/2（字符串 `plain_text`、旧 dict `structured`）；本地声明 `exec` 时，顶层 content-block 数组经 profile 的 `serialized.envelope` 进入 `serialized_envelope` 同一 `normalize_response`（选 `output`、正向 `exit_code`、外层状态同扫）；`exec_command` 的 dict 走 `structured`；未知工具/载体/形态 fail-closed。模板层 skill `.workspace/skills/gate-profile/` 与 helper `scripts/gate_profile.py` 负责诊断/生成/离线复现/校验（只写本地 profile，不改核心/`TEMPLATE_FILES`）。
+
 **委托记录（delegations）**：`.workspace/.hook-state/<scope>/delegations.jsonl` 存 `{id,parent_scope,child_scope,targets[],client,gate_fingerprint,issued_at,expires_at,status}`。签发命令：
 ```
 python3 .workspace/hooks/delegations.py --workspace . mint \

@@ -100,7 +100,7 @@ def _payload_ws_root(data: dict) -> str | None:
     if not isinstance(cwd, str) or not cwd.strip():
         return None
     try:
-        cwd = os.path.abspath(os.path.expanduser(cwd))
+        cwd = _event_cwd(cwd)
     except (OSError, ValueError):
         return None
     try:
@@ -233,6 +233,11 @@ def _codex_bash_read_supported(windows: bool | None = None) -> bool:
     return not windows
 
 
+def _event_cwd(cwd: str) -> str:
+    """Use the same lexical event cwd for live hooks and offline evidence."""
+    return os.path.abspath(os.path.expanduser(cwd))
+
+
 def _session(data: dict) -> tuple[str, str]:
     """返回 (作用域键, cwd)。作用域键 = session；子 agent 再拼 `.agent_id`。
 
@@ -247,8 +252,7 @@ def _session(data: dict) -> tuple[str, str]:
     # 进程目录/盘符把相对或盘符依赖的 cwd 补成绝对，Codex Bash 读证不得以该
     # 合成目录为准（相对/盘符依赖读无可信执行目录 → 无读证）。
     data["_cwd_was_abs"] = _cwd_fully_qualified(cwd)
-    cwd = os.path.abspath(os.path.expanduser(cwd))
-    return core.scoped_id(sid, data.get("agent_id")), cwd
+    return core.scoped_id(sid, data.get("agent_id")), _event_cwd(cwd)
 
 
 def _absolute(path: object, cwd: str) -> str:
@@ -602,46 +606,37 @@ def _dsh_text(value: object, depth: int = 0) -> str | None:
 
 
 
-def _read_transport(client: str, tool: object, response: object) -> str:
-    """Adapt a native read payload to the standard event ``transport``.
+def _profile_for(client: str) -> dict | None:
+    """Load the effective profile for this workspace (local extends built-in).
 
-    This is the adapter (one-hand source identified by Track 1/2 contracts):
-    the profile is only an allow table, so a carrier that the adapter cannot
-    classify becomes ``unknown`` and yields no evidence.
+    The workspace root is the hook's own workspace (``clients.WORKSPACE_ROOT``),
+    so no filesystem lookup happens before normalization.  ``None`` means the
+    effective profile is unusable (fail closed, no read evidence); an invalid
+    local profile never falls back to the built-in one.
     """
-    if client == "codex":
-        if tool != "Bash":
-            return "unknown"
-        if isinstance(response, str):
-            return "plain_text"
-        if isinstance(response, dict):
-            return "structured"
-        return "unknown"
-    if client == "cc":
-        return "structured" if tool == "Read" else "unknown"
-    if client == "dsh":
-        if tool != "read":
-            return "unknown"
-        if isinstance(response, str):
-            return "plain_text"
-        if isinstance(response, dict):
-            return "structured"
-        return "unknown"
-    return "unknown"
+    try:
+        return clients.load_profile(client)
+    except clients.ProfileError:
+        return None
+
+
+def _read_transport(profile: dict, tool: object, response: object) -> str:
+    """Adapter transport choice: profile allow table + carrier type."""
+    return clients.select_transport(profile, tool, response)
 
 
 def _normalize_read(client: str, tool: object, inp: object,
-                    response: object) -> dict | None:
+                    response: object, *, profile: dict | None = None) -> dict | None:
     """Build the standard event and run the single generic normalizer.
 
     ``None`` means the profile is unusable (fail closed, no read evidence).
     """
-    event = {"transport": _read_transport(client, tool, response),
+    if profile is None:
+        profile = _profile_for(client)
+        if profile is None:
+            return None
+    event = {"transport": _read_transport(profile, tool, response),
              "tool": tool, "tool_input": inp, "response": response}
-    try:
-        profile = clients.load_profile(client)
-    except clients.ProfileError:
-        return None
     return clients.normalize_response(profile, event)
 
 
@@ -654,16 +649,68 @@ def _posix_read_target(path: object, cwd: str) -> str | None:
     if not isinstance(path, str) or not path.strip():
         return None
     raw = os.path.expanduser(path.strip())
-    real_cwd = os.path.realpath(cwd)
-    if os.path.isabs(raw):
-        return os.path.realpath(raw)
-    real = os.path.realpath(os.path.join(real_cwd, raw))
-    try:
-        if os.path.commonpath([real, real_cwd]) != real_cwd:
-            return None
-    except ValueError:
+    return _osn().resolve_path(cwd, raw)
+
+
+def _has_control_char(value: str) -> bool:
+    return _osn().has_control_chars(value)
+
+
+def _codex_workdir_matches(inp: dict, cwd: str) -> bool:
+    """An explicit execution directory must resolve to the event directory."""
+    if "workdir" not in inp:
+        return True
+    workdir = inp["workdir"]
+    if not isinstance(workdir, str) or not os.path.isabs(workdir):
+        return False
+    osnorm = _osn()
+    actual = osnorm.resolve_path(os.curdir, workdir, reject_control_chars=True)
+    return actual is not None and actual == osnorm.resolve_path(os.curdir, cwd, require_within=False)
+
+
+def _codex_read_info(profile: dict, tool: str, inp: dict, norm: dict | None,
+                     cwd: str, *, local_tool: bool) -> dict | None:
+    """Build the same content-anchor input for live and offline Codex reads."""
+    # R6b v4：事件 cwd 二次控制字符校验。workdir 守卫只覆盖显式 workdir；
+    # 不带 workdir 的事件（内置 Bash / 无 workdir 的本地工具）其 cwd 直接参与
+    # 路径解析，含 C0/DEL/C1 的 cwd 一律无读证（与 workdir 同口径，防安全别名）。
+    if not _codex_bash_read_supported() or norm is None or norm.get("body") is None:
         return None
-    return real
+    if _has_control_char(cwd):
+        return None
+    if norm["transport"] != "plain_text" and norm.get("ok") is not True:
+        return None
+    command = clients.tool_command(profile, tool, inp)
+    if isinstance(command, str):
+        command = _strip_shell_wrap(command)
+    words = _literal_shell_words(command) if isinstance(command, str) else None
+    if not words:
+        return None
+    info = {"read_ok": True, "tool_response": norm["body"]}
+    if len(words) == 2 and words[0] == "cat":
+        path = words[1]
+    elif len(words) == 4 and words[:2] == ["sed", "-n"]:
+        interval = re.fullmatch(r"([1-9][0-9]{0,8}),([1-9][0-9]{0,8})p", words[2])
+        if not interval:
+            return None
+        start, end = map(int, interval.groups())
+        if end < start:
+            return None
+        path = words[3]
+        info.update(offset=start, limit=end - start + 1, strict_interval=True)
+    else:
+        return None
+    if (not path or path != path.strip() or path.startswith(("-", "~"))
+            or _read_target_kind(path) == "unresolvable"):
+        return None
+    if local_tool and tool != "Bash" and not _codex_workdir_matches(inp, cwd):
+        return None
+    # Preserve symlink/.. resolution order and contain relative targets.
+    target = _osn().resolve_path(cwd, path, reject_control_chars=True)
+    if target is None:
+        return None
+    info["path"] = target
+    return info
 
 
 def _record_read(data: dict, client: str, cwd: str) -> None:
@@ -746,8 +793,6 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
         return
     if client == "cc" and tool != "Read":
         return
-    if client == "codex" and tool != "Bash":
-        return
     if client == "codex" and not _codex_bash_read_supported():
         # Track 1 v5b（§9.4 停止规则）：Windows 上一律无读证（string/dict
         # 同径，路径解析前即 return）；Windows 路径细节移交 D13。
@@ -795,55 +840,23 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
             "tool_response": norm["body"],
             "read_ok": True,
         }
+    elif client == "codex":
+        try:
+            local = clients.load_local_profile(client, clients.WORKSPACE_ROOT)
+            codex_profile = (clients.resolve_local_profile(local) if local is not None
+                             else clients.load_builtin_profile(client))
+        except clients.ProfileError:
+            return
+        if not isinstance(tool, str) or tool not in codex_profile["tools"]:
+            return
+        norm = _normalize_read(client, tool, inp, data.get("tool_response"),
+                               profile=codex_profile)
+        read_info = _codex_read_info(codex_profile, tool, inp, norm, cwd,
+                                     local_tool=local is not None and tool in local["tools"])
+        if read_info is None:
+            return
     else:
-        command = inp.get("command")
-        if isinstance(command, str):
-            command = _strip_shell_wrap(command)
-        words = _literal_shell_words(command) if isinstance(command, str) else None
-        if not words:
-            return
-        read_info = {"read_ok": True, "path": "", "tool_response": None}
-        if len(words) == 2 and words[0] == "cat":
-            path = words[1]
-        elif len(words) == 4 and words[:2] == ["sed", "-n"]:
-            interval = re.fullmatch(r"([1-9][0-9]{0,8}),([1-9][0-9]{0,8})p", words[2])
-            if not interval:
-                return
-            start, end = map(int, interval.groups())
-            if end < start:
-                return
-            path = words[3]
-            read_info.update(offset=start, limit=end - start + 1, strict_interval=True)
-        else:
-            return
-        if (not path or path != path.strip() or path.startswith(("-", "~"))
-                or any(ord(c) < 32 for c in path)):
-            return
-        # Track 1 v4：Windows 读目标不得依赖 hook 进程盘符。根相对（\\x / /x）、
-        # 盘符相对（C:x）、不完整 UNC 不交给 _absolute 用进程盘符解析（无读证）；
-        # 普通相对按事件 cwd 拼接、完全限定原样保留（_absolute 语义不改）。
-        if _read_target_kind(path) == "unresolvable":
-            return
-        norm = _normalize_read(client, tool, inp, data.get("tool_response"))
-        if norm is None or norm.get("body") is None:
-            return
-        if norm["transport"] == "structured" and norm.get("ok") is not True:
-            # 旧字典接入合同：缺正向 exit_code=0 不授证（Track 1 兼容，不合成成功）。
-            return
-        # Track 1 v5b：按原始路径与事件 cwd 保留文件系统解析顺序——不先用
-        # normpath 折叠 `..`（symlink+`..` 组合会归到另一文件）。绝对路径直接
-        # realpath（归属交给 find_workspace 校验）；相对路径 realpath(join(
-        # realpath(cwd), raw)) 且必须仍在 realpath(cwd) 下（commonpath 对根
-        # `/` 安全，避免 `//` 前缀）。其他 client 的 _absolute 语义不变。
-        raw_target = os.path.expanduser(path.strip())
-        if os.path.isabs(raw_target):
-            real = os.path.realpath(raw_target)
-        else:
-            real_cwd = os.path.realpath(cwd)
-            real = os.path.realpath(os.path.join(real_cwd, raw_target))
-            if os.path.commonpath([real, real_cwd]) != real_cwd:
-                return
-        read_info.update(path=real, tool_response=norm["body"])
+        return
     ws = core.find_workspace(read_info["path"])
     if not ws:
         return

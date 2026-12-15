@@ -1,6 +1,6 @@
 <!-- gen:policy-facts:begin -->
 <!-- doc-fact:skills-md-heading -->
-# Workspace skills（10 个）
+# Workspace skills（11 个）
 <!-- gen:policy-facts:end -->
 
 > 实现说明，不构成政策。义务与判定标准见 [`AGENT_RULES.md`](../AGENT_RULES.md)；本页只讲**每个 skill 干什么、什么时候进、失败怎么办**。
@@ -19,6 +19,7 @@
 | [`legacy-workspace-upgrade`](../.workspace/skills/legacy-workspace-upgrade/SKILL.md) | 1.1.0 | 旧版本工作区**自举**升级（缺现行 skill 时），含显式运行时迁移入口 | 工作区模板版本落后且没有 `template-update` 3.x / `template_sync.py` |
 | [`release`](../.workspace/skills/release/SKILL.md) | 1.2.0 | 发版事务、tag 身份闭环、dev 四段版本账本与 epoch 启动（dev-only） | 升政策版本、打 tag、发版、记 dev 迭代版本（NN.X.Y.Z） |
 | [`commit-gate`](../.workspace/skills/commit-gate/SKILL.md) | 1.1.0 | 提交前质量门（一条命令跑完全部格式修复与判据检查；阶段表 1–17，含 `sequence`） | 任何 `git commit` 之前、`release.py --apply` 之后、合并 main 之前 |
+| [`gate-profile`](../.workspace/skills/gate-profile/SKILL.md) | 1.0.0 | 工作区自有 gate profile 自更新（本地 profile/extends 诊断、生成、离线复现与门禁验证；不改核心/不自动放宽） | `gate_status` 失败、写被拦但已完整读、`tool_response` 形态未识别 |
 
 **职责边界口诀**：`template-update` 管模板文件；`workspace-repo-sync` 管工作区仓库；`workspace-init`/`git-init` 管从零落地；`delivery-closure` 管收尾；`docs-retrieval-maintenance` 管检索。工作区自身仓库的**分支切换、迁移、历史改写**不在任何 skill 里——**用户自管**。
 
@@ -124,6 +125,21 @@ python3 scripts/workspace_preflight.py --migrate-init --rollback <UTC> --json
 随后四条验收（`verify_rules --vs-template` / `mark_rules check` / `skill_audit --strict` / `workspace_preflight`）。
 与 `workspace-init` 的分界：**有模板血缘但版本旧** → 本 skill；**无血缘/pre-v2.0 接管** → `workspace-init`。
 完整说明见仓库根 [`UPGRADE.md`](../UPGRADE.md)。
+
+### 2.8 `gate-profile`（1.0.0）
+
+工作区遇到未识别的 gate 客户端/工具/响应形态时，用模板层 skill + `scripts/gate_profile.py` 生成/更新工作区自有 profile（`.workspace` 下 `gate.clients/<id>.json`，不进 `TEMPLATE_FILES`）：
+
+```bash
+<venv-python> scripts/gate_profile.py diagnose --workspace . --fixture <脱敏fixture.json>
+<venv-python> scripts/gate_profile.py generate --workspace . --fixture <脱敏fixture.json> --dry-run
+<venv-python> scripts/gate_profile.py offline --workspace . --fixture <脱敏fixture.json>
+<venv-python> scripts/gate_profile.py validate --workspace . --client codex
+```
+
+- 本地 profile `extends` 只解析内置 profile；同名工具整规则覆盖；任何非法/缺失/重复/超限 fail-closed，不回落内置。
+- Codex 0.177 `exec`（顶层 content-block 数组）按 profile 声明走 `serialized_envelope` 同一 `normalize_response`；`exec_command` 走 `structured`；命令字段（`cmd`/`command`）由 profile 声明。
+- 权限：helper 只原子写本地 profile；不改 Template 核心/内置 profiles/`TEMPLATE_FILES`；payload 正文不落盘；需要新解包器/核心能力时停止并出产品任务包。记录由父 Agent/唯一集成 Agent 写 `TOOLS.md` 本地 profile 记录 + 一条 note。
 
 ## 3. 组合流程（常见路径）
 

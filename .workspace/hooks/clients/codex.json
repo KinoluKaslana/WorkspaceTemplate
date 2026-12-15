@@ -5,6 +5,7 @@
   "tools": {
     "Bash": {
       "transport": ["plain_text", "structured"],
+      "input": {"command": ["command"]},
       "response": {
         "body": ["stdout"],
         "success": ["exit_code"]

@@ -173,12 +173,12 @@
   },
   "README.md": {
     "clauses": {},
-    "file_sha256": "6b8bf183800a2793eabb89027dddd77c897e721e517cfa02361880ee406ae7da",
+    "file_sha256": "aec3cdb899d77dcb4cf54172f1e41bfb37a8d1782800e9ffa1064b7e4743098f",
     "marked": 0
   },
   "README_EN.md": {
     "clauses": {},
-    "file_sha256": "a50f7d808a942e62a117e4aea37667f96865188b9d1c22997869a53280116570",
+    "file_sha256": "a19465200ff8870cf352004f6fa5f1fefd12d93658ab2c8a17f30291a339475b",
     "marked": 0
   },
   "notes/rebuild_index.py": {
@@ -203,7 +203,7 @@
   },
   "scripts/verify_rules.py": {
     "clauses": {},
-    "file_sha256": "834c6c0a40bc58dc56c98d8b145036f6ec8ecf79da90a6eac103ea3b2c6973ca",
+    "file_sha256": "44948837b8df31bdb37bca1d095d849caa06ac3774bf1c8b6cc593ba233ea400",
     "marked": 0
   },
   "scripts/release_anchor.py": {
@@ -338,17 +338,17 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "6e7499f091dcc05c304f9da2d488231e8319b9a274e813c3aa114a4380d6006d",
+    "file_sha256": "7f3d578fdaac1ccd5591b463fcfff9f5a84fd3bb8e077e08efe0b06ab4a82d30",
     "marked": 0
   },
   "docs/skills.md": {
     "clauses": {},
-    "file_sha256": "6f89997eb58698e9c250ceb1b3366dd43728edb7fccb409b74d5b8cb4bf8b1d6",
+    "file_sha256": "f4bf0374f4d3f05649f7ede2222e45e627e0f6f4c5cf4d4d1fc138064d15771c",
     "marked": 0
   },
   "docs/tools.md": {
     "clauses": {},
-    "file_sha256": "09b9bfc9d163ad93e78626cf9bced5213d448f4849e99434fe18dde2d09cf4ab",
+    "file_sha256": "d1499366ddc1f0b4690033338a806e3c9cbf0c6a6a5600b0eb19efbec3f6e93a",
     "marked": 0
   },
   "docs/next-actions.md": {
@@ -363,7 +363,7 @@
   },
   "docs/hooks-catalog.md": {
     "clauses": {},
-    "file_sha256": "d78b978d7aa70719e28e06ac12b82fd98d451c23155423d733469297f590814f",
+    "file_sha256": "52805a839dc20d554f6dd63a534dc9a0a4e5cce59c60b353fe6659539a2947a0",
     "marked": 0
   },
   "docs/docs-retrieval.md": {
@@ -533,17 +533,17 @@
   },
   "scripts/osnorm.py": {
     "clauses": {},
-    "file_sha256": "c1d392e70dc91e9dde28c920f0e4841317e3b8bae14c6ef32dc9a1b2749f6722",
+    "file_sha256": "c4f0155b6734b178d170c388b341e33b62e5bb20ab32be6eb3382947b24f4f09",
     "marked": 0
   },
   ".workspace/hooks/osnorm_loader.py": {
     "clauses": {},
-    "file_sha256": "a10623712f60d1cd880b2d75c01e5c642b90b22033673468b748453294e6d0f3",
+    "file_sha256": "7709a27099f8f322cd28d58fd324aa526a115072e063c2f4f63a488bad25eee5",
     "marked": 0
   },
   ".workspace/hooks/hook.py": {
     "clauses": {},
-    "file_sha256": "52338d70ba7bdc44acc4c5788f0e31e72fe0813ebcc8107bef4f540114edc867",
+    "file_sha256": "ac903ec1536a4c6f097835432d0de6d996066256f78c6bc5bcf501f6cf9d48bd",
     "marked": 0
   },
   ".workspace/hooks/init_coach.py": {
@@ -583,12 +583,12 @@
   },
   ".workspace/hooks/clients.py": {
     "clauses": {},
-    "file_sha256": "0f080df516d2a9a3bcffa69b4d6833e2c2bd1a8b7f6bac2b880e202ca995da2f",
+    "file_sha256": "9b1eb24080d11944b4811fc1f01809ac47f56d1a75d9543d80c92263b633f186",
     "marked": 0
   },
   ".workspace/hooks/clients/codex.json": {
     "clauses": {},
-    "file_sha256": "29e56ab1c32670ec9cfcdb41a5c0a09affed6b512f1e8daaaa95b1b1e972e1fe",
+    "file_sha256": "406c7e7698524fca26e870342d40d366cb7ec8f0a5eaa6d64f2dc5a32205e5df",
     "marked": 0
   },
   ".workspace/hooks/clients/cc.json": {
@@ -619,6 +619,11 @@
   "scripts/gate_status.py": {
     "clauses": {},
     "file_sha256": "f35a8edda1ab125a6daec7db840583d1703a99888e4aef8d84c06f1ca5ce24ce",
+    "marked": 0
+  },
+  "scripts/gate_profile.py": {
+    "clauses": {},
+    "file_sha256": "166b82c4201132c46d638bda15d268ee9ed639ffd552de6ea0b67fcc8b7eb240",
     "marked": 0
   },
   "tests/test_gate_status.py": {
@@ -676,6 +681,21 @@
     "file_sha256": "651bfc584678e799e99e7a0b3c054d28284bba0fede8e79ffa3ac760c7f0bd0e",
     "marked": 0
   },
+  "tests/test_gate_profile.py": {
+    "clauses": {},
+    "file_sha256": "a5d6396978de6408c70ccf8bf1e21d70f0de6b1b35829c3a9e71fb2c6d187f58",
+    "marked": 0
+  },
+  "tests/fixtures/codex-0177-exec.json": {
+    "clauses": {},
+    "file_sha256": "55a5a6942b0766cf62c2a62c7330ecc89889cb4422db255689877d6f0410aca6",
+    "marked": 0
+  },
+  "tests/fixtures/codex-0177-exec-command.json": {
+    "clauses": {},
+    "file_sha256": "cfc3f5e7448ffaa0544881561fe8eac247e75a85ab68f4e6d6472a406bd57823",
+    "marked": 0
+  },
   "tests/test_osnorm_cases.json": {
     "clauses": {},
     "file_sha256": "d2aebbde5edae8e884ad3a987503fb96addc3be9949fff4e758d9583bfd077f9",
@@ -683,7 +703,7 @@
   },
   "tests/test_osnorm_properties.py": {
     "clauses": {},
-    "file_sha256": "4f68705068f2895acb0d8cf4e3d6e0c7c6c50c1c19f2ed50e49d7d96e82e97f5",
+    "file_sha256": "5da2d79038fe4aac767babcac14021e6feae8a563a83307f61d37f586882ce25",
     "marked": 0
   },
   "tests/test_osnorm_single_source.py": {
@@ -719,6 +739,11 @@
   ".workspace/skills/commit-gate/SKILL.md": {
     "clauses": {},
     "file_sha256": "ae02bf153662c8d9b4e943b2f3b824f570875addb000d1e7d53786d309696760",
+    "marked": 0
+  },
+  ".workspace/skills/gate-profile/SKILL.md": {
+    "clauses": {},
+    "file_sha256": "bbb277e50a6676404cdb02f28c8f7d67d190efc0297499723bdcc3d48e0993c2",
     "marked": 0
   },
   "scripts/sequence_check.py": {

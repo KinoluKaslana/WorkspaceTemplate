@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""osnorm — 文件系统路径的交换格式与文本 I/O 的单一实现（纯 stdlib 叶子模块）。
+"""osnorm — 文件系统路径与文本 I/O 的单一实现（纯 stdlib 叶子模块）。
 
-管：路径词法 canonical、路径族判定、文本/字节 I/O（含并发追加）、子进程文本解码、原子发布、stdio 重配。
+管：路径词法 canonical、路径族判定、宿主路径解析与归属、文本/字节 I/O（含并发追加）、
+子进程文本解码、原子发布、stdio 重配。
 不管：业务校验、git 语义、网络、锁与事务、身份派生、扫描范围、命令语义、权限与 ACL。
 
 设计约束：
@@ -58,10 +59,13 @@ __all__ = [
     "emit_stderr",
     "emit_stdout",
     "family",
+    "has_control_chars",
+    "is_within",
     "read_bytes",
     "read_stdin_text",
     "read_text",
     "replace_retry",
+    "resolve_path",
     "run_text",
     "utf8_env",
     "write_bytes",
@@ -408,6 +412,75 @@ def canonical_path(value: str | os.PathLike[str], *,
             raise PathFormError(f"base 不是绝对路径：{base!r}")
         return _join_relative(base_canon, s)
     raise PathFormError(f"空路径：{value!r}")  # fam == "empty"
+
+
+# ---------------------------------------------------------------- 宿主路径解析
+
+
+def has_control_chars(text: str) -> bool:
+    """Return whether text contains any C0, DEL or C1 control character.
+
+    R6b 重构缝合（自 fixer-1 移植口径）：非字符串防御性返回 False
+    （通用工具不得因调用方传入非字符串而抛 TypeError）。
+    """
+    if not isinstance(text, str):
+        return False
+    return any(ord(char) < 0x20 or 0x7F <= ord(char) <= 0x9F for char in text)
+
+
+def _resolved_is_within(child: str, parent: str) -> bool:
+    try:
+        return os.path.commonpath((parent, child)) == parent
+    except ValueError:
+        return False
+
+
+def resolve_path(base: str, value: str, *, require_within: bool | None = None,
+                 must_exist: bool = False, reject_control_chars: bool = False) -> str | None:
+    """Resolve a host path, preserving symlink and ``..`` traversal order.
+
+    Relative values start at the real path of base. By default only relative
+    values must stay within base. True requires containment for all values and
+    False disables it. ``must_exist`` checks the resolved target. Control
+    checking covers the original value and resolved path. Return None on
+    failure without including paths in an error message.
+
+    R6b 重构缝合（自 fixer-1 移植口径）：``require_within`` 非 bool/None 与
+    非字符串 ``value``/``base`` 防御性返回 None（fail-closed 不回显路径）。
+    """
+    if require_within is not None and not isinstance(require_within, bool):
+        return None
+    if not isinstance(value, str) or not value or "\x00" in value:
+        return None
+    if not isinstance(base, str) or not base or "\x00" in base:
+        return None
+    if reject_control_chars and has_control_chars(value):
+        return None
+    absolute = os.path.isabs(value)
+    contain = require_within is True or (require_within is None and not absolute)
+    try:
+        base = os.path.realpath(base)
+        target = os.path.realpath(value if absolute else os.path.join(base, value))
+        if reject_control_chars and has_control_chars(target):
+            return None
+        if contain and not _resolved_is_within(target, base):
+            return None
+        if must_exist and not os.path.exists(target):
+            return None
+        return target
+    except (OSError, ValueError, RuntimeError, TypeError):
+        return None
+
+
+def is_within(child: str, parent: str) -> bool:
+    """Compare host paths after realpath, allowing the parent itself and roots.
+
+    Relative inputs are each interpreted relative to the process cwd.
+    """
+    resolved_child = resolve_path(os.curdir, child, require_within=False)
+    resolved_parent = resolve_path(os.curdir, parent, require_within=False)
+    return (resolved_child is not None and resolved_parent is not None
+            and _resolved_is_within(resolved_child, resolved_parent))
 
 
 # ---------------------------------------------------------------- 文本 / 字节 I/O

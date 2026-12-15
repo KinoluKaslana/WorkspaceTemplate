@@ -155,6 +155,8 @@ TEMPLATE_FILES = [
     ".claude/settings.json",
     ".workspace/rule-clauses.json",
     "scripts/gate_status.py",
+    # R6b：gate-profile 自更新 skill 的离线 helper（诊断/生成/验证）。
+    "scripts/gate_profile.py",
     "tests/test_gate_status.py",
     "tests/no_git_runner.py",
     "tests/test_readme_exemption.py",
@@ -168,6 +170,10 @@ TEMPLATE_FILES = [
     # Track 2：通用归一化契约（函数级 + 进程级）。
     "tests/test_normalize_response.py",
     "tests/test_hook_clients.py",
+    # R6b：本地 profile/extends + Codex 0.177 exec/exec_command + helper 安全。
+    "tests/test_gate_profile.py",
+    "tests/fixtures/codex-0177-exec.json",
+    "tests/fixtures/codex-0177-exec-command.json",
     # R38a：osnorm 归一化层（R38e 起 10 个脚本已迁入为唯一实现；
     # R41 起 `scripts/osnorm.py` 本体上移到 hooks 之前，理由见该处注释）
     "tests/test_osnorm_cases.json",
@@ -182,6 +188,7 @@ TEMPLATE_FILES = [
     "scripts/check_all.py",
     "scripts/main_boundary.py",
     ".workspace/skills/commit-gate/SKILL.md",
+    ".workspace/skills/gate-profile/SKILL.md",
     # R46：计划侧 ↔ 事实侧互校（S1–S8）。依赖 osnorm（本表中已在其前）；`.workspace/SEQUENCE.md`
     # **刻意不进**本表 —— 研发路线图是 dev 专用，实例不该继承。
     "scripts/sequence_check.py",

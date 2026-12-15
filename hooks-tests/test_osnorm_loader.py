@@ -321,6 +321,14 @@ class T3FaultMatrix(_EnvelopeAssertions):
             self.assertIn("run_text", reason)
             for name in ("read_stdin_text", "emit_stdout", "emit_stderr"):
                 self.assertIn(name, reason)
+        # 同为 API 3 的旧实现只缺通用路径 API 时也要闭合。
+        current = (SCRIPTS / "osnorm.py").read_bytes()
+        for name in ("has_control_chars", "resolve_path", "is_within"):
+            with self.subTest(missing=name):
+                previous = current + f"\ndel {name}\n".encode("ascii")
+                out = self._deny_for(previous, "api-missing")
+                reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+                self.assertIn(f"缺：{name}", reason)
 
     def test_init_error(self):
         self._deny_for(b"raise RuntimeError('boom')\n", "init-error")

@@ -31,13 +31,17 @@ The function has no ``client`` parameter and no client branch: the adapter
 (`hook.py`) is the single source of the standard event's ``transport``; the
 profile is an allow table.
 
-This module is stdlib-only and writes no files.
+Profile data and normalization use the standard library. Local path checks use
+the shared osnorm loader. This module writes no files.
 """
 from __future__ import annotations
 
 import json
 import re
+import stat
 from pathlib import Path
+
+import osnorm_loader
 
 
 TRANSPORTS = ("plain_text", "structured", "serialized_envelope", "unknown")
@@ -50,11 +54,15 @@ EXIT_CODE_FIELDS = ("exit_code", "exitCode")
 MAX_BLOCK_DEPTH = 8
 
 PROFILE_DIR = Path(__file__).resolve().parent / "clients"
+WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
+LOCAL_DIR = Path(".workspace") / "gate.clients"
+MAX_PROFILE_BYTES = 64 * 1024
 
 _PATH_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$")
 _ID_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
 
-_TOOL_KEYS = {"transport", "response"}
+_TOOL_KEYS = {"transport", "response", "input"}
+_INPUT_KEYS = {"command"}
 _RESPONSE_KEYS = {"body", "success", "unwrap", "serialized"}
 _SERIALIZED_KEYS = {"envelope"}
 _ENVELOPE_KEYS = {"any", "required"}
@@ -98,7 +106,8 @@ def _check_keys(obj: object, allowed: set[str], where: str) -> dict:
 
 def validate_profile(profile: object) -> dict:
     """Validate one profile as pure data (no Python/regex/shell execution)."""
-    profile = _check_keys(profile, {"schema", "id", "description", "tools"}, "profile")
+    profile = _check_keys(profile, {"schema", "id", "description", "extends", "tools"},
+                          "profile")
     if type(profile.get("schema")) is not int or profile["schema"] != 1:
         raise _fail("profile.schema", "必须是 1")
     pid = profile.get("id")
@@ -107,6 +116,10 @@ def validate_profile(profile: object) -> dict:
     description = profile.get("description")
     if not isinstance(description, str) or not description.strip():
         raise _fail("profile.description", "不得为空")
+    if "extends" in profile:
+        extends = profile["extends"]
+        if not isinstance(extends, str) or not _ID_RE.fullmatch(extends):
+            raise _fail("profile.extends", "必须是内置 profile id")
     tools = profile.get("tools")
     if not isinstance(tools, dict) or not tools:
         raise _fail("profile.tools", "必须是非空对象")
@@ -115,6 +128,13 @@ def validate_profile(profile: object) -> dict:
         if not isinstance(tool, str) or not tool:
             raise _fail("profile.tools", "工具名必须是非空字符串")
         rule = _check_keys(rule, _TOOL_KEYS, where)
+        input_rules = rule.get("input")
+        if input_rules is not None:
+            input_rules = _check_keys(input_rules, _INPUT_KEYS, where + ".input")
+            command_fields = _path_list(input_rules.get("command"),
+                                        where + ".input.command")
+            if not command_fields:
+                raise _fail(where + ".input.command", "不得为空")
         transports = rule.get("transport")
         if (not isinstance(transports, list) or not transports
                 or not all(isinstance(item, str) and item in TRANSPORTS
@@ -146,27 +166,133 @@ def validate_profile(profile: object) -> dict:
     return profile
 
 
-def load_profile(pid: str, directory: str | Path | None = None) -> dict:
-    """Load and validate one profile by client id (fail-closed on any error)."""
+def strict_json_loads(text: str) -> object:
+    """Strict JSON decode: duplicate members and NaN/Infinity are rejected."""
+    return json.loads(text, object_pairs_hook=_unique_members,
+                      parse_constant=_invalid_constant)
+
+
+def decode_profile_bytes(raw: bytes, source: str | Path = "profile") -> dict:
+    """Decode the exact bytes consumed at runtime or proposed for publication."""
+    if len(raw) > MAX_PROFILE_BYTES:
+        raise ProfileError(f"{source}: 超过 64 KiB 上限")
+    try:
+        data = strict_json_loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError, RecursionError) as exc:
+        raise ProfileError(f"{source}: 不是合法 JSON（{exc}）") from exc
+    if not isinstance(data, dict):
+        raise ProfileError(f"{source}: profile 顶层必须是对象")
+    return data
+
+
+def _read_profile_file(path: Path) -> dict:
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        raise ProfileError(f"{path}: 无法读取（{type(exc).__name__}）") from exc
+    return decode_profile_bytes(raw, path)
+
+
+def load_builtin_profile(pid: str, directory: str | Path | None = None) -> dict:
+    """Load and validate one built-in profile by id (no local/extends merge)."""
     if not isinstance(pid, str) or not _ID_RE.fullmatch(pid):
         raise ProfileError(f"profile id {pid!r} 非法")
     base = Path(directory) if directory is not None else PROFILE_DIR
     path = base / (pid + ".json")
-    try:
-        data = json.loads(path.read_bytes().decode("utf-8"),
-                          object_pairs_hook=_unique_members, parse_constant=_invalid_constant)
-    except OSError as exc:
-        raise ProfileError(f"{path}: 无法读取（{type(exc).__name__}）") from exc
-    except (ValueError, RecursionError) as exc:
-        raise ProfileError(f"{path}: 不是合法 JSON（{exc}）") from exc
+    data = _read_profile_file(path)
     profile = validate_profile(data)
     if profile["id"] != pid:
         raise ProfileError(f"{path}: id {profile['id']!r} 与文件名不一致")
+    if "extends" in profile:
+        raise ProfileError(f"{path}: 内置 profile 不得声明 extends")
     return profile
 
 
+def load_local_profile(pid: str, workspace: str | Path) -> dict | None:
+    """Load one validated workspace-owned profile document, or None if absent."""
+    if not isinstance(pid, str) or not _ID_RE.fullmatch(pid):
+        raise ProfileError(f"profile id {pid!r} 非法")
+    # R6b 缝合（自 fixer-2 移植）：本地 profile 路径不经过符号链接组件——
+    # `.workspace`/`gate.clients` 必须为真实目录、profile 文件必须为真实普通文件
+    # （lstat 判定），防止本地 profile 指向工作区外。
+    relative = LOCAL_DIR / (pid + ".json")
+    path = Path(workspace) / relative
+    directory = path.parent
+    metadata = directory.parent
+    for item, is_expected in ((metadata, stat.S_ISDIR), (directory, stat.S_ISDIR),
+                              (path, stat.S_ISREG)):
+        try:
+            mode = item.lstat().st_mode
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            raise ProfileError(f"{item}: 无法核验本地 profile 路径") from exc
+        if not is_expected(mode):
+            raise ProfileError(f"{item}: 本地 profile 路径类型非法（不得为符号链接）")
+    try:
+        osnorm = osnorm_loader.load(workspace)
+    except osnorm_loader.OsnormUnavailable as exc:
+        raise ProfileError("本地 profile 路径工具不可用") from exc
+    if (osnorm.has_control_chars(str(path))
+            or osnorm.resolve_path(str(workspace), str(relative), require_within=True,
+                                   reject_control_chars=True) is None):
+        raise ProfileError("本地 profile 路径非法")
+    data = _read_profile_file(path)
+    profile = validate_profile(data)
+    if profile["id"] != pid:
+        raise ProfileError(f"{path}: id {profile['id']!r} 与文件名不一致")
+    if "extends" not in profile:
+        raise ProfileError(f"{path}: 本地 profile 必须声明 extends（仅指向内置 profile）")
+    return profile
+
+
+def resolve_local_profile(local: dict) -> dict:
+    """Resolve a validated local profile against a built-in profile."""
+    validate_profile(local)
+    extends = local.get("extends")
+    if not isinstance(extends, str) or not _ID_RE.fullmatch(extends):
+        raise ProfileError("本地 profile 必须声明 extends（仅指向内置 profile）")
+    base = load_builtin_profile(extends)
+    merged = {
+        "schema": local["schema"],
+        "id": local["id"],
+        "description": local["description"],
+        "tools": {**base["tools"], **local["tools"]},
+    }
+    return validate_profile(merged)
+
+
+def load_profile(pid: str, directory: str | Path | None = None, *,
+                 workspace: str | Path | None = None) -> dict:
+    """Load the effective profile for ``pid`` (fail-closed on any error).
+
+    - ``directory`` given: load a profile document from that directory (an
+      optional ``extends`` resolves against the built-in directory).
+    - otherwise: if ``<workspace>/.workspace/gate.clients/<pid>.json`` exists
+      it must be valid and extends a built-in profile (no fallback to built-in);
+      otherwise return the built-in profile.
+    """
+    if not isinstance(pid, str) or not _ID_RE.fullmatch(pid):
+        raise ProfileError(f"profile id {pid!r} 非法")
+    if directory is not None:
+        base = Path(directory)
+        path = base / (pid + ".json")
+        data = _read_profile_file(path)
+        profile = validate_profile(data)
+        if profile["id"] != pid:
+            raise ProfileError(f"{path}: id {profile['id']!r} 与文件名不一致")
+        if "extends" in profile:
+            return resolve_local_profile(profile)
+        return profile
+    root = Path(workspace) if workspace is not None else WORKSPACE_ROOT
+    local = load_local_profile(pid, root)
+    if local is not None:
+        return resolve_local_profile(local)
+    return load_builtin_profile(pid)
+
+
 def load_all(directory: str | Path | None = None) -> dict[str, dict]:
-    """Load every ``clients/*.json`` (sorted by id)."""
+    """Load every built-in ``clients/*.json`` (sorted by id)."""
     base = Path(directory) if directory is not None else PROFILE_DIR
     try:
         paths = sorted(base.glob("*.json"))
@@ -174,9 +300,61 @@ def load_all(directory: str | Path | None = None) -> dict[str, dict]:
         raise ProfileError(f"{base}: 无法列目录（{type(exc).__name__}）") from exc
     profiles: dict[str, dict] = {}
     for path in paths:
-        profile = load_profile(path.stem, base)
+        profile = load_builtin_profile(path.stem, base)
         profiles[profile["id"]] = profile
     return profiles
+
+
+def select_transport(profile: dict, tool: object, response: object) -> str:
+    """Pick a transport from the profile allow table and the carrier type.
+
+    The adapter is the one-hand source; the profile only narrows what a tool
+    may accept.  ``str`` -> ``plain_text`` (preferred) or ``serialized_envelope``;
+    ``dict`` -> ``structured``; ``list`` -> ``serialized_envelope`` (a declared
+    serialized envelope inside content blocks, e.g. Codex exec).  Anything
+    undeclared stays ``unknown`` (no evidence).
+    """
+    if not isinstance(profile, dict):
+        return "unknown"
+    tools = profile.get("tools")
+    if not isinstance(tools, dict) or not isinstance(tool, str):
+        return "unknown"
+    rule = tools.get(tool)
+    if not isinstance(rule, dict):
+        return "unknown"
+    allowed = rule.get("transport") or ()
+    if isinstance(response, str):
+        for name in ("plain_text", "serialized_envelope"):
+            if name in allowed:
+                return name
+        return "unknown"
+    if isinstance(response, dict):
+        return "structured" if "structured" in allowed else "unknown"
+    if isinstance(response, list):
+        return "serialized_envelope" if "serialized_envelope" in allowed else "unknown"
+    return "unknown"
+
+
+def tool_command(profile: dict, tool: object, tool_input: object) -> str | None:
+    """Extract the command string from ``tool_input`` using profile fields."""
+    if not isinstance(profile, dict) or not isinstance(tool_input, dict):
+        return None
+    tools = profile.get("tools")
+    if not isinstance(tools, dict) or not isinstance(tool, str):
+        return None
+    rule = tools.get(tool)
+    if not isinstance(rule, dict):
+        return None
+    input_rules = rule.get("input")
+    if not isinstance(input_rules, dict):
+        return None
+    fields = input_rules.get("command") or ()
+    for dotted in fields:
+        value = _get_path(tool_input, dotted)
+        if value is _MISSING:
+            continue
+        return value if isinstance(value, str) else None
+    return None
 
 
 # ------------------------------------------------------------------ normalizer
