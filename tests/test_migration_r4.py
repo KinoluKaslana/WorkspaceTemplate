@@ -28,7 +28,7 @@ class MigrationR4(unittest.TestCase):
             os.environ, {"WORKSPACE_CONTEXT_SEED": "cert-suite-seed"})
         self.env_patch.start()
         self.addCleanup(self.env_patch.stop)
-        self.ws = make_ws(Path(self.tmp.name))
+        self.ws = make_ws(Path(self.tmp.name).resolve())
 
     def _legacy_s7(self, *, gate=False, bound=False):
         boot = default_boot(

@@ -31,7 +31,8 @@ class Rollback(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         from template_sync import SKILL_REGISTRY_SKELETONS, template_files
 
-        self.tpl = Path(self.tmp.name) / "template"
+        self.base = Path(self.tmp.name).resolve()
+        self.tpl = self.base / "template"
         for rel in dict.fromkeys([*template_files(ROOT), *SKILL_REGISTRY_SKELETONS, ".gitattributes"]):
             source = ROOT / rel
             if source.is_file():
@@ -42,7 +43,7 @@ class Rollback(unittest.TestCase):
                     ("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                      "commit", "-qm", "template fixture")):
             osnorm.run_text(["git", "-C", str(self.tpl), *cmd], check=True)
-        self.ws = Path(self.tmp.name) / "ws"
+        self.ws = self.base / "ws"
         (self.ws / ".workspace").mkdir(parents=True)
         # Instance-owned files already present before a template upgrade.
         for rel in ("TOOLS.md", "notes/INDEX.md", "notes/_INVERTED.md"):
@@ -294,7 +295,7 @@ class Rollback(unittest.TestCase):
         self.assertNotIn(auxiliary.name, osnorm.read_text(register))
         lock_before = lock.read_bytes()
         self.assertEqual(json.loads(lock_before)["skills"], [])
-        paused, resume = (Path(self.tmp.name) / name for name in ("paused", "resume"))
+        paused, resume = (self.base / name for name in ("paused", "resume"))
         osnorm.write_text(self.tpl / "scripts/docs_index.py", (
             "from pathlib import Path\n"
             "import time\n"
@@ -308,17 +309,14 @@ class Rollback(unittest.TestCase):
                          "-c", "user.email=test@example.invalid",
                          "commit", "-qam", "pause and fail docs refresh"], check=True)
 
-        sync_tmpdir = Path(self.tmp.name) / "sync-tmp"
+        sync_tmpdir = self.base / "sync-tmp"
         sync_tmpdir.mkdir()
         register_tmpdir = sync_tmpdir
         if distinct_tmpdirs:
-            register_tmpdir = Path(self.tmp.name) / "register-tmp"
+            register_tmpdir = self.base / "register-tmp"
             register_tmpdir.mkdir()
-        sync_env = dict(os.environ, TMPDIR=str(sync_tmpdir))
-        register_env = dict(os.environ, TMPDIR=str(register_tmpdir))
-        for env in (sync_env, register_env):
-            env.pop("TEMP", None)
-            env.pop("TMP", None)
+        sync_env = dict(os.environ, TMPDIR=str(sync_tmpdir), TEMP=str(sync_tmpdir), TMP=str(sync_tmpdir))
+        register_env = dict(os.environ, TMPDIR=str(register_tmpdir), TEMP=str(register_tmpdir), TMP=str(register_tmpdir))
         with subprocess.Popen(self.sync_command("--apply", "--json"), cwd=ROOT, env=sync_env,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE) as syncing:
             try:
@@ -560,7 +558,8 @@ class Rollback(unittest.TestCase):
         self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
         payload = json.loads(got.stdout)
         self.assertTrue(payload.get("valid"))
-        self.assertTrue(str(payload.get("path", "")).endswith("demo-user/SKILL.md"))
+        self.assertEqual(Path(payload.get("path", "")).name, "SKILL.md")
+        self.assertEqual(Path(payload.get("path", "")).parent.name, "demo-user")
 
     def _create_approved_auxiliary_skill(self):
         from test_skill_audit import LOCAL_FULL, local_tool_row

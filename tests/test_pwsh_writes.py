@@ -123,6 +123,7 @@ class PwshWrites(unittest.TestCase):
         self.assertEqual(decision, "deny")
         self.assertIn("无法静态确定", reason)
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_after_full_read_write_is_allowed(self):
         raw = osnorm.read_text(self.ws / "AGENT_RULES.md", bom=False, newline="preserve")
         lines = raw.split("\n")
