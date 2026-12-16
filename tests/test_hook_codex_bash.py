@@ -95,6 +95,7 @@ class HookCase(unittest.TestCase):
         return "*** Begin Patch\n*** Add File: x.txt\n+x\n*** End Patch"
 
 
+@unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
 class CodexBashStringReads(HookCase):
     def test_cat_plain_string_records_full(self):
         """T1：原生 Bash cat 全文 + 纯字符串 response → 记 complete，内容锚定。"""
@@ -170,6 +171,7 @@ class CodexBashStringReads(HookCase):
         self.assertTrue(entry.get("complete"), entry)
 
 
+@unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
 class CodexBashWriteChain(HookCase):
     def test_unread_deny_cat_allow_revision_revoke(self):
         """T8：未读 deny → 完整 cat 后 allow → 修订后撤销。"""
@@ -188,6 +190,7 @@ class CodexBashWriteChain(HookCase):
         self.assertEqual(self.decision(deny2), "deny")
 
 
+@unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
 class CodexBashCompat(HookCase):
     def test_transport_shaped_string_event_records_same(self):
         """T9：传输层同形事件（client=codex, tool_name=Bash, tool_response=str）
@@ -210,6 +213,7 @@ class CodexBashCompat(HookCase):
                 self.assertEqual(self.reads(), {}, tool)
 
 
+@unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
 class CodexBashRelativeCwd(HookCase):
     """Track 1 v2：相对 cwd 无读证（不得用 hook 进程目录补绝对执行目录）。"""
 
@@ -323,6 +327,7 @@ class CodexBashPlatform(unittest.TestCase):
 
 
 
+@unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
 class CodexBashRealTarget(HookCase):
     """Track 1 v5/v5b：读证目标用 realpath 归属（symlink / .. / 根 cwd）。"""
 

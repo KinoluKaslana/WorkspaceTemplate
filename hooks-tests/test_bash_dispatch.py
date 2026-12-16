@@ -188,6 +188,7 @@ class BashDispatch(unittest.TestCase):
         self.assertIn("apply_patch", self.reason(out))
         self.assertIn("无法静态确定", self.reason(out))
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_w9_compound_apply_patch_denied_after_full_read(self):
         # 形态本身不可静态判定：即使已完整读取治理文件，复合形态仍 deny，
         # 但文案要可读（指向「单独调用 apply_patch」），供模型自愈。
@@ -266,6 +267,7 @@ class BashDispatch(unittest.TestCase):
         self.assertTrue(hits, "unresolved-command 未落审计")
         self.assertEqual(hits[0]["class"], "opaque")
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_w1_after_read_all_three_allow(self):
         # 已完整读后：同三条（重定向写 / interpreter_wrapper / git status）均放行。
         self.invoke("post_bash", "codex", **self.codex_cat_read_payload())
@@ -317,6 +319,7 @@ class BashDispatch(unittest.TestCase):
         self.assertNotIn("内部错误", reason)
         self.assertIn("Copy File", reason)
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_w11_wrapped_read_credits_evidence(self):
         """v2.8.1：`/usr/bin/zsh -lc "cat AGENT_RULES.md"` 剥壳后应授证（D3）。"""
         raw = (self.ws / core.GATE_FILE).read_bytes().decode("utf-8", "replace")

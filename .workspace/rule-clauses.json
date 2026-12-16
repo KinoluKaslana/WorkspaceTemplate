@@ -323,7 +323,7 @@
   },
   "tests/test_init_certification.py": {
     "clauses": {},
-    "file_sha256": "31b28967c9f4731f9e27c6f4a580086e0a7ac436567a44fec8e7b47d8aa7ecd5",
+    "file_sha256": "566b8a975253eb70152d7cd65b3d7cfc419d406265c471c6cb62ac89c7738194",
     "marked": 0
   },
   "tests/test_migration_r4.py": {
@@ -688,7 +688,7 @@
   },
   "tests/test_hook_codex_bash.py": {
     "clauses": {},
-    "file_sha256": "e734cdf4d2f2f46e760e503838f26156c05c97f03ed9beb3bd6674d7fc3ec474",
+    "file_sha256": "194be7d28e08d2737f584846aaa4ad31c7b6048861ea5cc87e38cd09b5086819",
     "marked": 0
   },
   "tests/test_normalize_response.py": {

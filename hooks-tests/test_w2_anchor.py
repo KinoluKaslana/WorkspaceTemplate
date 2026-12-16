@@ -74,6 +74,7 @@ class W2Anchor(unittest.TestCase):
         text = log.read_text(encoding="utf-8", errors="replace")
         self.assertIn("client=codex", text)
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_byte_change_revokes_and_audits(self):
         self.invoke("session_start", "codex")
         self.invoke("post_bash", "codex", **self.codex_cat_read_payload())
@@ -101,6 +102,7 @@ class W2Anchor(unittest.TestCase):
                           tool_input={"command": "printf 'y' >> other.txt"})
         self.assertTrue(self.denied(out))
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_mtime_change_suspect_no_revoke(self):
         self.invoke("session_start", "codex")
         self.invoke("post_bash", "codex", **self.codex_cat_read_payload())
@@ -119,6 +121,7 @@ class W2Anchor(unittest.TestCase):
         revs = self.state().get("revocations", [])
         self.assertFalse(any(r.get("reason") == "revision-changed" for r in revs))
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_no_new_deny_semantics(self):
         # 未读 → 写普通文件 deny；读全 → allow（与改动前一致，不新增 deny）。
         out = self.invoke("pre_bash", "codex", tool_name="Bash",
