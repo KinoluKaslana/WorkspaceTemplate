@@ -97,5 +97,16 @@
       "AGENT_RULES.md": "19ca1897fa7dee7a",
       "CHANGELOG.md": "89140a8b991d53b5"
     }
+  },
+  {
+    "version": "3.9.0",
+    "date": "2026-12-16",
+    "summary": "3.8.7 epoch R1–R6 合入：D7 认证/政策精简/迁移引擎与实迁入口（R1–R5）、R6a 客户端守门通用适配、R6b gate-profile 自更新 skill、R6c skills 三层登记 REGISTER/LOCK + skill-registry gate；R6c 两席复核（reviewer-2 PRO 已取消）pass-with-notes/0。",
+    "commit": null,
+    "tag": null,
+    "files_sha256": {
+      "AGENT_RULES.md": "9500d7199987679c",
+      "CHANGELOG.md": "4e2deedbc49b9bed"
+    }
   }
 ]
