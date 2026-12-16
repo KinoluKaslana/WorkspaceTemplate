@@ -17,7 +17,6 @@
 | [`docs-retrieval-maintenance`](../.workspace/skills/docs-retrieval-maintenance/SKILL.md) | 1.3.0 | 维护 docs 索引与别名表 | docs 改动、`check` 报 stale、命中率下降 |
 | [`workspace-skill-authoring`](../.workspace/skills/workspace-skill-authoring/SKILL.md) | 1.0.0 | 把用户要的能力落成**工作区级** skill（含 kebab 命名、审批证据、三处登记） | 用户明确要求新建/修改本地 skill |
 | [`legacy-workspace-upgrade`](../.workspace/skills/legacy-workspace-upgrade/SKILL.md) | 1.1.0 | 旧版本工作区**自举**升级（缺现行 skill 时），含显式运行时迁移入口 | 工作区模板版本落后且没有 `template-update` 3.x / `template_sync.py` |
-| [`release`](../.workspace/skills/release/SKILL.md) | 1.2.0 | 发版事务、tag 身份闭环、dev 四段版本账本与 epoch 启动（dev-only） | 升政策版本、打 tag、发版、记 dev 迭代版本（NN.X.Y.Z） |
 | [`commit-gate`](../.workspace/skills/commit-gate/SKILL.md) | 1.1.0 | 提交前质量门（一条命令跑完全部格式修复与判据检查；阶段表 1–17，含 `sequence`） | 任何 `git commit` 之前、`release.py --apply` 之后、合并 main 之前 |
 | [`gate-profile`](../.workspace/skills/gate-profile/SKILL.md) | 1.0.0 | 工作区自有 gate profile 自更新（本地 profile/extends 诊断、生成、离线复现与门禁验证；不改核心/不自动放宽） | `gate_status` 失败、写被拦但已完整读、`tool_response` 形态未识别 |
 | [`skill-registry`](../.workspace/skills/skill-registry/SKILL.md) | 1.0.0 | 三层登记、锁校验和一次性放行 | 登记、获取、漂移或授权放行 |
