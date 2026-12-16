@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import osnorm  # noqa: E402
+import skill_audit  # noqa: E402
 
 SRC = Path(__file__).resolve().parent.parent
 
@@ -65,25 +66,54 @@ true   # 期望 exit 0
 """
 
 
+INTERNAL = ".workspace/skills/REGISTRY.md"
+AUXILIARY = ".workspace/skills-local/REGISTRY.md"
+
+
+def seed(ws: Path) -> None:
+    (ws / "scripts").mkdir(parents=True)
+    osnorm.write_text(ws / "TOOLS.md", "# tools\n", newline="lf")
+    for name in ("skill_audit.py", "osnorm.py", "local_state.py", "inspect_skills.py"):
+        shutil.copyfile(SRC / "scripts" / name, ws / "scripts" / name)
+    for kind, relative in (("workspace-user", "skills/REGISTRY.md"),
+                           ("template-auxiliary", INTERNAL), ("workspace-auxiliary", AUXILIARY)):
+        reg = ws / relative
+        reg.parent.mkdir(parents=True, exist_ok=True)
+        osnorm.write_text(reg, skill_audit.register_text(kind, {}), newline="lf")
+        osnorm.write_text(reg.with_name("REGISTRY.lock.json"), json.dumps(
+            {"schema": 1, "updated_at": "2026-12-15T00:00:00+00:00", "skills": []}) + "\n")
+
+
 def build(tmp: Path, skills: dict[str, str], declared: int | None = None) -> Path:
     ws = tmp / "ws"
-    (ws / "scripts").mkdir(parents=True)
-    (ws / "skills").mkdir()
-    osnorm.write_text(ws / "TOOLS.md", "# tools\n", newline="lf")
-    shutil.copyfile(SRC / "scripts" / "skill_audit.py", ws / "scripts" / "skill_audit.py")
-    # R38e：skill_audit 的文本 I/O 走兄弟模块 osnorm
-    shutil.copyfile(SRC / "scripts" / "osnorm.py", ws / "scripts" / "osnorm.py")
+    seed(ws)
     for name, body in skills.items():
-        d = ws / ".workspace" / "skills" / name
-        d.mkdir(parents=True)
-        osnorm.write_text(d / "SKILL.md", body, newline="lf")
-        osnorm.write_text(ws / "TOOLS.md", osnorm.read_text(ws / "TOOLS.md", bom=False, newline="preserve") + f"| **{name}** | x |\n", newline="lf")
-    n = len(skills) if declared is None else declared
-    rows = "\n".join(f"| {k} | t | `.workspace/skills/{k}/SKILL.md` | workspace-skills |" for k in skills)
-    osnorm.write_text(ws / "skills" / "REGISTRY.md", f"# Skills\n\n| 命名空间 | root | 索引 | 路由状态 | TOOLS |\n|---|---|---|---|---|\n"
-        f"| `workspace-skills` | `.workspace/skills/` | 无 | 已登记（{n} 入口：{' / '.join(skills)}） | TOOLS |\n\n"
-        f"## Skill 入口\n\n| 路由 ID | 触发摘要 | 入口 | 所属命名空间 |\n|---|---|---|---|\n{rows}\n", newline="lf")
+        directory = ws / ".workspace" / "skills" / name
+        directory.mkdir(parents=True)
+        osnorm.write_text(directory / "SKILL.md", body, newline="lf")
+        osnorm.write_text(ws / "TOOLS.md", osnorm.read_text(ws / "TOOLS.md") + f"| **{name}** | x |\n")
+        rc, out = audit(ws, "register", name, "--type", "template-auxiliary", "--directory", str(directory))
+        if rc:
+            raise AssertionError(out)
+    if declared is not None:
+        reg = ws / INTERNAL
+        osnorm.write_text(reg, osnorm.read_text(reg).replace(
+            f"## 登记（{len(skills)} 项）", f"## 登记（{declared} 项）"))
     return ws
+
+
+def register_local(ws: Path, directory: Path) -> tuple[int, str]:
+    return audit(ws, "register", directory.name, "--type", "workspace-auxiliary", "--directory", str(directory))
+
+
+def local_tool_row(ws: Path, name: str, directory: Path) -> None:
+    path = ws / "TOOLS.md"
+    content = osnorm.read_text(path)
+    row = f"| **{name}** | {directory.relative_to(ws).as_posix()}/SKILL.md |\n"
+    ending = "<!-- local-skills:end -->"
+    if ending not in content:
+        content += "\n<!-- local-skills:begin -->\n" + ending + "\n"
+    osnorm.write_text(path, content.replace(ending, row + ending))
 
 
 def audit(ws: Path, *args):
@@ -115,6 +145,9 @@ class SkillAudit(unittest.TestCase):
         self.assertIn("附属文件未进 TEMPLATE_FILES", out)
         osnorm.write_text(vr, 'TEMPLATE_FILES = [".workspace/skills/demo/SKILL.md", '
                       '".workspace/skills/demo/references/notes.md"]\n', newline="lf")
+        rc, out = audit(ws, "register", "demo", "--type", "template-auxiliary",
+                        "--directory", str(ref.parent), "--replace")
+        self.assertEqual(rc, 0, out)
         rc2, out2 = audit(ws)
         self.assertEqual(rc2, 0, out2)
 
@@ -133,12 +166,12 @@ class SkillAudit(unittest.TestCase):
 
     def test_a4_name_mismatch(self):
         ws = build(self.root, {"demo": FULL.format(name="demo")})
-        reg = ws / "skills" / "REGISTRY.md"
+        reg = ws / INTERNAL
         osnorm.write_text(reg, osnorm.read_text(reg, bom=False, newline="preserve").replace(
-            "| demo | t | `.workspace/skills/demo/SKILL.md`", "| ghost | t | `.workspace/skills/ghost/SKILL.md`"), newline="lf")
+            "| demo | Use when testing demo.", "| ghost | Use when testing demo."), newline="lf")
         rc, out = audit(ws)
         self.assertEqual(rc, 1, out)
-        self.assertIn("名称集合", out)
+        self.assertIn("missing-lock", out)
 
     def test_a5_sync_registry(self):
         ws = build(self.root, {"demo": FULL.format(name="demo")}, declared=9)
@@ -148,7 +181,7 @@ class SkillAudit(unittest.TestCase):
         self.assertEqual(rc2, 0, out2)
         rc3, out3 = audit(ws, "--strict")
         self.assertEqual(rc3, 0, out3)
-        self.assertIn("已登记（1 入口：demo）", osnorm.read_text(ws / "skills" / "REGISTRY.md", bom=False, newline="preserve"))
+        self.assertIn("## 登记（1 项）", osnorm.read_text(ws / INTERNAL, bom=False, newline="preserve"))
 
 
     def test_a6_sync_registry_handles_non_kebab_names(self):
@@ -161,8 +194,8 @@ class SkillAudit(unittest.TestCase):
         ws = build(self.root, {"Demo": FULL.format(name="Demo")})
         rc, out = audit(ws, "--sync-registry")
         self.assertEqual(rc, 0, out)
-        reg = osnorm.read_text(ws / "skills" / "REGISTRY.md", bom=False, newline="preserve")
-        self.assertIn("`.workspace/skills/Demo/SKILL.md`", reg)
+        reg = osnorm.read_text(ws / INTERNAL, bom=False, newline="preserve")
+        self.assertIn("| Demo |", reg)
         rc2, out2 = audit(ws, "--strict")
         self.assertEqual(rc2, 1, out2)          # 只提示约定，不改文件
         self.assertIn("lowercase-kebab", out2)
@@ -171,9 +204,9 @@ class SkillAudit(unittest.TestCase):
         """散文里提到 `.workspace/skills/x/SKILL.md` 不能虚增入口计数（只在入口节内数）。"""
         ws = build(self.root, {"demo": FULL.format(name="demo")})
         audit(ws, "--sync-registry")
-        reg = ws / "skills" / "REGISTRY.md"
+        reg = ws / INTERNAL
         text = osnorm.read_text(reg, bom=False, newline="preserve")
-        osnorm.write_text(reg, text.replace("## Skill 入口", "正文示例：`.workspace/skills/demo/SKILL.md`\n\n## Skill 入口", 1), newline="lf")
+        osnorm.write_text(reg, text.replace("## 登记（1 项）", "正文示例：`.workspace/skills/demo/SKILL.md`\n\n## 登记（1 项）", 1), newline="lf")
         rc, out = audit(ws, "--strict")
         self.assertEqual(rc, 0, out)          # 散文里那次提及不该让计数变成 2
 
@@ -181,9 +214,11 @@ class SkillAudit(unittest.TestCase):
         """首列名称与第三列路径不一致时要点名（结构化解析，而不是靠正则巧合）。"""
         ws = build(self.root, {"demo": FULL.format(name="demo")})
         audit(ws, "--sync-registry")
-        reg = ws / "skills" / "REGISTRY.md"
-        osnorm.write_text(reg, osnorm.read_text(reg, bom=False, newline="preserve").replace(
-            ".workspace/skills/demo/SKILL.md", ".workspace/skills/other/SKILL.md", 1), newline="lf")
+        reg = ws / INTERNAL
+        lock = reg.with_name("REGISTRY.lock.json")
+        doc = json.loads(osnorm.read_text(lock))
+        doc["skills"][0]["entry"] = ".workspace/skills/other/SKILL.md"
+        osnorm.write_text(lock, json.dumps(doc))
         rc, out = audit(ws, "--strict")
         self.assertEqual(rc, 1, out)
         self.assertIn("名称与路径不一致", out)
@@ -195,7 +230,7 @@ class SkillAudit(unittest.TestCase):
         ws = build(self.root, {"demo": body})
         rc, out = audit(ws, "--sync-registry")
         self.assertEqual(rc, 0, out)
-        reg = osnorm.read_text(ws / "skills" / "REGISTRY.md", bom=False, newline="preserve")
+        reg = osnorm.read_text(ws / INTERNAL, bom=False, newline="preserve")
         self.assertIn("demo \\| pipe", reg)
         rc2, out2 = audit(ws, "--strict")
         self.assertEqual(rc2, 0, out2)
@@ -260,14 +295,7 @@ class LocalLayer(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.ws = Path(self.tmp.name) / "ws"
-        (self.ws / "scripts").mkdir(parents=True)
-        (self.ws / "skills").mkdir()
-        shutil.copyfile(SRC / "scripts" / "skill_audit.py", self.ws / "scripts" / "skill_audit.py")
-        shutil.copyfile(SRC / "scripts" / "osnorm.py", self.ws / "scripts" / "osnorm.py")
-        osnorm.write_text(self.ws / "TOOLS.md", "# tools\n", newline="lf")
-        osnorm.write_text(self.ws / "skills" / "REGISTRY.md", "# Skills\n\n| 命名空间 | root | 索引 | 路由状态 | TOOLS |\n|---|---|---|---|---|\n"
-            "| `workspace-skills` | `.workspace/skills/` | 无 | 已登记（0 入口） | TOOLS |\n\n"
-            "## Skill 入口\n\n| 路由 ID | 触发摘要 | 入口 | 所属命名空间 |\n|---|---|---|---|\n", newline="lf")
+        seed(self.ws)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -286,7 +314,12 @@ class LocalLayer(unittest.TestCase):
                         "approved_skill_sha256": sha, "approved_directive": "建一个 demo"}
         if approval is not None:
             osnorm.write_text(d / "APPROVAL.json", json.dumps(approval, ensure_ascii=False), newline="lf")
-        osnorm.write_text(self.ws / "TOOLS.md", osnorm.read_text(self.ws / "TOOLS.md", bom=False, newline="preserve") + f"| **{name}** | x |\n", newline="lf")
+        if area != "draft":
+            local_tool_row(self.ws, name, d)
+        if state == "approved" and area == "active" and approval is not None and approval.get("approved_skill_sha256") == sha:
+            rc, out = register_local(self.ws, d)
+            if rc:
+                raise AssertionError(out)
         return sha
 
     def audit(self, *args):
@@ -331,10 +364,10 @@ class LocalLayer(unittest.TestCase):
     def test_l6_sync_writes_local_table(self):
         self.add()
         self.assertEqual(self.audit("--sync-registry")[0], 0)
-        reg = osnorm.read_text(self.ws / "skills" / "REGISTRY.md", bom=False, newline="preserve")
-        self.assertIn("## 本地层入口", reg)
-        self.assertIn("| demo-local | approved |", reg)
-        self.assertIn("workspace-skills-local", reg)
+        reg = osnorm.read_text(self.ws / AUXILIARY, bom=False, newline="preserve")
+        self.assertIn("## 登记（1 项）", reg)
+        self.assertIn("| demo-local |", reg)
+        self.assertIn("workspace-auxiliary | approved |", reg)
 
     def test_l7_non_kebab_only_fails_in_strict(self):
         self.add(name="Demo_Local")

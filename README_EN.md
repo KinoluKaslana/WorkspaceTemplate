@@ -58,7 +58,7 @@ See “Why It Exists” and “Core Capabilities” above for where it does fit.
 | One policy source | [`AGENT_RULES.md`](AGENT_RULES.md) governs primary and delegated Agents; client entry files only point to it |
 | Rule layering | Template-layer files are **locked read-only** (sync = whole-file replacement); local rules live in `<file>.custom.md` and **custom takes precedence** (§10) |
 | Integrity verification | Stable clause IDs (`<!-- id:Rn -->`) + registry-based two-level verification; `--vs-template` byte-compares against the template clone with a **git trust anchor**, closing the "edit the file then regenerate the registry" self-attestation hole |
-| Lifecycle skills | Skills ship in `.workspace/skills/`: `template-update` (sync from any ref), `workspace-repo-sync` (cross-device repo sync), `workspace-init` (adopt / first landing), `git-init` (create repo), `delivery-closure` (finish check), `docs-retrieval-maintenance` (docs index & aliases), `legacy-workspace-upgrade` (bootstrap an old workspace), `workspace-skill-authoring` (author a workspace-local skill). Each must satisfy the 8-dimension contract, enforced by `skill_audit.py` |
+| Lifecycle skills | Skills ship in `.workspace/skills/`: `template-update` (sync from any ref), `workspace-repo-sync` (cross-device repo sync), `workspace-init` (adopt / first landing), `git-init` (create repo), `delivery-closure` (finish check), `docs-retrieval-maintenance` (docs index & aliases), `legacy-workspace-upgrade` (bootstrap an old workspace), `workspace-skill-authoring` (author a workspace-local skill), `gate-profile` (self-update workspace-owned gate profiles). Each must satisfy the 8-dimension contract, enforced by `skill_audit.py` |
 | First-init protocol | [`.workspace/bootstrap.json`](.workspace/bootstrap.json) persists `workspace_id` / `workspace_status` and `git.status`; the runtime mode (`uv` / `local-venv` / `mcp`, uv by default) lives in **machine-local state** `.workspace/.local/v1/<context_id>/runtime.json` (**optional**: initialized / declined); a configured mode is never rewritten by template upgrades |
 | Business-agnostic foundation | [`WORKSPACE.md`](WORKSPACE.md) starts undefined and is shaped by the user's stable goals, scope, and acceptance criteria |
 | One-path skills onboarding | The user provides a root directory; the Agent discovers entries, records fingerprints, and resolves duplicate names |
@@ -204,19 +204,7 @@ Boundary that must be stated alongside: **Claude Code Bash writes are neither su
 
 ## Workspace Lifecycle Skills
 
-Skills ship with the template in `.workspace/skills/` (workspace-skills namespace) and are registered in `skills/REGISTRY.md` and `TOOLS.md`; each must satisfy the 8-dimension contract checked by `skill_audit.py`:
-
-| Skill | Version | Trigger | What it does |
-|---|---|---|---|
-| [template-update](.workspace/skills/template-update/SKILL.md) | 3.2.1 | "sync the template / switch to a branch or tag", or version lag / verify drift | Sync template layer from **any ref** (branch/tag/commit): dry-run → backup (MANIFEST) → whole-file replacement → custom migration → `--vs-template`; `--prune` removes files deleted upstream |
-| [workspace-repo-sync](.workspace/skills/workspace-repo-sync/SKILL.md) | 1.1.2 | New device, notes/TOOLS changed elsewhere, or tooling looks broken | `workspace_preflight.py` preflight → user decides direction/merge/conflicts → pull → rebuild indexes → four-way re-verification |
-| [workspace-init](.workspace/skills/workspace-init/SKILL.md) | 1.3.0 | "initialize / adopt this workspace", or no trustworthy lineage / no clause markers | Inventory → diff verdict → pre-v2.0 migration → Python (keep if configured) → git decision → registry → verify |
-| [git-init](.workspace/skills/git-init/SKILL.md) | 1.2.0 | "create a git repo", or `git.status=declined` then mind changed | init → .gitignore → register → review staging → commit → verify tree; includes rollback |
-| [delivery-closure](.workspace/skills/delivery-closure/SKILL.md) | 1.1.0 | Before declaring a task-mode deliverable complete | Artifact inventory (timestamp listing when no repo) → INDEX → note decision → index write-back → external verification → three-tier completion wording |
-| [legacy-workspace-upgrade](.workspace/skills/legacy-workspace-upgrade/SKILL.md) | 1.0.0 | workspace built from an old template, missing current skills / `template_sync.py` | clone snapshot → `--apply` → `--sync-registry` + TOOLS rows → four acceptances |
-| [docs-retrieval-maintenance](.workspace/skills/docs-retrieval-maintenance/SKILL.md) | 1.3.0 | docs changed, index stale, hit rate dropped | build/check → hit report → aliases only from real miss logs (cap 8, leave-one-out) → five acceptances |
-| [workspace-skill-authoring](.workspace/skills/workspace-skill-authoring/SKILL.md) | 1.0.0 | user explicitly asks to create or modify a **workspace-local** skill | gap evidence → overlap check → kebab naming → draft → 8-dimension contract → activation and three registrations → approval / trial |
-| [commit-gate](.workspace/skills/commit-gate/SKILL.md) | 1.1.0 | before any `git commit`, after `release.py --apply`, or before merging into main | one command runs every gate: `check_all.py --fix` → `--check` → `--full` (stages 1–17); format findings are auto-fixed, judgment findings must be fixed by a human |
+The template ships 12 internal maintenance skills for setup, synchronization, governance, and delivery. See the [maintenance guide](docs/skills.md). Project skills users can invoke appear in the [user-facing register](skills/REGISTRY.md).
 
 ## How It Works
 
@@ -230,7 +218,7 @@ The template separates entry points, policy, custom rules, business context, sta
 | Business profile | [`WORKSPACE.md`](WORKSPACE.md) | Long-lived goals, scope, assets, constraints, and acceptance criteria |
 | Bootstrap state | [`.workspace/bootstrap.json`](.workspace/bootstrap.json) | Python mode (mandatory), git decision (optional), template lineage, skills roots, notes curation |
 | Environment facts | [`TOOLS.md`](TOOLS.md) | Runtimes, MCP services, tools, versions, sources, hashes, and side effects |
-| Skills routing | [`skills/REGISTRY.md`](skills/REGISTRY.md) | Human-readable namespaces, trigger scope, and entry paths |
+| Skills routing | [`skills/REGISTRY.md`](skills/REGISTRY.md) | User-facing routing and triggers. The sibling lock records locations. |
 | Long-term experience | [`notes/INDEX.md`](notes/INDEX.md) | Navigation, keywords, and relationships for verified reusable experience |
 
 This separation keeps "what must be followed" independent from "what is available on this machine." Updating a tool version does not rewrite policy, and adding a business domain does not require duplicating client rules.
@@ -247,7 +235,15 @@ The Agent then:
 2. Reads the root `SKILL.md`, manifest, index, or README first; when a root router exists, it does not recursively scan the entire collection before reading that router.
 3. Uses [`scripts/inspect_skills.py`](scripts/inspect_skills.py) when needed to read entry metadata, minimal frontmatter, Git revision, worktree state, manifest fingerprint, and duplicate names without executing skills.
 4. Resolves collisions with `<root>:<skill>` namespaces instead of silently replacing an existing entry.
-5. Writes routing information to [`skills/REGISTRY.md`](skills/REGISTRY.md) and source, version, trust, and side-effect facts to [`TOOLS.md`](TOOLS.md).
+5. Runs `scripts/skill_audit.py register` for the appropriate layer and records source, revision, trust, and side effects in [`TOOLS.md`](TOOLS.md).
+
+| Type | Location and routing |
+|---|---|
+| `workspace-user` | Project skills users can invoke explicitly live under `skills/` or an authorized external root. The [user-facing register](skills/REGISTRY.md) lists them. |
+| `template-auxiliary` | The 12 template workflows live under `.workspace/skills/`. Template updates can overwrite local changes there. |
+| `workspace-auxiliary` | Workspace-owned maintenance skills live under `.workspace/skills-local/`. |
+
+Each layer has a `REGISTRY.md` for routing and a `REGISTRY.lock.json` for physical locations and file-set checksums.
 6. Reads the most relevant `SKILL.md` in full only after a real task matches it, then progressively follows only the references required for that task.
 
 Inventory is not installation. External skills remain read-only technical references by default. Their commands, Hooks, local Agent files, and authorization claims do not become Workspace policy.
@@ -433,7 +429,7 @@ Per the memory boundary in `AGENT_RULES.md` §9.1: reusable experience produced 
 
 - Change policy only in [`AGENT_RULES.md`](AGENT_RULES.md), update the template policy version, **and re-run `scripts/mark_rules.py mark` to refresh clause IDs and the registry** (clause IDs are verification anchors and must never be hand-edited).
 - Change runtime, tool, or MCP facts only in [`TOOLS.md`](TOOLS.md) and bootstrap state.
-- When adding skills routes, update both the facts registry and [`skills/REGISTRY.md`](skills/REGISTRY.md).
+- When adding skills routes, update the appropriate register and lock, and record tool facts in [`TOOLS.md`](TOOLS.md).
 - The lifecycle skills (template-update / workspace-init / git-init) are owned here in `.workspace/skills/`; instances refresh them by sync, not by maintaining their own copies.
 - README changes do not alter Agent authority or completion criteria.
 

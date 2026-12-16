@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "hermes",
+  "description": "Hermes project plugin: no verified native hook read payload yet; every read stays unknown with no evidence.",
+  "tools": {
+    "read_file": {
+      "transport": ["unknown"],
+      "response": {
+        "body": [],
+        "success": [],
+        "unwrap": null
+      }
+    }
+  }
+}

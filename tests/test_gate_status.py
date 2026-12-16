@@ -181,6 +181,127 @@ class GateStatus(unittest.TestCase):
         self.assertEqual(list(state.glob("dsh-session-*.json")), [],
                          "旧 glob 找不到真实的 dsh-<sid>.json")
 
+    def test_dsh_stale_apply_with_fresh_alive_is_active(self):
+        """长会话：apply 只在启动时写一次；alive 新鲜即可证明插件仍在跑。"""
+        state = self.ws / ".workspace" / ".hook-state"
+        state.mkdir(parents=True)
+        osnorm.write_text(state / "dsh-alive.json", json.dumps(
+            {"events": [{"type": "gate-commit", "ts": time.strftime("%Y-%m-%d %H:%M:%S")}]}), newline="lf")
+        old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 2 * 3600))
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        osnorm.write_text(
+            self.ws / ".workspace" / ".dsh-gate.log",
+            json.dumps({"at": old, "event": "apply", "pid": 1, "cwd": str(self.ws)}) + "\n" +
+            json.dumps({"at": now, "event": "alive", "pid": 1, "cwd": str(self.ws)}) + "\n",
+            newline="lf")
+        r = run(self.ws, "--require", "dsh", "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = json.loads(r.stdout)
+        self.assertTrue(data["clients"]["dsh"]["active"])
+        self.assertIn(".dsh-gate.log:alive", data["clients"]["dsh"]["sources"])
+
+    def test_dsh_alive_without_apply_is_inactive(self):
+        """alive 只能证明在跑；没有 apply 仍不能证明「被加载过」。"""
+        state = self.ws / ".workspace" / ".hook-state"
+        state.mkdir(parents=True)
+        osnorm.write_text(state / "dsh-alive.json", json.dumps(
+            {"events": [{"type": "gate-commit", "ts": time.strftime("%Y-%m-%d %H:%M:%S")}]}), newline="lf")
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        osnorm.write_text(self.ws / ".workspace" / ".dsh-gate.log",
+                          json.dumps({"at": now, "event": "alive", "pid": 1, "cwd": str(self.ws)}) + "\n",
+                          newline="lf")
+        r = run(self.ws, "--require", "dsh", "--json")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertFalse(json.loads(r.stdout)["clients"]["dsh"]["active"])
+
+    def test_dsh_apply_survives_log_window(self):
+        """apply 只在启动时写一次；长会话超过 2000 行也不能把加载证据挤出尾窗。"""
+        state = self.ws / ".workspace" / ".hook-state"
+        state.mkdir(parents=True)
+        osnorm.write_text(state / "dsh-long.json", json.dumps(
+            {"events": [{"type": "gate-commit", "ts": time.strftime("%Y-%m-%d %H:%M:%S")}]}), newline="lf")
+        old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 2 * 3600))
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        lines = [json.dumps({"at": old, "event": "apply", "pid": 7, "cwd": str(self.ws)})]
+        lines += [json.dumps({"at": now, "event": "post_read", "pid": 7, "cwd": str(self.ws)})
+                  for _ in range(2000)]
+        lines.append(json.dumps({"at": now, "event": "alive", "pid": 7, "cwd": str(self.ws)}))
+        osnorm.write_text(self.ws / ".workspace" / ".dsh-gate.log", "\n".join(lines) + "\n", newline="lf")
+        r = run(self.ws, "--require", "dsh", "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = json.loads(r.stdout)
+        self.assertTrue(data["clients"]["dsh"]["active"])
+        self.assertIn(".dsh-gate.log:apply", data["clients"]["dsh"]["sources"])
+        self.assertIn(".dsh-gate.log:alive", data["clients"]["dsh"]["sources"])
+
+    def test_dsh_historical_alive_does_not_mask_new_apply(self):
+        """旧 PID 的过期 alive 不得覆盖新 apply；旧插件无 alive 时仍回退 apply。"""
+        state = self.ws / ".workspace" / ".hook-state"
+        state.mkdir(parents=True)
+        osnorm.write_text(state / "dsh-new.json", json.dumps(
+            {"events": [{"type": "gate-commit", "ts": time.strftime("%Y-%m-%d %H:%M:%S")}]}), newline="lf")
+        old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 2 * 3600))
+        mid = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 3600))
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        osnorm.write_text(
+            self.ws / ".workspace" / ".dsh-gate.log",
+            "\n".join([
+                json.dumps({"at": old, "event": "apply", "pid": 10, "cwd": str(self.ws)}),
+                json.dumps({"at": mid, "event": "alive", "pid": 10, "cwd": str(self.ws)}),
+                json.dumps({"at": now, "event": "apply", "pid": 20, "cwd": str(self.ws)}),
+            ]) + "\n", newline="lf")
+        r = run(self.ws, "--require", "dsh", "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = json.loads(r.stdout)
+        self.assertTrue(data["clients"]["dsh"]["active"])
+        self.assertLess(data["clients"]["dsh"]["last_seen_minutes"], 1.0)
+        self.assertNotIn(".dsh-gate.log:alive", data["clients"]["dsh"]["sources"])
+
+    def test_dsh_same_pid_stale_alive_is_inactive(self):
+        """同一加载实例的心跳过期：不得回退到 apply 假装活跃。"""
+        state = self.ws / ".workspace" / ".hook-state"
+        state.mkdir(parents=True)
+        osnorm.write_text(state / "dsh-stale.json", json.dumps(
+            {"events": [{"type": "gate-commit", "ts": time.strftime("%Y-%m-%d %H:%M:%S")}]}), newline="lf")
+        old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 2 * 3600))
+        mid = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 3600))
+        osnorm.write_text(
+            self.ws / ".workspace" / ".dsh-gate.log",
+            "\n".join([
+                json.dumps({"at": old, "event": "apply", "pid": 20, "cwd": str(self.ws)}),
+                json.dumps({"at": mid, "event": "alive", "pid": 20, "cwd": str(self.ws)}),
+            ]) + "\n", newline="lf")
+        r = run(self.ws, "--require", "dsh", "--json")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        data = json.loads(r.stdout)
+        self.assertFalse(data["clients"]["dsh"]["active"])
+        self.assertGreaterEqual(data["clients"]["dsh"]["last_seen_minutes"], 30.0)
+
+    def test_dsh_concurrent_instances_any_fresh(self):
+        """同一工作区多个 dsh 进程：晚启动的进程过期，早启动仍在跑，仍须判 active。"""
+        state = self.ws / ".workspace" / ".hook-state"
+        state.mkdir(parents=True)
+        osnorm.write_text(state / "dsh-multi.json", json.dumps(
+            {"events": [{"type": "gate-commit", "ts": time.strftime("%Y-%m-%d %H:%M:%S")}]}), newline="lf")
+        t0 = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 120 * 60))
+        t1 = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 50 * 60))
+        t2 = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 45 * 60))
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        osnorm.write_text(
+            self.ws / ".workspace" / ".dsh-gate.log",
+            "\n".join([
+                json.dumps({"at": t0, "event": "apply", "pid": 10, "cwd": str(self.ws)}),
+                json.dumps({"at": t1, "event": "apply", "pid": 20, "cwd": str(self.ws)}),
+                json.dumps({"at": t2, "event": "alive", "pid": 20, "cwd": str(self.ws)}),
+                json.dumps({"at": now, "event": "alive", "pid": 10, "cwd": str(self.ws)}),
+            ]) + "\n", newline="lf")
+        r = run(self.ws, "--require", "dsh", "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = json.loads(r.stdout)
+        self.assertTrue(data["clients"]["dsh"]["active"])
+        self.assertLess(data["clients"]["dsh"]["last_seen_minutes"], 1.0)
+        self.assertIn(".dsh-gate.log:alive", data["clients"]["dsh"]["sources"])
+
     def test_dsh_gate_log_cannot_replace_either_proof(self):
         state = self.ws / ".workspace" / ".hook-state"
         state.mkdir(parents=True)

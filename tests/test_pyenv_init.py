@@ -20,19 +20,22 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import uuid
 from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import osnorm  # noqa: E402
+import local_state as ls  # noqa: E402
 
 SRC = Path(__file__).resolve().parent.parent
 SCRIPT = "scripts/pyenv_init.py"
 HAS_UV = shutil.which("uv") is not None
+_MISSING = object()
 
 
-def mkws(tmp: Path) -> Path:
-    ws = tmp / "ws"
+def mkws(tmp: Path, name: str = "ws") -> Path:
+    ws = tmp / name
     (ws / ".workspace").mkdir(parents=True)
     (ws / "scripts").mkdir()
     shutil.copyfile(SRC / SCRIPT, ws / SCRIPT)
@@ -45,6 +48,7 @@ def mkws(tmp: Path) -> Path:
     shutil.copyfile(SRC / "scripts" / "local_state.py", ws / "scripts" / "local_state.py")
     osnorm.write_text(ws / ".workspace" / "bootstrap.json", json.dumps({"schema_version": 1, "workspace_status": "template",
                     "python": {"mode": "unconfigured"},
+                    "git": {"status": "initialized"},
                     "template": {"source_repo": "https://example.invalid/template"}},
                    ensure_ascii=False), newline="lf")
     subprocess.run(["git", "init", "-q", str(ws)], check=True, capture_output=True)
@@ -293,6 +297,242 @@ class PyenvInit(unittest.TestCase):
         self.assertEqual(rc, 5, d)
         self.assertEqual(d.get("error"), "already-configured")
         self.assertEqual(local_runtime(self.ws).get("mode"), "local-venv")
+
+    def test_t16_declined_without_dotgit_activates(self):
+        """D7.1：已登记 git.status=declined（纯文件工作区）允许翻 active。"""
+        boot = json.loads(osnorm.read_text(self.boot, bom=False, newline="preserve"))
+        boot["git"] = {"status": "declined"}
+        osnorm.write_text(self.boot, json.dumps(boot), newline="lf")
+        shutil.rmtree(self.ws / ".git")
+        rc, d = run(self.ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                    "--apply", "--json")
+        self.assertEqual(rc, 0, d)
+        self.assertEqual(d.get("workspace_status"), "active")
+        self.assertEqual(local_runtime(self.ws).get("mode"), "mcp")
+
+    def test_t17_pure_local_initialized_without_origin_activates(self):
+        """D7.1：git.status=initialized 的纯本地仓（无 origin）允许激活。"""
+        boot = json.loads(osnorm.read_text(self.boot, bom=False, newline="preserve"))
+        boot["git"] = {"status": "initialized", "remote": ""}
+        osnorm.write_text(self.boot, json.dumps(boot), newline="lf")
+        osnorm.run_text(["git", "-C", str(self.ws), "remote", "remove", "origin"],
+                        check=True, errors="replace")
+        rc, d = run(self.ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                    "--apply", "--json")
+        self.assertEqual(rc, 0, d)
+        self.assertEqual(d.get("workspace_status"), "active")
+
+    def test_t18_unconfigured_without_origin_still_fail_closed(self):
+        """非 git 激活只放开「已记录决策」：unconfigured 仍 fail-closed。"""
+        boot = json.loads(osnorm.read_text(self.boot, bom=False, newline="preserve"))
+        boot["git"] = {"status": "unconfigured"}
+        osnorm.write_text(self.boot, json.dumps(boot), newline="lf")
+        osnorm.run_text(["git", "-C", str(self.ws), "remote", "remove", "origin"],
+                        check=True, errors="replace")
+        rc, d = run(self.ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                    "--apply", "--json")
+        self.assertEqual(rc, 4, d)
+        self.assertEqual(d.get("error"), "repo-identity-unavailable")
+        saved = json.loads(osnorm.read_text(self.boot, bom=False, newline="preserve"))
+        self.assertEqual(saved.get("workspace_status"), "template")
+
+    def test_t19_canonical_template_lock_refuses_apply(self):
+        """维护者本地锁 workspace.role=canonical-template 必须硬拒绝。"""
+        osnorm.run_text(["git", "-C", str(self.ws), "config", "--local",
+                         "workspace.role", "canonical-template"], check=True,
+                        errors="replace")
+        rc, d = run(self.ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                    "--apply", "--json")
+        self.assertEqual(rc, 4, d)
+        self.assertEqual(d.get("error"), "E_CANONICAL_TEMPLATE_PROTECTED")
+        self.assertEqual([p.name for p in self.ws.glob(".venv-*")], [])
+
+    def _parent_sub_workspace(self, status: str) -> Path:
+        parent = Path(self.tmp.name) / "parent-repo"
+        parent.mkdir(exist_ok=True)
+        subprocess.run(["git", "init", "-q", str(parent)], check=True,
+                       capture_output=True)
+        ws = mkws(parent, "sub")
+        shutil.rmtree(ws / ".git")
+        boot = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        boot["git"] = {"status": status}
+        osnorm.write_text(ws / ".workspace" / "bootstrap.json",
+                          json.dumps(boot), newline="lf")
+        return ws
+
+    def test_t20_parent_repo_without_dotgit_initialized_rejected(self):
+        ws = self._parent_sub_workspace("initialized")
+        rc, d = run(ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                    "--apply", "--json")
+        self.assertEqual(rc, 4, d)
+        saved = json.loads(osnorm.read_text(self.boot if ws == self.ws else
+                                           ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        self.assertEqual(saved.get("workspace_status"), "template")
+
+    def test_t21_parent_repo_without_dotgit_declined_activates(self):
+        ws = self._parent_sub_workspace("declined")
+        rc, d = run(ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                    "--apply", "--json")
+        self.assertEqual(rc, 0, d)
+        self.assertEqual(d.get("workspace_status"), "active")
+
+    def test_t22_empty_dotgit_rejected_by_record_git(self):
+        ws = mkws(Path(self.tmp.name), "emptygit")
+        shutil.rmtree(ws / ".git")
+        (ws / ".git").mkdir()
+        proc = osnorm.run_text(
+            [sys.executable, "-B", str(ws / "scripts" / "workspace_preflight.py"),
+             "--workspace", str(ws), "--record-git", "initialized"],
+            cwd=str(ws), env={**os.environ, "PYTHONUTF8": "1"}, errors="replace")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertIn(data.get("error"), {"E_GIT_UNREADABLE",
+                                          "E_GIT_TOPLEVEL_MISMATCH"})
+
+    def test_t23_dangling_dotgit_initialized_rejected(self):
+        ws = mkws(Path(self.tmp.name), "danglinggit")
+        shutil.rmtree(ws / ".git")
+        (ws / ".git").symlink_to(ws / "missing-git-target")
+        boot = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        boot["git"] = {"status": "initialized"}
+        osnorm.write_text(ws / ".workspace" / "bootstrap.json",
+                          json.dumps(boot), newline="lf")
+        rc, d = run(ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                    "--apply", "--json")
+        self.assertEqual(rc, 4, d)
+        saved = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        self.assertEqual(saved.get("workspace_status"), "template")
+
+    def test_t26_git_section_invalid_shape_rejected_before_writes(self):
+        for bad in ([], "invalid", False):
+            ws = mkws(Path(self.tmp.name), "git-shape-" + type(bad).__name__)
+            boot = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                               bom=False, newline="preserve"))
+            boot["git"] = bad
+            osnorm.write_text(ws / ".workspace" / "bootstrap.json",
+                              json.dumps(boot), newline="lf")
+            rc, d = run(ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                        "--apply", "--json")
+            self.assertEqual(rc, 4, d)
+            saved = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                               bom=False, newline="preserve"))
+            self.assertEqual(saved.get("workspace_status"), "template")
+            self.assertFalse((ws / ".workspace" / ".local").exists())
+
+    def test_t27_mcp_identifiers_must_be_nonblank(self):
+        for server, tool in (("   ", "t"), ("s", "   "), ("\t", "t")):
+            ws = mkws(Path(self.tmp.name), "mcp-blank-" + str(abs(hash((server, tool)))))
+            rc, d = run(ws, "--mode", "mcp", "--mcp-server", server,
+                        "--mcp-tool", tool, "--apply", "--json")
+            self.assertEqual(rc, 2, d)
+            self.assertEqual(d.get("error"), "mcp-args-required")
+            saved = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                               bom=False, newline="preserve"))
+            self.assertEqual(saved.get("workspace_status"), "template")
+            self.assertFalse((ws / ".workspace" / ".local").exists())
+
+    def test_t24_own_git_derived_unconfigured_rejected(self):
+        ws = mkws(Path(self.tmp.name), "unconfigured-git")
+        boot = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        boot["git"] = {"status": "unconfigured"}
+        osnorm.write_text(ws / ".workspace" / "bootstrap.json",
+                          json.dumps(boot), newline="lf")
+        rc, d = run(ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                    "--apply", "--json")
+        self.assertEqual(rc, 4, d)
+        saved = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        self.assertEqual(saved.get("workspace_status"), "template")
+
+    def test_t25_own_git_derived_declined_rejected(self):
+        ws = mkws(Path(self.tmp.name), "declined-git")
+        boot = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        boot["git"] = {"status": "declined"}
+        osnorm.write_text(ws / ".workspace" / "bootstrap.json",
+                          json.dumps(boot), newline="lf")
+        rc, d = run(ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                    "--apply", "--json")
+        self.assertEqual(rc, 4, d)
+        saved = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        self.assertEqual(saved.get("workspace_status"), "template")
+
+    def _boot_with_git(self, ws: Path, git_value) -> None:
+        boot = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        if git_value is _MISSING:
+            boot.pop("git", None)
+        else:
+            boot["git"] = git_value
+        osnorm.write_text(ws / ".workspace" / "bootstrap.json",
+                          json.dumps(boot), newline="lf")
+
+    def test_v42_git_null_or_missing_rejected(self):
+        for git_value, name in ((None, "null"), (_MISSING, "missing")):
+            ws = mkws(Path(self.tmp.name), "git-" + name)
+            self._boot_with_git(ws, git_value)
+            rc, d = run(ws, "--mode", "mcp", "--mcp-server", "s",
+                        "--mcp-tool", "t", "--apply", "--json")
+            self.assertEqual(rc, 4, d)
+            saved = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                               bom=False, newline="preserve"))
+            self.assertEqual(saved.get("workspace_status"), "template")
+            self.assertFalse((ws / ".workspace" / ".local").exists())
+
+    def test_v42_empty_git_object_legacy_compat(self):
+        ws = mkws(Path(self.tmp.name), "git-empty")
+        self._boot_with_git(ws, {})
+        rc, d = run(ws, "--mode", "mcp", "--mcp-server", "s",
+                    "--mcp-tool", "t", "--apply", "--json")
+        self.assertEqual(rc, 0, d)
+        saved = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        self.assertEqual(saved.get("workspace_status"), "active")
+        pre = osnorm.run_text(
+            [sys.executable, "-B", str(ws / "scripts" / "workspace_preflight.py"),
+             "--workspace", str(ws), "--check-initialized", "--json"],
+            cwd=str(ws), env={**os.environ, "PYTHONUTF8": "1"}, errors="replace")
+        cert = json.loads(pre.stdout)
+        self.assertEqual(pre.returncode, 3, cert)
+        self.assertEqual(cert["missing"], ["git.decision"])
+
+    def test_v43_half_commit_blank_mcp_rejected(self):
+        ws = mkws(Path(self.tmp.name), "half-commit")
+        boot = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        env = {**os.environ, "WORKSPACE_CONTEXT_SEED": "pyenv-v43"}
+        wid = str(uuid.uuid4())
+        boot["workspace_id"] = wid
+        osnorm.write_text(ws / ".workspace" / "bootstrap.json",
+                          json.dumps(boot), newline="lf")
+        ident = ls.resolve_identity(env, ls.detect_platform_info())
+        res = ls.bind(ws, wid, ident, "mcp", None, "3.14.10", ephemeral=False,
+                      runtime={"mcp_server": "s", "mcp_tool": "t"})
+        self.assertEqual(res.get("status"), "BOUND")
+        rt = next((ws / ".workspace" / ".local").rglob("runtime.json"))
+        boot_before = (ws / ".workspace" / "bootstrap.json").read_bytes()
+        rt_before = rt.read_bytes()
+        for server, tool in (("   ", "t"), ("s", "\t")):
+            rc, d = run(ws, "--mode", "mcp", "--mcp-server", server,
+                        "--mcp-tool", tool, "--apply", "--json", env=env)
+            self.assertEqual(rc, 2, d)
+            self.assertEqual(d.get("error"), "mcp-args-required")
+            self.assertEqual((ws / ".workspace" / "bootstrap.json").read_bytes(),
+                             boot_before)
+            self.assertEqual(rt.read_bytes(), rt_before)
+        rc, d = run(ws, "--mode", "mcp", "--mcp-server", "s", "--mcp-tool", "t",
+                    "--apply", "--json", env=env)
+        self.assertEqual(rc, 0, d)
+        saved = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json",
+                                           bom=False, newline="preserve"))
+        self.assertEqual(saved.get("workspace_status"), "active")
+        self.assertEqual(rt.read_bytes(), rt_before)
 
     def test_t7_force_switches(self):
         rc0, d0 = run(self.ws, "--mode", "venv", "--apply")

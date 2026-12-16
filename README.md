@@ -59,7 +59,7 @@ WorkspaceTemplate 把这些约定固化为一组小而明确的文件。它可�
 | 单一政策源 | [`AGENT_RULES.md`](AGENT_RULES.md) 统一约束主 Agent 与子 Agent；客户端入口只负责定位它 |
 | 规则分层 | 模板层文件**锁定只读**（同步=整文件替换）；本地规则全部外置到 `<file>.custom.md`，**custom 优先**（§10） |
 | 完整性校验 | 条款带稳定 ID（`<!-- id:Rn -->`）+ 注册表双级校验；`--vs-template` 对模板克隆做**字节级比对 + git 信任锚**，堵死"改文件再重生成注册表"的自我作证漏洞 |
-| 生命周期 skills | 随模板分发到 `.workspace/skills/`：`template-update`（任意 ref 同步）、`workspace-repo-sync`（跨设备同步工作区仓库）、`workspace-init`（接管/首次落地）、`git-init`（建仓）、`delivery-closure`（交付闭环）、`release`（发版闭环）、`commit-gate`（提交前质量门）、`docs-retrieval-maintenance`（文档检索维护）、`legacy-workspace-upgrade`（旧版本工作区自举）、`workspace-skill-authoring`（把用户要的能力落成**工作区级** skill）。每个 skill 必须满足 8 维契约，`skill_audit.py` 机械检查 |
+| 生命周期 skills | 模板随附 12 项内部维护流程，覆盖初始化、同步、治理和交付。详情见 [技能维护文档](docs/skills.md) |
 | 首次初始化协议 | [`.workspace/bootstrap.json`](.workspace/bootstrap.json) 持久化 `workspace_id` / `workspace_status` 与 `git.status`（**可选**：initialized / declined）；运行时模式 `uv` / `local-venv` / `mcp`（默认 uv）在**本机状态** `.workspace/.local/v1/<context_id>/runtime.json`；**既有工作区一旦配置就不被模板演进改写** |
 | 业务无关 | [`WORKSPACE.md`](WORKSPACE.md) 初始为空，由用户的稳定需求定义目标、范围与验收 |
 | Skills 单路径接入 | 用户只提供根目录，Agent 自动发现入口、记录指纹并处理同名冲突 |
@@ -76,7 +76,7 @@ WorkspaceTemplate 把这些约定固化为一组小而明确的文件。它可�
 |---|---|---|
 | 子 Agent 授权模型 | 主 Agent 读完政策并常驻；**子 Agent 不重读全量政策**，写工作区须「目标精确命中委托 + 父证据仍有效」，自读不解锁 | R24 / R98 / R108 + `delegations.py` |
 | 机械守门补强 | 拒绝码前缀、委托审计、`gate-deny` 独立核验、审计十三型 | 插件版本见 `.hermes/plugins/workspace-gate/plugin.yaml` + `docs/hooks-catalog.md` §2.6 |
-| skills 契约化 | 8 个 skill 必须齐 8 维；`skill_audit.py` 缺节即失败；REGISTRY 由目录派生 | `docs/skills.md` §1 |
+| skills 契约化 | 12 个模板 skill 齐 8 维；`skill_audit.py` 缺节即失败；REGISTRY 由目录派生 | `docs/skills.md` §1 |
 | Python 三选一 | **uv 默认** / 手动 venv / MCP；已配置不被改写 | R2–R8 + `pyenv_init.py` |
 | 跨设备可核验 | 预检把"登记 vs 本机实际"逐项摊开（条目以 `--json` 为准）；模板按任意 ref 同步且带 `--prune` | `workspace_preflight.py` / `template_sync.py` |
 | docs 检索（可选） | 确定性索引，**省账单不省 token**，命中 10/10 | `docs/docs-retrieval.md` |
@@ -127,6 +127,8 @@ https://raw.githubusercontent.com/KinoluKaslana/WorkspaceTemplate/main/UPGRADE.m
    skill_audit.py --tools-snippet，并按输出把行补进 TOOLS.md（先 grep 再写）；
 5) 四条验收原样贴输出：verify_rules --vs-template、mark_rules check、
    skill_audit --strict、workspace_preflight；
+5.5) 如同步/认证报告 runtime_migration.pending，只贴待办与 dry-run 入口，等我另行放行；
+   不要执行 --migrate-init --apply；
 6) 再跑一次 dry-run 证明幂等（应为「将替换 0 个文件」）。
 
 硬约束：不许改本机运行时模式；不许动业务文件/notes 正文/WORKSPACE.md 业务内容；
@@ -275,19 +277,7 @@ dsh 侧覆盖：`write`/`edit`/`str_replace_editor` 受拦，`bash`/`pwsh` 走�
 
 ## 工作区生命周期 skills
 
-skill 随模板分发在 `.workspace/skills/`（workspace-skills 命名空间），登记于 `skills/REGISTRY.md` 与 `TOOLS.md`，全部满足 8 维契约（触发/前置/契约/边界/执行/失败回滚/验收/维护）：
-
-| Skill | 版本 | 触发 | 做什么 |
-|---|---|---|---|
-| [template-update](.workspace/skills/template-update/SKILL.md) | 3.2.1 | "同步模板/换成某个分支或标签"，或版本落后、`verify_rules` 报漂移 | 按 **任意 ref**（分支/标签/提交）同步模板层：dry-run → 备份（MANIFEST）→ 整文件替换 → custom 引用迁移 → `--vs-template` 验证；`--prune` 清理上游已删文件 |
-| [workspace-repo-sync](.workspace/skills/workspace-repo-sync/SKILL.md) | 1.1.2 | 换设备、别端改了 notes/TOOLS、怀疑工具失效 | 先 `workspace_preflight.py` 核验登记与实机 → 用户裁决方向/分叉/冲突 → 拉后重建索引与四验 |
-| [workspace-init](.workspace/skills/workspace-init/SKILL.md) | 1.3.0 | "初始化/接管这个工作区"，或无可信血缘、无条款标记 | 盘点 → 差异判定 → pre-v2.0 迁移（本地语义进 custom）→ Python（已配置则不动）→ git 决策 → 登记 → 验证 |
-| [git-init](.workspace/skills/git-init/SKILL.md) | 1.2.0 | "建 git 仓库"，或 `git.status=declined` 后改主意 | init → .gitignore → 登记 → 审查暂存清单 → 提交 → 核提交树；含撤销建仓 |
-| [delivery-closure](.workspace/skills/delivery-closure/SKILL.md) | 1.1.0 | 任务模式产物落盘、准备声明完成 | 产物清点（无仓用时间戳列举）→ 查 INDEX → note 三选一 → 索引回写 → 外部动作验证 → 三档口径声明 |
-| [commit-gate](.workspace/skills/commit-gate/SKILL.md) | 1.1.0 | 任何 `git commit` 之前、`release.py --apply` 之后、合并 main 之前 | 一条命令收敛全部质量门：`check_all.py --fix` → `--check` → `--full`（阶段表 1–17）；格式类回修，判据类必须人判 |
-| [legacy-workspace-upgrade](.workspace/skills/legacy-workspace-upgrade/SKILL.md) | 1.0.0 | 工作区模板版本旧、缺现行 skill / 无 `template_sync.py` | 从模板快照自举 → `--apply` → `--sync-registry` + TOOLS 补登 → 四条验收 |
-| [workspace-skill-authoring](.workspace/skills/workspace-skill-authoring/SKILL.md) | 1.0.0 | 用户明确要求新建/修改**工作区级** skill | 缺口证据 → 重叠检查 → kebab 命名 → 草稿 → 8 维契约 → 转正与三处登记 → 审批/试用 |
-| [docs-retrieval-maintenance](.workspace/skills/docs-retrieval-maintenance/SKILL.md) | 1.3.0 | docs 改动、索引 stale、命中率下降 | build/check → 命中报告 → 只在真实缺口下加别名（上限 8、留一验证）→ 五条验收 |
+模板包含 12 项内部维护 skill，涵盖初始化、同步、治理和交付，随模板分发至 .workspace/skills/。内部工具与触发条件见 [技能维护文档](docs/skills.md)。用户可调用的项目 skill 由[用户级登记表](skills/REGISTRY.md)提供。
 
 **边界**：工作区**自身** git 仓库的分支切换、迁移、历史改写不在任何 skill 内——由用户自行维护。
 
@@ -303,7 +293,7 @@ skill 随模板分发在 `.workspace/skills/`（workspace-skills 命名空间）
 | 业务轮廓 | [`WORKSPACE.md`](WORKSPACE.md) | 长期目标、范围、资产、约束与验收方式 |
 | 启动状态 | [`.workspace/bootstrap.json`](.workspace/bootstrap.json) | Python 模式（必须）、git 决策（可选）、模板血缘、skills 根、notes 策展 |
 | 环境事实 | [`TOOLS.md`](TOOLS.md) | 运行时、MCP、工具、版本、来源、哈希与副作用 |
-| Skills 路由 | [`skills/REGISTRY.md`](skills/REGISTRY.md) | 人工可读的命名空间、触发范围和入口路径 |
+| Skills 路由 | [`skills/REGISTRY.md`](skills/REGISTRY.md) | 用户级路由与触发范围。物理位置见同目录锁 |
 | 长期经验 | [`notes/INDEX.md`](notes/INDEX.md) | 经验证经验的导航、关键词与关联关系 |
 
 这种分层让"什么必须遵守"和"当前机器上有什么"保持独立：修改工具版本不会改写政策，新增业务也不需要复制一套客户端规则。
@@ -320,7 +310,15 @@ Agent 将自动完成：
 2. 优先读取根 `SKILL.md`、manifest、index 或 README；存在路由器时不先递归扫描整库。
 3. 必要时用 [`scripts/inspect_skills.py`](scripts/inspect_skills.py) 只读提取入口、最小 frontmatter、Git revision、工作树状态、清单指纹与重名。
 4. 使用 `<root>:<skill>` 命名空间消解冲突，不静默覆盖已有入口。
-5. 将路由写入 [`skills/REGISTRY.md`](skills/REGISTRY.md)，将来源、版本、信任和副作用事实写入 [`TOOLS.md`](TOOLS.md)。
+5. 使用 `scripts/skill_audit.py register` 写入所属层的 REGISTER 和 LOCK，来源与信任事实写入 [`TOOLS.md`](TOOLS.md)。
+
+| 类型 | 放置与登记 |
+|---|---|
+| 用户级 `workspace-user` | 用户可显式调用、服务项目的 skill，放在 `skills/` 或获准外部根，登记在 [根表](skills/REGISTRY.md) |
+| 模板内部 `template-auxiliary` | 模板提供的 12 项内部流程位于 `.workspace/skills/`，本地修改可能被模板同步覆盖 |
+| 工作区辅助 `workspace-auxiliary` | 工作区自有维护能力，位于 `.workspace/skills-local/` |
+
+每层 `REGISTRY.md` 提供路由，旁边的 `REGISTRY.lock.json` 记录位置和文件集合校验。
 6. 任务真正命中后，才完整读取最相关的 `SKILL.md`，再渐进读取必要引用。
 
 盘点不等于安装。外部 skills 默认是只读技术参考，其命令、Hook、局部 Agent 文件与授权声明不会自动成为 Workspace 政策。

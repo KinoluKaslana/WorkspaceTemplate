@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-16T01:40:01+00:00",
+  "skills": [
+    {
+      "name": "commit-gate",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/commit-gate",
+      "entry": ".workspace/skills/commit-gate/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:92ac01468ff4fa5c6a4a00e0181d05f6f84363326a19b310afd3f5db7d539194",
+      "valid": true,
+      "checked_at": "2026-12-15T02:51:52+00:00"
+    },
+    {
+      "name": "delivery-closure",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/delivery-closure",
+      "entry": ".workspace/skills/delivery-closure/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:030d274b390911e49278a34bb6d319f6590f2180bafc1e8e57cfd58786f67b7e",
+      "valid": true,
+      "checked_at": "2026-12-15T02:51:52+00:00"
+    },
+    {
+      "name": "docs-retrieval-maintenance",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/docs-retrieval-maintenance",
+      "entry": ".workspace/skills/docs-retrieval-maintenance/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:a25cd86714d5eaa2d4d5d56ee48f81acaeeb98cc758568d1259cfdc27aadd8dc",
+      "valid": true,
+      "checked_at": "2026-12-15T02:51:52+00:00"
+    },
+    {
+      "name": "gate-profile",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/gate-profile",
+      "entry": ".workspace/skills/gate-profile/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:fe8392f11f9e5333673e52559ae2e214d212db0de1e5c63c5d244e1db36b58ee",
+      "valid": true,
+      "checked_at": "2026-12-15T02:51:52+00:00"
+    },
+    {
+      "name": "git-init",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/git-init",
+      "entry": ".workspace/skills/git-init/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:56351ce6664f284c8fb5400986ae5adef5fe99e642cd64c5d6d9bf24b2a00d00",
+      "valid": true,
+      "checked_at": "2026-12-15T02:51:52+00:00"
+    },
+    {
+      "name": "legacy-workspace-upgrade",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/legacy-workspace-upgrade",
+      "entry": ".workspace/skills/legacy-workspace-upgrade/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:1bcb9f30c25df0ff7cc703496c0e52472c52286a70c1efae9663697fd7930114",
+      "valid": true,
+      "checked_at": "2026-12-15T02:51:52+00:00"
+    },
+    {
+      "name": "release",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/release",
+      "entry": ".workspace/skills/release/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:c5d31920724e93a734f11c1807754c1e9470a76dd5e86b10dd9a1874d96ce3df",
+      "valid": true,
+      "checked_at": "2026-12-15T02:51:52+00:00"
+    },
+    {
+      "name": "skill-registry",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/skill-registry",
+      "entry": ".workspace/skills/skill-registry/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:20edb705a0198934da35d263ccb155da7eb7d2f88be3d449c627740959fe5dcc",
+      "valid": true,
+      "checked_at": "2026-12-15T03:37:55+00:00"
+    },
+    {
+      "name": "template-update",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/template-update",
+      "entry": ".workspace/skills/template-update/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:0120da7cd5ac4aa548d297683b2dff90ac429a3213fa579c29ff3efc29bd74f1",
+      "valid": true,
+      "checked_at": "2026-12-16T01:40:01+00:00"
+    },
+    {
+      "name": "workspace-init",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/workspace-init",
+      "entry": ".workspace/skills/workspace-init/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:73985304cbb9e5dd188ad5829e63e66382749ac2a929619be78526ba54c794f6",
+      "valid": true,
+      "checked_at": "2026-12-15T02:51:52+00:00"
+    },
+    {
+      "name": "workspace-repo-sync",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/workspace-repo-sync",
+      "entry": ".workspace/skills/workspace-repo-sync/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:f8c46fb82c21d5233d20c13669357731c54f9a52b405e928e8dcf71d22ba1b28",
+      "valid": true,
+      "checked_at": "2026-12-15T02:51:53+00:00"
+    },
+    {
+      "name": "workspace-skill-authoring",
+      "type": "template-auxiliary",
+      "storage": "local",
+      "directory": ".workspace/skills/workspace-skill-authoring",
+      "entry": ".workspace/skills/workspace-skill-authoring/SKILL.md",
+      "source": null,
+      "revision": null,
+      "checksum": "sha256:cd7e7fba4739eb20663ab50c02ba6972df5b9eb128517d28902c26c62123ba3d",
+      "valid": true,
+      "checked_at": "2026-12-15T02:51:53+00:00"
+    }
+  ]
+}

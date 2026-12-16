@@ -11,3 +11,6 @@ __pycache__/
 Thumbs.db
 .workspace/.hook-state/
 .workspace/.local/
+
+# One-shot skill registry approvals
+REGISTRY.overrides.json

@@ -155,12 +155,49 @@ def dangling_custom(ws: Path, new_ids: set[str]) -> list[dict]:
     return out
 
 
-GENERATED = ("skills/REGISTRY.md", "notes/INDEX.md", "notes/_INVERTED.md",
+USER_SKILL_REGISTER = "skills/REGISTRY.md"
+USER_SKILL_LOCK = "skills/REGISTRY.lock.json"
+INSTANCE_SKILL_REGISTRIES = {
+    "workspace-user": (USER_SKILL_REGISTER, USER_SKILL_LOCK),
+    "workspace-auxiliary": (".workspace/skills-local/REGISTRY.md", ".workspace/skills-local/REGISTRY.lock.json"),
+}
+GENERATED = (USER_SKILL_REGISTER, "notes/INDEX.md", "notes/_INVERTED.md",
              "docs/.index.json", "docs/.aliases.json")
+SKILL_REGISTRY_SKELETONS = tuple(rel for pair in INSTANCE_SKILL_REGISTRIES.values() for rel in pair)
+
+
+def _has_instance_skill_data(ws: Path, kind: str, pair: tuple[str, str]) -> bool:
+    """Preserve both instance files when either side contains records."""
+    from skill_audit import read_lock
+
+    register = ws / pair[0]
+    try:
+        if read_lock(kind, create=True, workspace=ws):
+            return True
+        if not register.is_file():
+            return False
+        text = osnorm.read_text(register)
+        if re.search(rf"^\|[^\n]*\|\s*{re.escape(kind)}\s*\|", text, re.M):
+            return True
+        # A partially edited registry can still contain records worth recovering.
+        if re.search(r"^## 登记（0*[1-9]\d* 项）", text, re.M):
+            return True
+        _, header, body = text.partition("| 名称 | 描述 | 关键词 | 类型 | 状态 | 入口 |\n")
+        if header:
+            for line in body.splitlines():
+                line = line.strip()
+                if line and not line.startswith("|"):
+                    break
+                if line.startswith("|") and not re.fullmatch(r"\|(?:-+\|){6}", line):
+                    return True
+        return False
+    except (OSError, ValueError):
+        # Unreadable or damaged instance data needs recovery, so retain the pair.
+        return True
 
 
 def _registry_has_foreign_namespaces(path: Path) -> bool:
-    """REGISTRY 里是否登记了 workspace-skills 之外的命名空间（用户自有数据）。
+    """检查旧混合 REGISTRY 中 workspace-skills 之外的用户数据。
 
     `skill_audit.py --sync-registry` 只会重建 workspace-skills 那一节与它的计数，
     所以只要表里还有 `| \\`other-ns\\` |` 这样的行，删掉这个文件就再也重建不出来。
@@ -184,13 +221,25 @@ def _registry_has_foreign_namespaces(path: Path) -> bool:
     return False
 
 
-def _rollback(ws: Path, backup: Path, purge_generated: bool = False, *, output=None) -> int:
-    """按 MANIFEST 回滚：先放回 replaced，再删除 added，最后恢复 preserved。"""
+def _rollback(ws: Path, backup: Path, purge_generated: bool = False, *,
+              preserve_instance_registries: bool = True, output=None) -> int:
+    """按 MANIFEST 回滚：先放回 replaced，再删除 added，最后恢复 preserved。
+
+    手动回滚默认按当前实例状态保护登记数据与无效锁原字节；同步失败的自动回滚
+    传 preserve_instance_registries=False，仅按本次备份恢复同步前状态，避免把
+    同一次事务刚写出的登记行或空锁误判为实例既有数据。
+    """
     man = backup / "MANIFEST.txt"
     if not man.is_file():
         print(f"缺少 MANIFEST.txt：{man}", file=sys.stderr)
         return 2
     sec, buf = {}, []
+    protected = set()
+    if preserve_instance_registries:
+        for kind, pair in INSTANCE_SKILL_REGISTRIES.items():
+            if _has_instance_skill_data(ws, kind, pair):
+                protected.update(pair)
+    kept = set()
     for line in osnorm.read_text(man).splitlines():
         if line.startswith("[") and line.endswith("]"):
             if sec:
@@ -199,7 +248,11 @@ def _rollback(ws: Path, backup: Path, purge_generated: bool = False, *, output=N
             sec.setdefault(cur, [])
             buf = sec[cur]
         elif line.strip() and not line.startswith("#") and buf is not None:
-            buf.append(line.strip())
+            rel = line.strip()
+            if rel in protected:
+                kept.add(rel)
+            else:
+                buf.append(rel)
     restored = 0
     for rel in sec.get("replaced", []):
         src = backup / rel
@@ -231,7 +284,7 @@ def _rollback(ws: Path, backup: Path, purge_generated: bool = False, *, output=N
             dst = ws / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
-    purged, kept, snapshotted = [], [], []
+    purged, snapshotted = [], []
     if purge_generated:
         for rel in GENERATED:
             tgt = ws / rel
@@ -239,8 +292,10 @@ def _rollback(ws: Path, backup: Path, purge_generated: bool = False, *, output=N
                 continue
             # REGISTRY 里可能已有用户自己的命名空间（例如 skills/个人库、本地层）：
             # 那是任何脚本都重建不出来的内容，purge 不能静默删掉。
-            if rel == "skills/REGISTRY.md" and _registry_has_foreign_namespaces(tgt):
-                kept.append(rel)
+            if rel in protected or (rel == USER_SKILL_REGISTER
+                                    and ((ws / USER_SKILL_LOCK).is_file()
+                                         or _registry_has_foreign_namespaces(tgt))):
+                kept.add(rel)
                 continue
             dst = backup / "purged" / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -263,7 +318,7 @@ def _rollback(ws: Path, backup: Path, purge_generated: bool = False, *, output=N
     elif not purge_generated:
         print("提示：清除 MANIFEST 未记录的引导期生成文件可加 --purge-generated", file=output)
     if kept:
-        print("保留未清除（含工作区自有命名空间，删除会丢用户数据）:", ", ".join(kept),
+        print("保留未清除（工作区自有登记）:", ", ".join(sorted(kept)),
               file=output)
     return 0
 
@@ -325,6 +380,56 @@ def encoding_report(ws: Path) -> dict | None:
     }
 
 
+def _runtime_migration_report(ws: Path) -> dict:
+    """同步后的运行时迁移待办：只读识别，绝不调用 `--migrate-init` 的写路径。
+
+    `pending` 只表示共享旧字段或本机未绑定仍在，必须由用户确认后显式调用
+    `--migrate-init` 的 `--apply`；template_sync 不迁移、不删除旧字段，也不把
+    `python_mode_preserved=true` 解读成“已迁移”。
+    """
+    out = {
+        "pending": False,
+        "legacy_bootstrap_python": False,
+        "legacy_bootstrap_gate": False,
+        "certification_state": "unavailable",
+        "runtime_migration_pending": False,
+        "dry_run": "python3 scripts/workspace_preflight.py --migrate-init --json",
+        "auto_migrate": False,
+        "note": "status-only：同步不迁移；显式 --apply 须用户确认",
+    }
+    try:
+        boot = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json", bom=True))
+    except (OSError, ValueError):
+        boot = {}
+    out["legacy_bootstrap_python"] = isinstance(boot.get("python"), dict)
+    out["legacy_bootstrap_gate"] = "gate" in boot
+
+    preflight = ws / "scripts" / "workspace_preflight.py"
+    if preflight.is_file():
+        try:
+            proc = osnorm.run_text([sys.executable, "-B", str(preflight),
+                                    "--check-initialized", "--json"],
+                                   cwd=str(ws), errors="replace")
+        except OSError:
+            proc = None
+        if proc is not None:
+            try:
+                cert = json.loads(proc.stdout or "")
+            except ValueError:
+                cert = None
+            if isinstance(cert, dict) and cert.get("state") in (
+                    "initialized", "uninitialized", "error"):
+                out["certification_state"] = cert["state"]
+                out["runtime_migration_pending"] = any(
+                    isinstance(action, dict)
+                    and action.get("id") == "runtime_migration_pending"
+                    for action in (cert.get("next_actions") or []))
+    out["pending"] = bool(out["legacy_bootstrap_python"]
+                          or out["legacy_bootstrap_gate"]
+                          or out["runtime_migration_pending"])
+    return out
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workspace", required=True)
@@ -359,6 +464,23 @@ def main(argv: list[str]) -> int:
     if not boot_path.is_file():
         osnorm.emit_stdout(json.dumps({"error": "not-a-workspace", "workspace": str(ws)}, ensure_ascii=False) + "\n")
         return 1
+    if a.rollback or (a.apply and not a.list_refs):
+        from skill_audit import SkillRegistryLockError, skill_registry_lock
+
+        try:
+            with skill_registry_lock(ws):
+                return _sync(a, ws, boot_path)
+        except SkillRegistryLockError as exc:
+            if a.json:
+                osnorm.emit_stdout(json.dumps({"error": exc.code, "detail": str(exc)},
+                                              ensure_ascii=False) + "\n")
+            else:
+                print(exc, file=sys.stderr)
+            return 1
+    return _sync(a, ws, boot_path)
+
+
+def _sync(a: argparse.Namespace, ws: Path, boot_path: Path) -> int:
     if a.rollback:
         return _rollback(ws, Path(a.rollback).expanduser().resolve(), a.purge_generated)
 
@@ -432,6 +554,7 @@ def main(argv: list[str]) -> int:
         git(wt, "checkout", "--quiet", "--detach", commit)
     try:
         files = template_files(wt)
+        split_skills = ".workspace/skills/REGISTRY.lock.json" in files
         before = policy_version(ws / "AGENT_RULES.md")
         after = policy_version(wt / "AGENT_RULES.md")
         old_ids = clause_ids(ws / ".workspace" / "rule-clauses.json")
@@ -452,6 +575,12 @@ def main(argv: list[str]) -> int:
 
         prev_files = previous_template_files(tpl, (boot.get("template") or {}).get("last_synced_commit"))
         removed_upstream = sorted(set(prev_files) - set(files))
+        if split_skills:
+            # Seed newly introduced instance-owned files from the template once.
+            files.extend(rel for rel in SKILL_REGISTRY_SKELETONS
+                         if (wt / rel).is_file() and not (ws / rel).exists()
+                         and not (ws / rel).is_symlink()
+                         and osnorm.is_within(str((ws / rel).parent), str(ws)))
         changed, missing, skipped = [], [], []
         for rel in files:
             src, dst = wt / rel, ws / rel
@@ -480,6 +609,7 @@ def main(argv: list[str]) -> int:
                   "clauses_removed": sorted(old_ids - new_ids),
                   "custom_dangling": dangling_custom(ws, new_ids) if new_ids else [],
                   "apply": bool(a.apply)}
+        report["runtime_migration"] = _runtime_migration_report(ws)
 
         if not a.apply:
             if a.json:
@@ -495,6 +625,9 @@ def main(argv: list[str]) -> int:
                     print("条款删除:", ", ".join(report["clauses_removed"]))
                 if report["custom_dangling"]:
                     osnorm.emit_stdout("custom 悬空引用: " + json.dumps(report["custom_dangling"], ensure_ascii=False) + "\n")
+                if report["runtime_migration"]["pending"]:
+                    print("运行时迁移待办（status-only，不自动迁移）:",
+                          report["runtime_migration"]["dry_run"])
             return 0
 
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -505,7 +638,12 @@ def main(argv: list[str]) -> int:
         generated = []
         if "scripts/skill_audit.py" in files and (wt / "scripts/skill_audit.py").is_file():
             refresh.append(("scripts/skill_audit.py", "--sync-registry"))
-            generated.extend(("skills/REGISTRY.md", "TOOLS.md"))
+            if split_skills:
+                aux_register = ".workspace/skills-local/REGISTRY.md"
+                if aux_register not in files:
+                    generated.append(aux_register)
+            else:
+                generated.extend(("skills/REGISTRY.md", "TOOLS.md"))
         if ("scripts/docs_index.py" in files and (wt / "scripts/docs_index.py").is_file()
                 and (wt / "docs").is_dir()):
             refresh.append(("scripts/docs_index.py", "build"))
@@ -582,11 +720,23 @@ def main(argv: list[str]) -> int:
             if kind in ("commit", "tag"):             # 分支、标签或裸提交：记 requested ref
                 tpl_sec["last_synced_branch"] = wanted
             tpl_sec["last_synced_commit"] = commit
+            if split_skills:
+                roots = boot.setdefault("skills", {}).setdefault("registered_roots", [])
+                if "workspace-skills" not in roots:
+                    roots.append("workspace-skills")
             osnorm.write_text(boot_path, json.dumps(boot, ensure_ascii=False, indent=2) + "\n",
                               newline="lf")
             for script, option in refresh:
-                result = osnorm.run_text([sys.executable, "-B", str(ws / script), option],
-                                         cwd=ws, errors="replace")
+                cmd = [sys.executable, "-B", str(ws / script), option]
+                if split_skills and script == "scripts/skill_audit.py":
+                    # Use the installed engine under the parent's lock. Its CLI
+                    # would acquire the same lock again and block the refresh.
+                    cmd = [sys.executable, "-B", "-c",
+                           "import sys\n"
+                           "sys.path.insert(0, 'scripts')\n"
+                           "from skill_audit import sync_registry\n"
+                           "sys.exit(sync_registry(False))\n"]
+                result = osnorm.run_text(cmd, cwd=ws, errors="replace")
                 if result.returncode != 0:
                     raise RuntimeError(f"{script} {option} (rc={result.returncode}): "
                                        f"{(result.stderr or result.stdout).strip()}")
@@ -597,7 +747,8 @@ def main(argv: list[str]) -> int:
             copied = _apply_changes()
         except Exception as exc:  # noqa: BLE001 —— 写盘中途失败必须回到同步前
             print(f"同步失败：{exc}", file=sys.stderr)
-            rb = _rollback(ws, backup, output=sys.stderr if a.json else None)
+            # This backup predates the refresh, including any rows generated by this apply.
+            rb = _rollback(ws, backup, preserve_instance_registries=False, output=sys.stderr if a.json else None)
             report["auto_rollback"] = {"reason": f"exception: {exc}", "rollback_rc": rb}
             report["copied"] = []
             if a.json:
@@ -615,6 +766,7 @@ def main(argv: list[str]) -> int:
         gate_after = json.dumps(json.loads(osnorm.read_text(boot_path, bom=True)).get("gate"),
                                 sort_keys=True)
         report["gate_preserved"] = (gate_before == gate_after)
+        report["runtime_migration"] = _runtime_migration_report(ws)
         report.update({"backup": str(backup), "copied": copied,
                        "bootstrap": {"current_policy_version": after,
                                      "last_synced_ref": wanted,
@@ -637,7 +789,7 @@ def main(argv: list[str]) -> int:
                                      "--json", str(out_json)],
                                     cwd=ws, errors="replace")
             except Exception as exc:  # noqa: BLE001 —— 校验器本身起不来也算同步失败
-                rb = _rollback(ws, backup, output=sys.stderr if a.json else None)
+                rb = _rollback(ws, backup, preserve_instance_registries=False, output=sys.stderr if a.json else None)
                 report["auto_rollback"] = {"reason": f"verify-exception: {exc}", "rollback_rc": rb}
                 print(f"verify 无法运行：{exc}", file=sys.stderr)
                 if a.json:
@@ -656,7 +808,7 @@ def main(argv: list[str]) -> int:
             report["verify"] = {"clean": verify.get("clean"), "findings": verify.get("findings", [])[:10]}
             if not verify.get("clean") and not a.keep_on_fail:
                 # 校验不通过 = 这次同步没有产出可用的工作区：回到同步前，而不是留一套半对的状态
-                rb = _rollback(ws, backup, output=sys.stderr if a.json else None)
+                rb = _rollback(ws, backup, preserve_instance_registries=False, output=sys.stderr if a.json else None)
                 report["auto_rollback"] = {"reason": "verify-not-clean", "rollback_rc": rb}
                 if rb != 0:
                     print(f"verify 未通过且回滚失败（rc={rb}）：按 {backup}/MANIFEST.txt 手工恢复",
@@ -684,6 +836,9 @@ def main(argv: list[str]) -> int:
                 print("已刷新:", ", ".join(report["refreshed"]))
             if report["pruned"]:
                 print("已删除上游移除的文件:", ", ".join(report["pruned"]))
+            if report["runtime_migration"]["pending"]:
+                print("运行时迁移待办（status-only，不自动迁移）:",
+                      report["runtime_migration"]["dry_run"])
             if a.verify:
                 print("verify clean:", (verify or {}).get("clean"))
             if enc and enc["files"]:

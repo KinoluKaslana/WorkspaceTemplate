@@ -1,6 +1,6 @@
 <!-- gen:policy-facts:begin -->
 <!-- doc-fact:tools-md-heading -->
-# 工具（scripts/，25 个）
+# 工具（scripts/，26 个）
 <!-- gen:policy-facts:end -->
 
 > 实现说明，不构成政策。所有脚本只依赖标准库，要求 Python ≥ 3.10。**`--json` 语义各脚本不同**：`verify_rules.py` 的 `--json` 是**输出文件路径**，`skill_audit.py`/`workspace_preflight.py`/`docs_*.py`/`template_sync.py`/`pyenv_init.py` 的 `--json` 是「打印 JSON 到 stdout」，`check_all.py --json` 同样是「stdout 只放 JSON，人读进度走 stderr」，`mark_rules.py` 无此参数——以各条示例与 `--help` 为准。
@@ -18,16 +18,17 @@
 | `notes_index_check.py` | notes 索引与重建结果一致（防手改/过期） | `[--json]` | 0 / 1 |
 | `secret_scan.py` | 高置信度明文凭据扫描（只打印脱敏片段） | `[--root PATH] [--json]` | 0 / 1 |
 | `clause_lint.py` | 条款属性门：正文用词 ↔ `clauses.meta.json` 声明一致；附带条款引用门（E12/E13：仓内文档 `§<n> R<m>` 的条款须存在且章节号对得上） | `[--strict] [--report] [--json]` | 0 / 1 |
-| `skill_audit.py` | skills 契约节 / 双登记 / 计数与名称集合 / 引用路径 | `[--strict] [--sync-registry] [--tools-snippet] [--json]` | 0 / 1 |
-| ↳ `--sync-registry` 契约 | 写完**回读校验**（名称集合 + 入口节计数）；不一致或 I/O 失败 → exit 1 并输出 `registry_problems`。入口行按列结构解析（首列名必须与第三列路径自洽），字符宽度与发现器一致；目录名不符 lowercase-kebab 只在 `--strict` 提示 | 同上 | 0 / 1 |
+| `skill_audit.py` | 三层登记与锁、递归盘点、名称和路径对账、一次性放行 | `register`、`get`、`validate`、`allow`、`--strict`、`--json`、`--tools-snippet` | 0 / 1 |
+| ↳ 登记同步 | `--sync-registry` 重建模板内部和辅助层的路由表。显式 `--sync-external` 用核验后的外部清单更新用户级根表与锁 | `--sync-registry` 或 `--sync-external` | 0 / 1 / 4（拒绝清空辅助层表） |
 | `docs_index.py` | docs 确定性索引：`build` / `check` / `query` | `build`；`query <词> --json --top 2` | 0 / 1(stale) / 2(缺索引) / 3(stale 查询) |
 | `docs_hit_report.py` | 判据集命中报告（`tests/docs_probe.json`） | `--min 9 --top 2 --json` | 0 达标 / 1 未达标 / 2 stale |
 | `docs_alias_audit.py` | 别名审计：死指针/指纹漂移/来源合规/留一验证 | `[--strict] [--restore] [--json]` | 0 / 1 |
 | `template_sync.py` | 按 ref 同步模板层：dry-run / apply / prune / rollback；**写盘与校验都是事务性的**（失败自动回滚，`--keep-on-fail` 保留现场） | `--workspace . --ref alpha [--apply --prune --verify --json]`；`--rollback <备份目录>`；`--keep-on-fail` | 0 / 1 前置失败 / 2 校验失败（已回滚）/ 3 写盘或校验器异常（已回滚）/ 4 回滚失败（需按 MANIFEST 手工恢复） |
-| `workspace_preflight.py` | 跨设备预检：逐项「登记 vs 本机实际」（条目以 `--json` 的 `items` 为准）；`--layout-only` 只读诊断 venv 布局 | `[--workspace .] [--json] [--strict] [--harness …] [--layout-only]` | 0 无 mismatch / 1 有 mismatch / `--layout-only`：0 找到解释器 / 0 mcp（`layout=n/a`，不探测）/ 3 没有、未配置或缺 identifier |
+| `workspace_preflight.py` | 跨设备预检：逐项「登记 vs 本机实际」（条目以 `--json` 的 `items` 为准）；`--layout-only` 只读诊断 venv 布局；`--check-initialized` / `--require-initialized` 五项合取认证；`--record-git` 机械入口；`--migrate-init` 迁移引擎（默认 dry-run，显式 apply/rollback） | `[--workspace .] [--json] [--strict] [--harness …] [--layout-only] [--check-initialized\|--require-initialized] [--record-git initialized\|declined] [--migrate-init [--apply\|--rollback UTC]]` | 普通预检 0/1；认证 0 已初始化 / 3 未初始化 / 1 认证失败 / 2 用法；`--layout-only`：0 找到解释器 / 0 mcp（`layout=n/a`，不探测）/ 1 本机 runtime 损坏或 root-mismatch / 3 没有、未配置或缺 identifier；迁移 dry-run 0，apply 0/1/130，rollback 0/1/2 |
 | `pyenv_init.py` | Python 运行时初始化：uv / 手动 venv / MCP | `--mode uv\|venv\|mcp [--apply] [--json]` | 0 / 1 / 2 参数 / 3 需装 uv / 4 校验失败 / 5 已配置拒绝 |
 | `repo_identity.py` | 仓库身份三段纯函数流水线：编码规范化 → 路径格式转换 → 白名单判定 | `from repo_identity import normalize_encoding, convert_format, repair, classify` | 库：非法或不可证明输入返回 `None` |
 | `gate_status.py` | harness 接线自检：各客户端有没有**运行期** gate 证据 | `[--require cc,codex,hermes,dsh] [--ttl-minutes N] [--json]` | 0 有证据 / 1 `--require` 缺证据 |
+| `gate_profile.py` | gate-profile 自更新 helper：诊断脱敏 fixture、生成/校验本地 profile（extends 内置）、离线复现旧失败→新读证、调用 gate_status；只原子写工作区 `gate.clients/<id>.json`，stdout JSON 不含正文 | `diagnose/generate/validate/offline/gate-status --workspace . --fixture <json>` | 0 通过 / 1 失败或需产品任务包 |
 | `local_state.py` | 本机状态按 context 分片（库，无 CLI）：`read_state` / `read_status` / `bind` / `resolve_identity` / `detect_platform_info` | `import local_state` | 库：不变量失败抛 `ValueError`/`TypeError`；判读结果在返回字典的 `status`/`reason` |
 | `osnorm.py` | 路径交换格式与文本 I/O 的**唯一实现**（库，无 CLI）：`canonical_path` / `family` / `read_text` / `write_text` / `run_text` / `atomic_write_text` / `replace_retry` / `configure_stdio` / `BOM_POLICY` | `import osnorm` | 库：路径形式不可接受抛 `PathFormError`（`ValueError` 子类） |
 | `encoding_guard.py` | 文本编码机械统一：扫模板层 + 用户可编辑清单的 BOM / 纯 CRLF / 混合换行；`--fix` 备份后剥 BOM + 统一 LF（幂等） | `--check [--json]`；`--fix`；`[--root PATH]` | `--check`：0 干净 / 1 有发现；`--fix`：0 全部修好 / 1 有文件修复失败 |
@@ -52,10 +53,9 @@ python3 scripts/verify_rules.py --workspace . --vs-template ~/Github/WorkspaceTe
 ```bash
 python3 scripts/skill_audit.py                 # 逐 skill 列出 findings
 python3 scripts/skill_audit.py --strict        # 0 findings 才 exit 0
-python3 scripts/skill_audit.py --sync-registry # 按磁盘目录重写 REGISTRY 入口表（文件不存在时新建）
-# 写完会回读校验：exit 1 表示「重建后仍不自洽」，看 registry_problems 定位（多为入口行名/路径不一致）
+python3 scripts/skill_audit.py --sync-registry # 重建内部与辅助路由表
+python3 scripts/skill_audit.py --sync-external # 从已声明的清单更新外部登记与锁
 python3 scripts/skill_audit.py --tools-snippet # 打印未登记 skill 的 TOOLS.md 行（不写文件）
-python3 scripts/skill_audit.py --sync-registry # 按磁盘目录重写 REGISTRY 入口表与计数
 ```
 
 检查项：frontmatter（name/description/version）、name 与目录一致、触发语前缀与长度、semver、条款 ID 与路径引用、**8 维契约节**、REGISTRY/TOOLS 双登记、REGISTRY 名称集合与计数自洽。
@@ -128,6 +128,73 @@ python3 scripts/workspace_preflight.py  # R11：MCP 模式不得同时存在本�
 每项 `recorded / actual / status / action`；`mismatch` 阻塞，`warn` 记录后继续，`n/a` 跳过。
 **只报告、不改写记录**——记录是共享资产，改写由用户裁决后执行。
 
+## 5.1 初始化认证：`--check-initialized` / `--require-initialized`
+
+D7.1（R2）新增的早退模式：**只读、离线、幂等**——不建 `.local`、不补
+`workspace_id`、不改 `workspace_status`、不跑编码/skills/docs 扫描。默认人类可读；
+`--json` 输出固定契约。
+
+| 模式 | 作用 | 退出码 |
+|---|---|---|
+| `--check-initialized [--json]` | 五项合取认证；`state` ∈ `initialized\|uninitialized\|error` | 0 / 3 / 1 / 2 |
+| `--require-initialized [--json]` | CI 二值别名：仅 `initialized=true` 返 0 | 0 / 1 / 2 |
+| `--record-git initialized\|declined` | 机械写 `bootstrap.git`（含 `remote`/`initialized_at` 或 `decision_source`） | 0 / 1 / 2 |
+
+五项判据（`initialized` 是派生布尔，永不落盘）：`bootstrap`（文件合法 + `schema_version` 精确整数 1）、
+`workspace_status=active`、`python_runtime`（本机 BOUND 或受限物理 venv grandfather，解释器实跑
+`rc==0` 且 `>=3.10`）、`git`（决策与磁盘一致）、`readme`（仅 `git=initialized` 时必决）。
+`checks{}/missing[]/errors[]/warnings[]/next_actions[]` 之外，JSON 还带 `schema_version`、
+`workspace`、`state`、`initialized`、`exit_code`、`grandfathered`、`obligations_remaining`。
+`next_actions[]` 每项含 `id/for/ask_user/skill/command/reason`；`ask_user=false` 标记
+可按既有记录机械修复的项（venv 重建）或仅诊断项（旧运行时 / 旧 gate 待迁移，
+`status_only=true`、`command=""`），`ask_user=true` 标记需用户交互确认的项；基于该字段的默认行为路由由
+R3 政策定义。R2 未提供迁移 CLI；R4 已提供 `--migrate-init` 引擎、R5 已接升级入口
+（§5.2 / [`next-actions.md`](next-actions.md) §4）；认证对旧 MCP 仍只输出
+`runtime_migration_pending`（`status_only=true`、`command=""`），不生成可执行迁移命令。
+id 的单一注册表与扩展契约见 [`docs/next-actions.md`](next-actions.md)。
+
+13 类 fail-closed（一律 `state=error`、`initialized=false`、`next_actions=[]`）：bootstrap
+缺失/软链/不可读、UTF-8 或 JSON 损坏/顶层非对象、`schema_version` 缺失/布尔/非 1、
+`workspace_status` 非法、`workspace_id` 非法 UUID、本机身份不可解析、`.local` 为
+`CORRUPT`/`root-mismatch`（认证器不读 `bootstrap.python` 作为回退）、venv 相对路径越界、解释器
+`rc!=0`/`<3.10`、`mcp` 与 `.venv-*` 冲突或缺元数据、`git.status` 非法、`initialized` 缺
+`.git`/origin 仍指模板正主、普通 `declined` 残留 `.git`（`test-copy:sandbox_provision`
+的本地目录 origin + BOUND 例外）、readme 非法/缺 `decided_at`/`mode` 错配。
+
+`--record-git` 写 `initialized` 的条件是 `.git` 存在、`git rev-parse --show-toplevel`
+等于工作区根、origin 不是模板正主；`declined` 在普通工作区的条件是 `.git` 不存在。
+R2 未提供迁移 CLI；R4 已提供 `--migrate-init` 引擎（§5.2），R5 完成升级入口 / skills /
+TOOLS 收尾。旧 `bootstrap.python` / 旧 gate 的迁移入口在 `legacy-workspace-upgrade`；
+认证对旧 MCP 仍只输出 `runtime_migration_pending`（`status_only=true`、`command=""`），
+R5 不新增可执行迁移 action。
+
+## 5.2 迁移引擎与升级入口：`--migrate-init`（R4 引擎 / R5 收尾）
+
+R4 提供迁移引擎，R5 把入口写进 skills / TOOLS / UPGRADE；两者都**不执行真实实例迁移**，
+默认 dry-run 零写盘：
+
+```bash
+python3 scripts/workspace_preflight.py --workspace . --migrate-init --json
+python3 scripts/workspace_preflight.py --workspace . --migrate-init --apply --json
+python3 scripts/workspace_preflight.py --workspace . --migrate-init --rollback <UTC> --json
+```
+
+- dry-run 只输出 `pending`（旧 `bootstrap.python` / `bootstrap.gate` / §0.4 注记）；
+- `--apply` 显式执行，manifest schema 2 原子发布是提交点；提交前失败/取消补偿，
+  提交后保留完整可回滚清单（`.workspace/.local/migrations/<UTC>/`）；
+- `--rollback` 先校验 `bootstrap.json.pre` 的 `pre_sha256`、当前 `post_sha256`、
+  本机 runtime post 与 gate 前像，全部通过才写；冲突返回
+  `E_MIGRATE_ROLLBACK_CONFLICT` 并保留两侧现场；
+- 只操作显式目标；模板同步、默认启动、coach、`workspace-init` 都不自动调用。R5 只做
+  入口与文档收尾，不删除真实实例的 `bootstrap.python` / gate；
+- `template_sync.py --json` 的 `runtime_migration` 是同步后的只读待办：
+  `pending` / `legacy_bootstrap_python` / `legacy_bootstrap_gate` /
+  `certification_state` / `runtime_migration_pending`，并固定 `auto_migrate=false`；
+- `python_mode_preserved=true` 只证明同步前后共享 `bootstrap.python` 字节一致，
+  **不表示已迁移**；实迁需用户 dry-run 后逐次放行。
+
+真实实例的 R5a 顺序（样本 → 主工作区）见仓库根 [`UPGRADE.md`](../UPGRADE.md) §5.3。
+
 ## 5.5 Gate 接线：`gate_status.py`
 
 gate 结论按机器分片落在 `<ws>/.workspace/.hook-state/<scope>/gate.json`（`<scope>` 见 `docs/hooks-catalog.md`）；
@@ -142,7 +209,7 @@ python3 scripts/gate_status.py --require dsh,cc --json           # 缺证据 →
 
 政策 §15 把这条核验定为启动前必须项（与 Python 选择同性质），结论落本机状态 `.workspace/.hook-state/<scope>/gate.json`。判据只看运行期证据：`cc`/`codex` 来自 `.workspace/.hook-state/<scope>/gate.log` 的 `client=` 行；`hermes` 来自
 `$HERMES_HOME/logs/workspace-gate-plugin.log` 的 `workspace-gate active` 行（机器级，插件日志不绑工作区——这是已知边界）；
-`dsh` **必须同时**有 `.workspace/.dsh-gate.log` 中同一工作区的新鲜 `apply` 事件与有效的 `.hook-state/<scope>/dsh-<sid>.json` 账本。
+`dsh` **必须同时**有 `.workspace/.dsh-gate.log` 中同一工作区的 `apply` 事件（证明插件已加载）、新鲜的 `alive` 事件（证明插件仍在运行；旧插件无 `alive` 时以新鲜 `apply` 代替）与新鲜且有效的 `.hook-state/<scope>/dsh-<sid>.json` 账本。
 TTL 必须为正（0 直接拒绝）；时间戳在当前时刻之后超过 2 分钟不算证据（时钟回拨/伪造）。
 **文件在不在不算证据**——
 dsh 没有项目级自动发现，不带 `--patch` 启动就完全没有 gate；`hermes` 需要 `HERMES_ENABLE_PROJECT_PLUGINS=true`
@@ -196,6 +263,7 @@ python3 scripts/pyenv_init.py --mode mcp --mcp-server s --mcp-tool t --apply
 - uv 缺失 → exit 3 + 安装方式；**默认不联网安装**，仅当用户明确要求时才由用户执行安装（或用户自己加 `--allow-install` 跑官方脚本）；
 - 已配置的工作区 → exit 5 `already-configured`（保护既有选择；`--force` 才切换）；
 - 写**本机状态** `.workspace/.local/v1/<context_id>/runtime.json`（mode / venv 目录名 / 版本 / runtime 标识 / 能力声明），并翻转 `bootstrap.workspace_status=active`、写入 `workspace_id`、删掉旧的 `python` 节；输出一段 `TOOLS.md` 待粘贴行。
+- 激活判据：已登记 `git.status=declined`（无 `.git`）与纯本地 `git.status=initialized`（无 `origin`）可翻 `active`；`unconfigured`/无法证明脱离模板正主/`origin` 指向模板仍 fail-closed。本机 `git config --local workspace.role=canonical-template` 时硬拒绝（`E_CANONICAL_TEMPLATE_PROTECTED`，rc=4）。
 
 ## 6.5 路径归一与文本 I/O：`osnorm.py`
 

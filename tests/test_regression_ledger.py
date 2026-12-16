@@ -427,7 +427,9 @@ class PyenvActivationLedger(unittest.TestCase):
         ws = Path(tempfile.mkdtemp(prefix="ws-", dir=self.base))
         (ws / ".workspace").mkdir(parents=True)
         boot = {"schema_version": 1, "workspace_status": "template",
-                "python": {"mode": "unconfigured"}, "template": {"source_repo": self.source}}
+                "python": {"mode": "unconfigured"},
+                "git": {"status": "unconfigured"},
+                "template": {"source_repo": self.source}}
         boot_path = ws / ".workspace/bootstrap.json"
         osnorm.write_text(boot_path, json.dumps(boot, ensure_ascii=False, indent=2) + "\n", newline="lf")
         subprocess.run(["git", "init", "-q", str(ws)], check=True)

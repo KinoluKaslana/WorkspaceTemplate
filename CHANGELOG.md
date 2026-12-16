@@ -9,6 +9,13 @@
 
 3.8.6 epoch 合入：C11 发布锚分发（scripts/release_anchor.py + TEMPLATE_FILES）、D4 advisory 输出收敛（83 处/23 文件）、D6 R35-C1 台账回写+回归 pin、D8 delegations revoke 后旧 active 修复；含 CI 双红/UTC 跨日/delegations fallback 热修。
 
+### R5（D7.3b）升级入口与显式迁移（未实迁）
+
+- `template_sync.py` 新增只读 `runtime_migration` 报告（legacy python/gate、认证状态、`auto_migrate=false`）；模板同步不改旧字段，`python_mode_preserved` 只表示同步前后共享 `bootstrap.python` 一致，不是迁移完成。
+- `workspace-init` / `legacy-workspace-upgrade` / `template-update` 接入 `--migrate-init` 的 dry-run/apply/rollback 指引：默认 dry-run、显式 `--apply`、用户逐次确认，回滚材料在 `.local/migrations/<UTC>/`。
+- `next_actions` 的 `runtime_migration_pending` 保持 status-only；默认启动、coach、模板同步均无自动迁移路径。
+- R5a 样本→主工作区实迁计划见 `UPGRADE.md` §5.3；本轮只交付候选，不执行真实 apply。
+
 ## 3.8.6（2026-12-08）
 
 R1@3.8.5 合入：CI 双红修复（tag/CI 的 detached HEAD 不再加载 DEV_ONLY plan_*；dev epoch 首轮测试夹具改用 resolve_dev_round/iteration_relpath）；发布锚留痕。

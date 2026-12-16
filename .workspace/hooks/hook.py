@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import ntpath
 import os
 import re
 import shlex
@@ -16,6 +17,7 @@ from typing import Any
 import gate_core as core
 import wtarget
 import cc_transcript
+import clients
 import osnorm_loader as _osnorm_loader
 
 
@@ -67,6 +69,18 @@ def _context(text: str, event_name: str) -> None:
     }})
 
 
+def _init_coach_text(ws: str, sid: str) -> str | None:
+    """R2@3.8.7：feature flag 默认关；任何失败都不阻断 hook。"""
+    try:
+        import init_coach
+    except ImportError:
+        return None
+    try:
+        return init_coach.context_for(Path(ws), sid)
+    except Exception:                      # noqa: BLE001 - advisory，绝不阻断
+        return None
+
+
 def _emit_json(payload: dict) -> None:
     _osn().emit_stdout(json.dumps(payload, ensure_ascii=False) + "\n")
 
@@ -86,7 +100,7 @@ def _payload_ws_root(data: dict) -> str | None:
     if not isinstance(cwd, str) or not cwd.strip():
         return None
     try:
-        cwd = os.path.abspath(os.path.expanduser(cwd))
+        cwd = _event_cwd(cwd)
     except (OSError, ValueError):
         return None
     try:
@@ -142,6 +156,88 @@ def _client(data: dict) -> str:
     return "cc"
 
 
+def _device_namespace(value: str) -> bool:
+    """``\\\\?\\`` / ``\\\\.\\`` 设备命名空间前缀（DOS device / 扩展 UNC 路径）。
+
+    Track 1 不处理这类非普通用户读路径，一律 fail-closed。
+    """
+    return value.replace("/", "\\")[:4] in ("\\\\?\\", "\\\\.\\")
+
+
+def _unc_complete(drive: str) -> bool:
+    """UNC 卷必须 server + share：去掉前两个分隔符后至少两个非空段。"""
+    body = drive[2:].replace("\\", "/")
+    return len([part for part in body.split("/") if part]) >= 2
+
+
+def _cwd_fully_qualified(value: str, windows: bool | None = None) -> bool:
+    """原始 cwd 是否「完全限定」——不依赖进程当前目录/盘符。
+
+    POSIX：``os.path.isabs``。Windows：盘符 + 分隔符（``C:\\…`` / ``C:/…``）
+    或**完整**普通 UNC（``\\\\server\\share\\…`` / ``//server/share/…``，必须
+    server + share）；拒绝 ``\\foo``、``/foo``、``C:foo`` 等依赖当前盘符的
+    单斜杠形态、缺共享名的 ``\\server`` / ``//server/``，以及 ``\\\\?\\`` /
+    ``\\\\.\\`` 设备命名空间（``ntpath.splitdrive`` 判定；Python 3.10–3.12 的
+    ``os.path.isabs`` 对这类输入返回 True，不可用作守卫）。``windows=None``
+    按运行平台判定；纯函数，可注入平台做词法矩阵测试。
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        return os.path.isabs(value)
+    if _device_namespace(value):
+        return False  # v5：扩展/设备 UNC 一律拒绝
+    drive, tail = ntpath.splitdrive(value)
+    if not drive:
+        return False
+    if drive[:1] in ("\\", "/"):
+        return _unc_complete(drive)  # v4：UNC 必须 server + share
+    return bool(tail) and tail[0] in ("\\", "/")
+
+
+def _read_target_kind(value: str, windows: bool | None = None) -> str:
+    """Codex Bash 读目标三分类（不依赖 hook 进程目录/盘符）。
+
+    - ``qualified``：完全限定（POSIX 绝对；Windows 盘符+分隔符或完整普通 UNC）；
+    - ``relative``：普通相对（不以分隔符开头、无盘符前缀），按事件 cwd 拼接；
+    - ``unresolvable``：根相对（``\\x`` / ``/x``）、盘符相对（``C:x``）、
+      不完整 UNC、``\\\\?\\`` / ``\\\\.\\`` 设备命名空间——不得交给
+      ``_absolute`` 用进程目录/盘符解析。
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        return "qualified" if os.path.isabs(value) else "relative"
+    if _device_namespace(value):
+        return "unresolvable"  # v5：扩展/设备 UNC 一律拒绝
+    drive, tail = ntpath.splitdrive(value)
+    if drive:
+        if drive[:1] in ("\\", "/"):
+            return "qualified" if _unc_complete(drive) else "unresolvable"
+        return "qualified" if (bool(tail) and tail[0] in ("\\", "/")) \
+            else "unresolvable"
+    if value[:1] in ("\\", "/"):
+        return "unresolvable"
+    return "relative"
+
+
+def _codex_bash_read_supported(windows: bool | None = None) -> bool:
+    """Codex Bash 读证是否支持当前平台。
+
+    Track 1 v5b（§9.4 停止规则）：Windows 读证关闭——string/dict 同径在路径
+    解析前即无证据，Windows 路径细节移交 D13；POSIX 正常授证。
+    ``windows=None`` 按运行平台判定；纯函数可注入平台做测试。
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    return not windows
+
+
+def _event_cwd(cwd: str) -> str:
+    """Use the same lexical event cwd for live hooks and offline evidence."""
+    return os.path.abspath(os.path.expanduser(cwd))
+
+
 def _session(data: dict) -> tuple[str, str]:
     """返回 (作用域键, cwd)。作用域键 = session；子 agent 再拼 `.agent_id`。
 
@@ -152,8 +248,11 @@ def _session(data: dict) -> tuple[str, str]:
     cwd = data.get("cwd")
     if not isinstance(sid, str) or not sid or not isinstance(cwd, str) or not cwd:
         raise ValueError("missing session identity")
-    cwd = os.path.abspath(os.path.expanduser(cwd))
-    return core.scoped_id(sid, data.get("agent_id")), cwd
+    # Track 1 v2/v3：保留原始 cwd 是否「完全限定」的证据。abspath 会用 hook
+    # 进程目录/盘符把相对或盘符依赖的 cwd 补成绝对，Codex Bash 读证不得以该
+    # 合成目录为准（相对/盘符依赖读无可信执行目录 → 无读证）。
+    data["_cwd_was_abs"] = _cwd_fully_qualified(cwd)
+    return core.scoped_id(sid, data.get("agent_id")), _event_cwd(cwd)
 
 
 def _absolute(path: object, cwd: str) -> str:
@@ -507,8 +606,122 @@ def _dsh_text(value: object, depth: int = 0) -> str | None:
 
 
 
+def _profile_for(client: str) -> dict | None:
+    """Load the effective profile for this workspace (local extends built-in).
+
+    The workspace root is the hook's own workspace (``clients.WORKSPACE_ROOT``),
+    so no filesystem lookup happens before normalization.  ``None`` means the
+    effective profile is unusable (fail closed, no read evidence); an invalid
+    local profile never falls back to the built-in one.
+    """
+    try:
+        return clients.load_profile(client)
+    except clients.ProfileError:
+        return None
+
+
+def _read_transport(profile: dict, tool: object, response: object) -> str:
+    """Adapter transport choice: profile allow table + carrier type."""
+    return clients.select_transport(profile, tool, response)
+
+
+def _normalize_read(client: str, tool: object, inp: object,
+                    response: object, *, profile: dict | None = None) -> dict | None:
+    """Build the standard event and run the single generic normalizer.
+
+    ``None`` means the profile is unusable (fail closed, no read evidence).
+    """
+    if profile is None:
+        profile = _profile_for(client)
+        if profile is None:
+            return None
+    event = {"transport": _read_transport(profile, tool, response),
+             "tool": tool, "tool_input": inp, "response": response}
+    return clients.normalize_response(profile, event)
+
+
+def _posix_read_target(path: object, cwd: str) -> str | None:
+    """POSIX 读目标：realpath；相对路径必须 under realpath(cwd)。
+
+    Track 2 对 CC/dsh 的路径口径与 Codex Track 1 对齐（Windows 全部 unknown，
+    见 `_record_read` 顶部）。解析不出/逃逸 → ``None``（不授证）。
+    """
+    if not isinstance(path, str) or not path.strip():
+        return None
+    raw = os.path.expanduser(path.strip())
+    return _osn().resolve_path(cwd, raw)
+
+
+def _has_control_char(value: str) -> bool:
+    return _osn().has_control_chars(value)
+
+
+def _codex_workdir_matches(inp: dict, cwd: str) -> bool:
+    """An explicit execution directory must resolve to the event directory."""
+    if "workdir" not in inp:
+        return True
+    workdir = inp["workdir"]
+    if not isinstance(workdir, str) or not os.path.isabs(workdir):
+        return False
+    osnorm = _osn()
+    actual = osnorm.resolve_path(os.curdir, workdir, reject_control_chars=True)
+    return actual is not None and actual == osnorm.resolve_path(os.curdir, cwd, require_within=False)
+
+
+def _codex_read_info(profile: dict, tool: str, inp: dict, norm: dict | None,
+                     cwd: str, *, local_tool: bool) -> dict | None:
+    """Build the same content-anchor input for live and offline Codex reads."""
+    # R6b v4：事件 cwd 二次控制字符校验。workdir 守卫只覆盖显式 workdir；
+    # 不带 workdir 的事件（内置 Bash / 无 workdir 的本地工具）其 cwd 直接参与
+    # 路径解析，含 C0/DEL/C1 的 cwd 一律无读证（与 workdir 同口径，防安全别名）。
+    if not _codex_bash_read_supported() or norm is None or norm.get("body") is None:
+        return None
+    if _has_control_char(cwd):
+        return None
+    if norm["transport"] != "plain_text" and norm.get("ok") is not True:
+        return None
+    command = clients.tool_command(profile, tool, inp)
+    if isinstance(command, str):
+        command = _strip_shell_wrap(command)
+    words = _literal_shell_words(command) if isinstance(command, str) else None
+    if not words:
+        return None
+    info = {"read_ok": True, "tool_response": norm["body"]}
+    if len(words) == 2 and words[0] == "cat":
+        path = words[1]
+    elif len(words) == 4 and words[:2] == ["sed", "-n"]:
+        interval = re.fullmatch(r"([1-9][0-9]{0,8}),([1-9][0-9]{0,8})p", words[2])
+        if not interval:
+            return None
+        start, end = map(int, interval.groups())
+        if end < start:
+            return None
+        path = words[3]
+        info.update(offset=start, limit=end - start + 1, strict_interval=True)
+    else:
+        return None
+    if (not path or path != path.strip() or path.startswith(("-", "~"))
+            or _read_target_kind(path) == "unresolvable"):
+        return None
+    if local_tool and tool != "Bash" and not _codex_workdir_matches(inp, cwd):
+        return None
+    # Preserve symlink/.. resolution order and contain relative targets.
+    target = _osn().resolve_path(cwd, path, reject_control_chars=True)
+    if target is None:
+        return None
+    info["path"] = target
+    return info
+
+
 def _record_read(data: dict, client: str, cwd: str) -> None:
 
+    if os.name == "nt":
+        # Track 2 冻结：Windows 下所有 client 读证 unknown（D13 承接）。
+        return
+    if data.get("_cwd_was_abs") is False:
+        # 原始 cwd 非绝对（`_session` 已用 hook 进程目录补成绝对）时，相对路径
+        # 没有可信执行目录 → 无读证（CC/dsh 与 Codex Track 1 同口径）。
+        return
     if data.get("hook_event_name") != "PostToolUse" or _failed_response(data):
         return
     tool = data.get("tool_name")
@@ -524,11 +737,16 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
         off0 = inp.get("offset")
         if off0 is not None and (type(off0) is not int or off0 < 1):
             return
-        parsed = _dsh_read_body(data.get("tool_response"), off0)
+        norm = _normalize_read(client, tool, inp, data.get("tool_response"))
+        if norm is None or norm.get("body") is None:
+            return                       # 未声明/失败/截断 → 无读证（方向安全）
+        parsed = _dsh_read_body(norm["body"], off0)
         if parsed is None:
             return                       # 形态不符 → 不记账（方向安全）
         body, inferred_start, inferred_end = parsed
-        target = _absolute(path, cwd)
+        target = _posix_read_target(path, cwd)
+        if target is None:
+            return
         try:
             # bom=False：与原 `Path.read_text(encoding="utf-8")` 一致（不剥 BOM）；
             # newline 默认 "lf" 与 open() 的 universal newlines 等价。
@@ -575,7 +793,9 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
         return
     if client == "cc" and tool != "Read":
         return
-    if client == "codex" and tool != "Bash":
+    if client == "codex" and not _codex_bash_read_supported():
+        # Track 1 v5b（§9.4 停止规则）：Windows 上一律无读证（string/dict
+        # 同径，路径解析前即 return）；Windows 路径细节移交 D13。
         return
     inp = data.get("tool_input")
     if not isinstance(inp, dict):
@@ -588,8 +808,17 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
         file = response.get("file")
         if not isinstance(file, dict):
             return
-        path = _absolute(file.get("filePath"), cwd)
-        if path != _absolute(inp.get("file_path"), cwd):
+        norm = _normalize_read(client, tool, inp, response)
+        if norm is None or norm.get("body") is None:
+            return
+        # MF-1 绑定：正文只能来自 file.content，且 file 元数据容器必须参与
+        # 状态判定；根层候选永远不是正文源（cc.json 不声明）。
+        if norm.get("chosen_path") != "file.content":
+            return
+        if not any(item is file for item in (norm.get("containers") or ())):
+            return
+        path = _posix_read_target(file.get("filePath"), cwd)
+        if path is None or path != _posix_read_target(inp.get("file_path"), cwd):
             return
         start, count, total = (file.get(k) for k in ("startLine", "numLines", "totalLines"))
         if any(type(n) is not int or n < 1 for n in (start, count, total)):
@@ -608,46 +837,26 @@ def _record_read(data: dict, client: str, cwd: str) -> None:
             "offset": start,
             "limit": count,
             "total_lines": total,
-            "tool_response": file.get("content"),
+            "tool_response": norm["body"],
             "read_ok": True,
         }
+    elif client == "codex":
+        try:
+            local = clients.load_local_profile(client, clients.WORKSPACE_ROOT)
+            codex_profile = (clients.resolve_local_profile(local) if local is not None
+                             else clients.load_builtin_profile(client))
+        except clients.ProfileError:
+            return
+        if not isinstance(tool, str) or tool not in codex_profile["tools"]:
+            return
+        norm = _normalize_read(client, tool, inp, data.get("tool_response"),
+                               profile=codex_profile)
+        read_info = _codex_read_info(codex_profile, tool, inp, norm, cwd,
+                                     local_tool=local is not None and tool in local["tools"])
+        if read_info is None:
+            return
     else:
-        command = inp.get("command")
-        if isinstance(command, str):
-            command = _strip_shell_wrap(command)
-        words = _literal_shell_words(command) if isinstance(command, str) else None
-        if not words:
-            return
-        read_info = {"read_ok": True, "path": "", "tool_response": None}
-        if len(words) == 2 and words[0] == "cat":
-            path = words[1]
-        elif len(words) == 4 and words[:2] == ["sed", "-n"]:
-            interval = re.fullmatch(r"([1-9][0-9]{0,8}),([1-9][0-9]{0,8})p", words[2])
-            if not interval:
-                return
-            start, end = map(int, interval.groups())
-            if end < start:
-                return
-            path = words[3]
-            read_info.update(offset=start, limit=end - start + 1, strict_interval=True)
-        else:
-            return
-        if (not path or path != path.strip() or path.startswith(("-", "~"))
-                or any(ord(c) < 32 for c in path)):
-            return
-        response = data.get("tool_response")
-        if isinstance(response, str) and read_info.get("strict_interval"):
-            # Native Codex Bash PostToolUse exposes body only, NOT exit status.
-            # For this single-file, nonexpanding sed subset the exact requested
-            # bytes prove content delivery, not process exit=0. Core must check
-            # bounds, body and revision together; syntax alone grants nothing.
-            body = response
-        elif (isinstance(response, dict) and not _failed_response(response)
-              and type(response.get("exit_code")) is int and response["exit_code"] == 0):
-            body = response.get("stdout")
-        else:
-            return
-        read_info.update(path=_absolute(path, cwd), tool_response=body)
+        return
     ws = core.find_workspace(read_info["path"])
     if not ws:
         return
@@ -874,13 +1083,23 @@ def handle(event: str, data: dict) -> None:
             core.log(ws, f"session_start client={client} session={sid}")
         result = (core.evaluate_session_start(ws, client, sid, data.get("permission_mode"))
                   if ws else {"action": "none"})
-        if result.get("action") == "context":
-            _context(result["text"], "SessionStart")
+        texts = [result["text"]] if result.get("action") == "context" else []
+        # dsh 无 pre-prompt：coach 只走 tools/post-execute 的 init_coach 事件
+        coach = _init_coach_text(ws, sid) if (ws and client in ("cc", "codex")) else None
+        if coach:
+            texts.append(coach)
+        if texts:
+            _context("\n\n".join(texts), "SessionStart")
     elif event == "prompt_submit":
         ws = core.find_workspace(cwd)
         result = core.evaluate_prompt_submit(ws, client, sid) if ws else {"action": "none"}
-        if result.get("action") == "context":
-            _context(result["text"], "UserPromptSubmit")
+        texts = [result["text"]] if result.get("action") == "context" else []
+        # dsh 无 pre-prompt：coach 只走 tools/post-execute 的 init_coach 事件
+        coach = _init_coach_text(ws, sid) if (ws and client in ("cc", "codex")) else None
+        if coach:
+            texts.append(coach)
+        if texts:
+            _context("\n\n".join(texts), "UserPromptSubmit")
     elif event == "pre_write":
         targets = _write_targets(data, client, cwd)
         # cwd is only a hint; core discovers each target's own workspace.
@@ -911,6 +1130,14 @@ def handle(event: str, data: dict) -> None:
         if ws:
             core.worktree_audit(ws, client, sid, event)
         _emit_json({})
+    elif event == "init_coach":
+        # R2@3.8.7：dsh 唯一可注入点（post-execute）；feature flag 默认关，advisory。
+        ws = core.find_workspace(cwd)
+        text = _init_coach_text(ws, sid) if ws else None
+        if text:
+            _context(text, "PostToolUse")
+        else:
+            _emit_json({})
     elif event == "session_end":
         ws = core.find_workspace(cwd)
         if ws:

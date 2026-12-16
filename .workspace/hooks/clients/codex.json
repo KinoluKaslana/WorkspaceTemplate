@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "codex",
+  "description": "Codex CLI >=0.177 hook routes: native Bash is a plain-text string; the legacy dict carrier reads stdout with exit_code as its declared positive status.",
+  "tools": {
+    "Bash": {
+      "transport": ["plain_text", "structured"],
+      "input": {"command": ["command"]},
+      "response": {
+        "body": ["stdout"],
+        "success": ["exit_code"]
+      }
+    }
+  }
+}

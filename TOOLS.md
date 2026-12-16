@@ -141,18 +141,20 @@ MCP 模式下不用 shell `python` 伪装成 MCP 环境。MCP 若不能访问 Wo
 | 项 | 内容 |
 |---|---|
 | **命名空间** | `workspace-skills`（`.workspace/skills/`，无路由器，逐 skill 登记） |
-| **template-update** | 同步 WorkspaceTemplate 最新版到本工作区。入口 `.workspace/skills/template-update/SKILL.md`（v1.0.0）；配套只读判定脚本 `check_template.py`（SHA-256 见下）。触发：用户要求同步模板，或检测到 bootstrap `template.current_policy_version` 落后于模板仓库 |
-| **workspace-init** | 初始化/接管老版本模板工作区（九步：盘点→模板源→差异判定→pre-v2.0 迁移→venv→git 抹除与决策→登记→验证→报告）。入口 `.workspace/skills/workspace-init/SKILL.md`（v1.0.0）。触发：用户要求初始化，或检测到无 template 血缘/无条款标记/.git 指向模板库 |
+| **template-update** | 同步 WorkspaceTemplate 最新版到本工作区，并只读报告 `runtime_migration` 待办。入口 `.workspace/skills/template-update/SKILL.md`（v3.2.2）；配套只读判定脚本 `check_template.py`（SHA-256 见下）。触发：用户要求同步模板，或检测到 bootstrap `template.current_policy_version` 落后于模板仓库 |
+| **workspace-init** | 初始化/接管老版本模板工作区（九步：盘点→模板源→差异判定→pre-v2.0 迁移→venv→git 抹除与决策→登记→验证→报告）。入口 `.workspace/skills/workspace-init/SKILL.md`（v1.3.1）。旧 `bootstrap.python`/gate 只识别，迁移需用户放行走 `--migrate-init`（默认 dry-run），本 skill 不自动迁移。触发：用户要求初始化，或检测到无 template 血缘/无条款标记/.git 指向模板库 |
 | **git-init** | 为工作区创建 git 仓库并登记 bootstrap git 节（五步：决策→建仓→gitignore 核验→bootstrap 登记→验证）。入口 `.workspace/skills/git-init/SKILL.md`（v1.0.0）。触发："建 git 仓库"或 bootstrap git.status=declined 翻转 |
 | **delivery-closure** | 交付闭环六步（产物清点→note 判定→索引回写→外部动作与机械验证→完成声明格式）。入口 `.workspace/skills/delivery-closure/SKILL.md`（v1.0.0）。触发：任务模式产物落盘、准备声明完成 |
-| **legacy-workspace-upgrade** | 入口 `.workspace/skills/legacy-workspace-upgrade/SKILL.md`（v1.0.0）。旧版本工作区自举升级；触发见其 frontmatter description |
+| **legacy-workspace-upgrade** | 入口 `.workspace/skills/legacy-workspace-upgrade/SKILL.md`（v1.1.0）。旧版本工作区自举升级，含 R5 运行时迁移入口（默认 dry-run、显式 apply/rollback、用户放行）；触发见其 frontmatter description |
 | **docs-retrieval-maintenance** | 维护 `docs/` 检索链路（索引/别名表/命中报告）。入口 `.workspace/skills/docs-retrieval-maintenance/SKILL.md`（v1.1.0）。配套 `scripts/docs_index.py`（build/check/query）、`scripts/docs_hit_report.py`（判据集命中）、`scripts/docs_alias_audit.py`（死指针/指纹/来源合规/留一验证/`--restore`）、判据集 `tests/docs_probe.json`、缺口日志 `docs/.miss-log.jsonl`。触发：docs 改动、`check` 报 stale/unindexed、标题改名、命中低于阈值、用户报搜不到 |
 | **workspace-repo-sync** | 跨设备同步工作区自身仓库。入口 `.workspace/skills/workspace-repo-sync/SKILL.md`（v1.1.2）；机械入口 `python3 scripts/workspace_preflight.py [--json] [--strict]` 核验登记项（host/bootstrap_schema/根路径/python/gate/template_clone/skills/template_files/notes_index/docs_index/git/readme，条目以 `--json` 为准）。触发：换设备、另端改了 notes/TOOLS、疑似工具失效 |
-| **workspace-skill-authoring** | 把用户要的能力落成**工作区级（本地）skill**：缺口证据 → 重叠检查 → kebab 命名 → `_drafts/` 草稿 → 8 维契约 → 三处登记（REGISTRY 本地表 / TOOLS / bootstrap）→ 审批与试用。入口 `.workspace/skills/workspace-skill-authoring/SKILL.md`（v1.0.0）。触发：用户明确要求新建/修改本地 skill |
+| **workspace-skill-authoring** | 把用户要的能力落成**工作区级（本地）skill**：缺口证据 → 重叠检查 → kebab 命名 → `_drafts/` 草稿 → 8 维契约 → 辅助层登记与锁、TOOLS 及 bootstrap 根记录→ 审批与试用。入口 `.workspace/skills/workspace-skill-authoring/SKILL.md`（v1.0.0）。触发：用户明确要求新建/修改本地 skill |
 | **release** | 模板发版机械闭环（dev-only，不进 `TEMPLATE_FILES`）。开发账本与正式账本独立。用 `scripts/release.py --dev --round <n> [--epoch <X.Y.Z>] --dry-run` 核对轮次与版本，正式发版同步 dev 后用 `scripts/epoch_start.py --epoch <X.Y.Z> --apply` 登记新 epoch 头。 |
 | **commit-gate** | 提交前质量门：入口 `.workspace/skills/commit-gate/SKILL.md`（v1.1.0），机械入口 `scripts/check_all.py`（纯 stdlib，阶段表固定 1–17；`--fix` / `--check` / `--full` / `--json` / `--only`；只调度，不 commit/push、不改判据；全部阶段跑完后若有未推送提交且 dev 账本非空，打一行「尚未由用户放行」WARN，**不改退出码**）。强制顺序：`--fix` → `--check` → `--full`。触发：任何 `git commit` 之前、`release.py --apply` 之后、合并 main 之前 |
-| **skills 健康检查** | `python3 scripts/skill_audit.py [--strict]`：检查**模板层** `.workspace/skills/*` 与**本地层** `.workspace/skills-local/*` 的 frontmatter、触发语、semver、条款 ID 与路径引用、8 维契约、状态机（draft/approved/deprecated/removed）、审批证据（`approved_skill_sha256`）与 `REGISTRY.md`/`TOOLS.md` 双登记；维护节奏见 `skills/REGISTRY.md`「维护节奏」 |
-| **template-update（分支同步）** | v2.1.0 起支持指定模板分支：入口仍是 `.workspace/skills/template-update/SKILL.md`；机械入口 `scripts/template_sync.py --workspace . --branch <main|dev|alpha> [--apply --verify]`（dry-run 默认；用 `git worktree` 取目标提交快照，不动模板克隆工作树） |
+| **gate-profile** | 工作区自有 gate profile 自更新：入口 `.workspace/skills/gate-profile/SKILL.md`（v1.0.0），机械入口 `scripts/gate_profile.py`（`diagnose` / `generate` / `validate` / `offline` / `gate-status`；stdlib-only helper，仅原子写工作区 `gate.clients/<id>.json`，stdout JSON 不含正文）。本地 profile 用 `extends` 继承内置、`tools` 新增/整规则覆盖；Codex `exec`（顶层 content-block 数组→`serialized_envelope`）与 `exec_command`（`structured`）经同一 `normalize_response`。触发：`gate_status` 失败、写被拦但已完整读、`tool_response` 形态未识别；需要新解包器/核心改动时停止出产品任务包。不改 Template 核心/内置 profiles/`TEMPLATE_FILES` |
+| **skill-registry** | 三层登记与校验，入口 `.workspace/skills/skill-registry/SKILL.md`（v1.0.0）。机械入口 `scripts/skill_audit.py register/get/validate/allow`，显式登记更新表与锁，获取消费一次性放行。外部根只读 |
+| **skills 健康检查** | `scripts/skill_audit.py --strict` 核验三层 REGISTER/LOCK、目录、外部 manifest、此处的事实登记及审批。TOOLS 记录来源、revision、摘要和信任，路由由所属层 REGISTER 提供 |
+| **template-update（分支同步）** | v3.2.2 起同步报告 `runtime_migration`：入口仍是 `.workspace/skills/template-update/SKILL.md`；机械入口 `scripts/template_sync.py --workspace . --branch <main|dev|alpha> [--apply --verify]`（dry-run 默认；用 `git worktree` 取目标提交快照，不动模板克隆工作树；不自动迁移运行时） |
 | **check_template.py SHA-256** | `bbfa379269a3a3982a3d65997f9dac31f30b0cb939167e98cdc09959bfccd489` |
 | **来源与信任边界** | 模板内置（正主在 WorkspaceTemplate 仓库 `.workspace/skills/`，随模板版本化）；本地副本由同步流程自举刷新，分叉以模板为准 |
 | **副作用/数据外发** | 只读判定 + 本地文件合并与备份（`.workspace/backup-<date>/`）；不联网（模板克隆已存在时），临时克隆仅在用户指定时 |
@@ -204,6 +206,12 @@ MCP 模式下不用 shell `python` 伪装成 MCP 环境。MCP 若不能访问 Wo
 `scripts/dev_version.py --check` 核对当前/指定轮次（含 `--epoch`）政策头、计划、账本、变更日志与发布试算；`scripts/epoch_start.py` 在正式发版同步 dev 后写入新 epoch 头。
 `scripts/main_boundary.py --check` 按 dev-only 路径清单检查 main。两个检查均由 `check_all.py --check` 调度。
 这些工具使用 Python 标准库和本地 Git，检查只读，可选导出仅写指定位置。核验日期 2026-12-06。
+
+### 4.7 本地 gate profile（工作区自有）
+
+- 位置：工作区 `.workspace/gate.clients/<id>.json`，**不进 `TEMPLATE_FILES`**；`extends` 只能指向内置 profile（内置目录 `.workspace/hooks/clients/`），本地 `tools` 在继承结果上新增/整规则覆盖同名工具；非法/缺失 extends/重复成员/超 64 KiB → fail-closed（不回落内置）。
+- 记录口径：由父 Agent/唯一集成 Agent 在 `TOOLS.md` 登记（id、路径、extends、工具名、SHA-256、来源、核验日期），并写一条 note；只记类型/路径/摘要/不可逆指纹，不写 payload 正文、命令值或凭据。
+- 工具：`scripts/gate_profile.py`（`diagnose`/`generate`/`validate`/`offline`/`gate-status`）；skill `.workspace/skills/gate-profile/SKILL.md`。需要新解包器/核心能力时停止并产出产品任务包。
 
 ## 5. Notes 索引
 

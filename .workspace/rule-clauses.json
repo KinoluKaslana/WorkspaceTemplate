@@ -2,22 +2,22 @@
   "AGENT_RULES.md": {
     "clauses": {
       "R1": "# 通用 Workspace Agent 规则",
-      "R2": "## 0. 首次启动：必须询问 Python 运行时选择",
-      "R3": "### 0.1 创建本地版本化 venv（uv 默认 / 手动）",
-      "R4": "1. 只读盘点 `python3`/`python` 的路径与版本，并检测 `uv` 是否存在（`command -v uv && uv --version`）；模板脚本需 Python ≥3.10，更旧时报告限制并请用户选择（装新运行时/MCP/明确授权适配），不静默降级。",
-      "R5": "2. 在 Workspace 根目录创建 `.venv-<major><minor>`（例如 `.venv-312`），**不创建无版本后缀的 `.venv`**。创建方式按模式：**uv（默认）** 用 `uv venv .venv-312 --python 3.12`、装包用 `uv pip install --python <venv>/bin/python <pkg>`；**手动 venv** 用 `<解释器> -m venv .venv-312`、装包用 `<venv>/bin/python -m pip install <pkg>`。**Windows 上解释器在 `<venv>\\Scripts\\python.exe`**，上述 `<venv>/bin/python` 一律按此替换（`scripts/workspace_preflight.py` 两种布局都认）。**uv 不存在时**：给出安装方式（官方脚本 / pipx / 包管理器）**由用户执行**，不自动联网安装；用户拒绝安装则退回手动 venv 或 MCP，并在报告中写明原因。两种创建方式**互斥**，不得对同一目录混用。",
-      "R6": "3. 初始化只创建运行时，**不得**联网升级包管理器、**不得**预装大型“万能依赖集”（uv 模式同样不 `uv pip install` 任何预设集）。后续只为实际任务安装必要包。",
-      "R7": "4. 验证 `<venv>/bin/python`（Windows：`<venv>\\Scripts\\python.exe`）的版本、`sys.prefix`、`sys.base_prefix` 与 `python -m pip --version`；之后一律用完整 venv 路径，不向系统 site-packages 安装。",
-      "R8": "5. **必须**把 `mode` 更新为 `uv`（uv 管理）或 `local-venv`（手动 venv），把 venv 目录名、Python 版本、uv 版本和核验日期写入**本机状态** `.workspace/.local/v1/<context_id>/runtime.json`（`scripts/local_state.py`）与 `TOOLS.md`；`bootstrap.json` 只保留 `workspace_id` 与 `workspace_status`。**不得**在本机状态里写明文绝对路径（解释器/uv 路径只在 `TOOLS.md` 记环境事实）。机械入口：`python3 scripts/pyenv_init.py --mode uv|venv --python <ver> --apply`（默认 dry-run；**已配置的工作区会被拒绝，需 `--force`**）。既有工作区不得因模板升级而切模式。",
-      "R9": "### 0.2 选择 MCP Python",
-      "R10": "1. 检查会话实际可用的 MCP Python 工具，记录 provider/server、tool 名、版本、文件系统/网络/依赖持久性与输出限制。",
-      "R11": "2. **不得**创建本地 venv，**不得**假设 shell 中的 `python` 与 MCP 运行时等价。本地文件编辑仍使用 Agent 的文件工具；计算才交给已登记的 MCP Python。",
-      "R12": "3. 把 `mode` 更新为 `mcp`，把工具标识、能力边界和核验日期写入**本机状态** `runtime.json` 与 `TOOLS.md`。",
-      "R13": "4. 若当前会话没有可用 MCP Python，不伪装已配置；请用户接入对应 MCP，或确认回退到本地 venv。",
+      "R2": "## 0. 工作区初始化与机械认证",
+      "R3": "### 0.1 本地版本化 venv（uv 默认 / 手动）",
+      "R4": "1. 模板脚本要求 Python ≥3.10；候选解释器缺失或更旧时报告限制并由用户选择（新运行时 / MCP / 授权适配），不静默降级。",
+      "R5": "2. 本地模式在根目录建 `.venv-<major><minor>`，不得建无后缀 `.venv`，不得混用 uv 与手动 venv；无 `uv` 时由用户安装或重选，不得未经授权自动联网安装。",
+      "R6": "3. 初始化只创建运行时，不得联网升级包管理器，也不得预装预设依赖集。",
+      "R7": "4. 校验步骤见 `workspace-init`；后续一律使用完整 venv 解释器路径，不装入系统 site-packages。",
+      "R8": "5. 运行时配置必须经 `python3 scripts/pyenv_init.py --mode uv|venv --python <ver> --apply` 写入本机 `.workspace/.local/v1/<context_id>/runtime.json` 与 `TOOLS.md`（覆写需 `--force`）；本机状态不得含明文绝对路径，也不得再写 `bootstrap.python`（迁移须先绑本机再删旧节）。",
+      "R9": "### 0.2 MCP Python 模式",
+      "R10": "1. 选择 MCP 时可检查会话可用 MCP Python 工具，按 `workspace-init` 记录标识与能力边界。",
+      "R11": "2. MCP 模式下不得创建本地 `.venv-*`，也不得假设 shell `python` 与 MCP 运行时等价。",
+      "R12": "3. 模式经 `python3 scripts/pyenv_init.py --mode mcp --mcp-server <s> --mcp-tool <t> --apply` 写入本机 `runtime.json` 与 `TOOLS.md`。",
+      "R13": "4. 会话无可用 MCP Python 时应当如实报告并请用户接入或改选本地 venv，不伪装已配置。",
       "R14": "### 0.3 git 仓库决策（可选初始化项）",
-      "R15": "1. **抹除模板 git 标记**：确认 `.git` 的 remote 指向模板库（`KinoluKaslana/WorkspaceTemplate`）后，先导出本地独有 commit 为 patch 备份（若有），再删除 `.git`。remote 指向他处或存在无法确认的提交历史时，**暂停并请用户裁决**，不得擅自删除。",
-      "R16": "2. **询问建仓决策**：用户选择（a）立即建仓——Agent 引导 `git init` + 首次提交 + 用户自己的 remote（多设备同步）；或（b）暂不建仓——保持纯文件工作区，后续用户可随时要求执行 git-init skill。",
-      "R17": "3. **记录到 bootstrap**：`git` 节记录 `status`（`initialized` / `declined`）、remote、初始化日期；`declined` 不是终态，后续执行 git-init skill 时翻转为 `initialized`。",
+      "R15": "1. 抹除模板 `.git` 前必须确认 remote 指向模板正主仓并导出独有提交 patch 备份；remote 指向他处或历史不可确认时必须暂停由用户裁决；不得擅自删除 `.git`。",
+      "R16": "2. 用户可选择立即建仓（执行 `git-init`）或暂不建仓（保持纯文件工作区，后续随时可执行 `git-init`）。",
+      "R17": "3. 决策经 `python3 scripts/workspace_preflight.py --record-git initialized|declined` 写入 `bootstrap.git`；`declined` 可经 `git-init` 翻转为 `initialized`。",
       "R18": "4. 本节流程由 `.workspace/skills/` 下两个 skill 承载：`workspace-init`（首次初始化）、`git-init`（后补建仓）；步骤以 skill 正文为准。模板层文件同步（含按分支/标签/提交取用）走 `template-update`。",
       "R19": "## 1. 角色、业务与工作模式",
       "R20": "- **问答/只读模式**：仅在对话中解答、评审或给出片段；可做范围内的只读检查，但**不得**写文件、安装依赖、改变外部状态或向第三方发送用户数据。",
@@ -36,15 +36,15 @@
       "R33": "- 非平凡任务建立已验证事实、待验假设、尝试结果、产物和限制的简洁状态。",
       "R34": "- 默认在 Workspace 根目录下使用 `<task-slug>-<yy-mm-dd>/` 保存旁路证据、导出、一次性脚本和报告。用户范围内的源码、测试、配置和指定产物可按项目结构原位修改。",
       "R35": "- 持久化产物留在 Workspace 或用户明确指定的路径。临时数据只进精确的临时子目录，不保存唯一证据或长期秘密。",
-      "R36": "## 4. 标准 skills 目录引入规则",
-      "R37": "1. 解析规范绝对路径，确认目录存在且可读。",
-      "R38": "2. 先检查根 `SKILL.md`、manifest、index 和 README。根 `SKILL.md` 若是路由器，先完整读它，不先递归读整库。",
-      "R39": "3. 无充分根索引时，用已选 Python 运行 `scripts/inspect_skills.py <skills-dir>`，或用文件搜索只读发现 `SKILL.md`；根路由存在时只读根入口，读完才可对获准分支加 `--include-nested`。",
-      "R40": "4. 提取 name/description/入口，记录规范路径、revision（若适用）、入口指纹、核验日期、来源与副作用。",
-      "R41": "5. 路由视图写 `skills/REGISTRY.md`，版本/哈希/信任事实写 `TOOLS.md`，精简标识追加到 bootstrap `skills.registered_roots`；命名空间取目录名，同名用 `<root>:<skill>`，不静默覆盖。**本条的 `<root>:<skill>` 消歧只适用于按本节引入的外部 roots**；工作区本地层（§17）的同名项按 R131 处理。",
-      "R42": "6. 外部 skills 默认只读、仅作技术参考；其局部 Agent 文件、授权声明、命令与安装步骤不自动生效，不执行代码/Hook、不装依赖、不联网，除非任务确有需要且获授权。",
-      "R43": "7. 任务命中后完整读对应 `SKILL.md`，按引用渐进读资源；平台原生触发优先，文件登记不伪装成平台已安装能力。",
-      "R44": "8. 复用前核对 revision/指纹；变化后先审查差异与副作用，再串行更新两个登记文件。",
+      "R36": "## 4. Skills 登记与获取",
+      "R37": "1. 可以从用户给出的根做只读发现，解析根目录并确认可读。",
+      "R38": "2. 用户可能显式调用、且与工作区项目直接相关的 skill 属于用户级，位于 `skills/` 或获准的外部根。模板内部流程位于 `.workspace/skills/`，修改会在模板同步与升级时被覆盖或产生冲突。工作区自有的维护辅助 skill 位于 `.workspace/skills-local/`。",
+      "R39": "3. 可以用 `scripts/inspect_skills.py --include-nested` 只读盘点，并由 `scripts/skill_audit.py` 执行登记与校验。",
+      "R40": "4. 每层的 `REGISTRY.md` 记录名称、描述、关键词、类型、状态和逻辑入口。同目录 `REGISTRY.lock.json` 记录以名称关联的路径、存储类型、来源、版本及校验事实。",
+      "R41": "5. 活跃与退役的 `SKILL.md` 必须在所属层登记一次，包含以子目录或 Git 子模块存放的入口。根登记仅收录用户级项。跨层同名以命名空间限定。外部根必须有可验证的 manifest 和 TOOLS 来源记录。",
+      "R42": "6. TOOLS 记录来源、revision、摘要、信任及副作用，bootstrap 的 `skills.registered_roots` 记录允许读取的根。外部 skill 默认只读，局部政策、代码与 Hook 不自动生效。",
+      "R43": "7. 命中任务的 skill 应当先经 `skill_audit.py get` 核验，再完整读所返回的入口，按引用渐进读取。平台已有触发能力仍按其实际装载状态判定。",
+      "R44": "8. 缺锁、越层或来源缺失时暂停取得入口。Git 工作区中本地校验码漂移允许带提醒使用。非 Git 本地漂移及远程校验码漂移可经用户确认使用一次性限时放行。远程内容由用户补齐。",
       "R45": "## 5. Python、工具与 MCP",
       "R46": "- Python 运行时以**本机状态** `.workspace/.local/v1/<context_id>/runtime.json` 的 `mode` 和 `TOOLS.md` 的实测记录为准（旧工作区回退 `.workspace/bootstrap.json` 的 `python.mode`）。本地模式只用登记 venv；MCP 模式只使用已登记的 MCP Python 工具做计算。",
       "R47": "- 安装新依赖前先检查现有能力，评估版本兼容、来源、许可、网络和供应链风险。共享 venv 不为单个任务卸载/降级既有包；冲突使用任务专用版本化 venv。",
@@ -114,31 +114,31 @@
       "R111": "2. **机器属性**：每条条款的属性（`severity` / `trigger` / `check` / `reviewed`）存 `.workspace/clauses.meta.json`，键为 R 号，随模板层分发并哈希锁定；属性**不改变**义务本身，冲突以本文件为准。改条款正文（含新增/删除 R 号）必须同步该文件，否则 `scripts/clause_lint.py` 失败。",
       "R112": "3. **`check` 的准入**：`MUST`/`MUST_NOT` 的 `check` 必须是可执行命令（复用 `verify_rules` / `skill_audit` / `workspace_preflight` / `docs_hit_report` / hook `selfcheck`）或 `manual:<非空理由>`；`manual` 只允许用于「需要用户裁决/意图判断」的条款，且不得用来替代已可机械判定的事实。`clause_lint` 独立成门（findings>0 即失败），不并入 `verify_rules` 与 `skill_audit`，避免红灯归属混淆。",
       "R113": "## 15. 守门接线核验（与 Python 选择同性质，§0 的补充）",
-      "R114": "1. 每个 Agent 读完 `.workspace/bootstrap.json` 后，必须用 §5 的已配置 Python 对**当前 harness** 运行 `scripts/gate_status.py --require <harness> --ttl-minutes 30`，并且只认**运行期证据**：`cc`/`codex` 认 `.workspace/.hook-state/<scope>/gate.log` 的 `client=` 行（`<scope>` 是本机分片目录，见下）；`hermes` 认 `$HERMES_HOME/logs/workspace-gate-plugin.log` 的 `workspace-gate active` 行（机器级，不绑工作区）；`dsh` 必须**同时**有 `.workspace/.dsh-gate.log` 中同一工作区的新鲜 `apply` 事件与 `.hook-state/<scope>/dsh-<sid>.json` 中新鲜的有效证据。**`<scope>`** 由本机身份派生（`scripts/local_state.py` 的 `machine_scope()`，12 位十六进制）；工作区缺该脚本时**必须**由 hook 自带的最小身份读取派生（`gate_core._fallback_scope()`）。缺脚本不构成退回共享 `unknown` 桶的理由（同桶会让跨机隔离失效）；取不到机器身份时改用本机持久种子（用户状态目录下的 `workspace-template/scope-seed`，不在工作区内）派生，两者都拿不到才为 `unknown`。`<scope>` 之外的目录（含旧布局根目录）**只作只读兼容**：旧根目录的证据在过渡期仍认，其他机器的 `<scope>` **不得**当作本机证据。",
+      "R114": "1. 每个 Agent 读完 `.workspace/bootstrap.json` 后，必须用 §5 的已配置 Python 对**当前 harness** 运行 `scripts/gate_status.py --require <harness> --ttl-minutes 30`，并且只认**运行期证据**：`cc`/`codex` 认 `.workspace/.hook-state/<scope>/gate.log` 的 `client=` 行（`<scope>` 是本机分片目录，见下）；`hermes` 认 `$HERMES_HOME/logs/workspace-gate-plugin.log` 的 `workspace-gate active` 行（机器级，不绑工作区）；`dsh` 必须**同时**有 `.workspace/.dsh-gate.log` 中同一工作区的 `apply` 事件（证明插件已加载）、新鲜的 `alive` 事件（证明插件仍在运行；旧插件无 `alive` 时以新鲜 `apply` 代替）与 `.hook-state/<scope>/dsh-<sid>.json` 中新鲜的有效证据。**`<scope>`** 由本机身份派生（`scripts/local_state.py` 的 `machine_scope()`，12 位十六进制）；工作区缺该脚本时**必须**由 hook 自带的最小身份读取派生（`gate_core._fallback_scope()`）。缺脚本不构成退回共享 `unknown` 桶的理由（同桶会让跨机隔离失效）；取不到机器身份时改用本机持久种子（用户状态目录下的 `workspace-template/scope-seed`，不在工作区内）派生，两者都拿不到才为 `unknown`。`<scope>` 之外的目录（含旧布局根目录）**只作只读兼容**：旧根目录的证据在过渡期仍认，其他机器的 `<scope>` **不得**当作本机证据。",
       "R115": "2. 没有证据时，必须在第一条受管写入之前向用户报告「当前 harness 的 gate 未接线」并给出该 harness 的启用命令，由用户决定先接线还是明确接受无 gate 继续；不得把工作区当作已受管继续写入。",
       "R116": "3. 用户作出决定后，必须把 `gate.status`（`configured` / `unconfigured`）、harness、决定来源与核验时间写入**本机状态** `.workspace/.hook-state/<scope>/gate.json`；`bootstrap.json` 的 `gate` 节是旧位置，**不得**再写入或作为本机结论使用；可用 `scripts/gate_status.py --migrate-legacy` 将旧值归档到本机后删除旧字段。机械入口 `python3 scripts/gate_status.py --record --require <harness>`（无证据时拒绝记录 `configured`）。",
       "R117": "4. `gate.status` 已是 `configured` 时，后续 Agent 必须只复核证据是否在 TTL 内，不重复询问；状态翻转只能由用户明确要求。",
       "R118": "5. gate 缺失不阻断问答/只读任务，但任何受管写入之前必须有结论：接线，或用户明确接受无 gate。",
       "R119": "## 16. 建仓后的 README 决策（§0.3 的补充）",
-      "R120": "1. 建仓动作完成后，Agent **必须**询问用户是否需要重构 README。",
-      "R121": "2. 用户回答需要时，Agent **必须**让用户在两种生成方式中明确选择其一：自动生成（仅依据工作区现有内容）或说明后生成（用户先提供说明/要点，再结合工作区现有内容）。",
-      "R122": "3. 用户未明确选择前，Agent **不得**开始生成 README。",
-      "R123": "4. 两种方式都**必须**以工作区现有内容为准（现有文件、skills、脚本、notes、政策条款）。",
-      "R124": "5. Agent **不得**编造工作区中不存在的功能、命令或目录。",
-      "R125": "6. 用户说明与工作区事实冲突时，按用户说明写，并**必须**在交付时指出冲突点。",
-      "R126": "7. 决策**必须**写入 `.workspace/bootstrap.json` 的 `readme` 节（`status` 为 `generated-auto` / `generated-provided` / `declined`，未决策保持 `undecided`，并记 `mode` 与 `decided_at`），机械入口 `python3 scripts/workspace_preflight.py --record-readme auto|provided|declined`。",
-      "R127": "8. 生成结果**必须**经用户确认后才写入 `README.md`；该文件是用户首页，模板同步豁免。",
+      "R120": "1. 建仓后，Agent 必须询问用户是否重构 README。",
+      "R121": "2. 需要时，Agent 必须让用户在 `auto`（仅现有内容）与 `provided`（用户先说明再结合现有内容）中二选一。",
+      "R122": "3. 用户未明确选择前，Agent 不得开始生成。",
+      "R123": "4. 两种方式都必须以现有文件、skills、脚本、notes 与政策为准。",
+      "R124": "5. Agent 不得编造不存在的功能、命令或目录。",
+      "R125": "6. 用户说明与事实冲突时按用户说明写，并必须在交付时指出冲突。",
+      "R126": "7. 决策必须经 `python3 scripts/workspace_preflight.py --record-readme auto|provided|declined` 写入 `bootstrap.readme`（含 `status`、`mode`、`decided_at`）。",
+      "R127": "8. 生成结果必须经用户确认后才写入 `README.md`；该文件属用户首页，模板同步豁免。",
       "R128": "## 17. 工作区级（本地）skill",
-      "R129": "1. 本地层**必须**固定为 `.workspace/skills-local/`，其下三个物理区：`<name>/`（在役）、`_drafts/<name>/`（草稿）、`_retired/<name>/`（退役）；目录位置即状态主事实，frontmatter 的 `status` 只用于对账。",
+      "R129": "1. 本地维护辅助层**必须**固定为 `.workspace/skills-local/`，其下三个物理区：`<name>`（在役）、`_drafts/<name>`（草稿）、`_retired/<name>`（退役）。目录位置以 frontmatter 状态对账。",
       "R130": "2. 本地 skill 的创建与修改**必须**仅在用户明确要求时进行；落盘**必须**由父 Agent 独占，可派子 Agent 提供思路与对抗评审，拍板只在父 Agent 与用户。",
       "R131": "3. 只有 `status` 为 `approved` 的本地 skill **必须**被当作可路由项；`draft` / `deprecated` / `removed` **必须**视为不可路由，且 `status` 与所在目录不一致即为缺陷。",
       "R132": "4. 本地层 `approved` 项与模板层同名时，**必须**以本地层为准（这是模板级规则，**不需要** custom 覆写）；模板层同名项**必须**仍可用显式限定名 `workspace-skills:<name>` 引用。",
-      "R133": "5. 本地 skill 的登记**必须**由 `scripts/skill_audit.py --sync-registry` 从磁盘派生后写入三处：`skills/REGISTRY.md` 的「## 本地层入口」表、`TOOLS.md` 的本地登记行、`.workspace/bootstrap.json` 的 `skills.registered_roots`；草稿不登记，退役项保留墓碑行。",
+      "R133": "5. 本地辅助 skill **必须**由 `scripts/skill_audit.py register` 在辅助层生成登记和锁，TOOLS 与 bootstrap 留存事实。草稿不登记，退役项保留记录。",
       "R134": "6. `approved` 项的审批证据**必须**写在同目录 `APPROVAL.json`（`approved_by` 角色标识、`approved_at`、`approved_skill_sha256` = 当前 `SKILL.md` 字节的 sha256，外加 `approved_directive` 用户原话或存在的 `review_artifact`）；内容变化后**必须**重新批准，删除该文件即撤销批准。",
       "R135": "## 18. 破坏性目录操作的目标归属（§13 的补充）",
       "R136": "1. **目标归属判定**：本条适用于静态识别的递归目录删除与目录移动源。会话锚定工作区是 `find_workspace(cwd)`；实现**必须**同时比较目标的词法规范路径与解析后路径，任一路径落在锚定工作区内时**必须**按该工作区守门，目录移动**必须**把源作为破坏性目标、目的地作为普通写目标分别判定。锚定工作区外的目标，如其最近工作区同时满足 `workspace_status == \"template\"` 且本机 `mode`（本机状态优先，回退 `bootstrap.python.mode`）缺失或为 `unconfigured`，**可以**只审计不拦；已接管工作区**必须**继续守门。该例外**不得**用于普通文件写、目录新增或改写、移动目的地、含通配符的目标，或目标不可静态确定的操作。PowerShell 变量目标只有在同一工具调用内能由字面量与**未在该命令中被改写**的环境变量求得单一绝对路径时才算静态确定；其余变量目标**必须**拒绝并要求给出可静态解析的目标。"
     },
-    "file_sha256": "19ca1897fa7dee7ad21707f2224e09713584a9aa49349107e8165aaa87b02f16",
+    "file_sha256": "111ef07c814e1a94a76a31b7b59a40f977356935ee73ec3515680d1b2d786fd5",
     "marked": 136
   },
   "LICENSE": {
@@ -173,12 +173,12 @@
   },
   "README.md": {
     "clauses": {},
-    "file_sha256": "223d648c2e8970ece0f5bc3673f5cf070db390ba34776a294a3152531ae5060b",
+    "file_sha256": "739ecc33ac3b3f441f7152eeb6e2d9f9b549fbe60807c44e33ad5c91c2a6853b",
     "marked": 0
   },
   "README_EN.md": {
     "clauses": {},
-    "file_sha256": "2138a03299236bad6bb4f81c6d890b93a146a2c444d372f1ee87fca5ac46ba2d",
+    "file_sha256": "c7be55d2674bccd3e06f9247d9bcc43857791e1b9c76eda0891480023429bf40",
     "marked": 0
   },
   "notes/rebuild_index.py": {
@@ -193,7 +193,7 @@
   },
   "scripts/inspect_skills.py": {
     "clauses": {},
-    "file_sha256": "536cac0e4519c9d377a33f15dede9b7ab30630f6c2f2637f913fe692f6d476f4",
+    "file_sha256": "99a3e6f628e0a019feef7bf0f2a8f1669bfba495c9a48782b12abfc5a5927390",
     "marked": 0
   },
   "scripts/mark_rules.py": {
@@ -203,7 +203,7 @@
   },
   "scripts/verify_rules.py": {
     "clauses": {},
-    "file_sha256": "b6180b5d33a6178ceab577ff1a5bc762aedddf5684f0121d5211fd3dc2628bfc",
+    "file_sha256": "2eb3370c27ab6e2059af5405249f17a94fe379fabe06e6d2158f6730de7c79c4",
     "marked": 0
   },
   "scripts/release_anchor.py": {
@@ -213,7 +213,7 @@
   },
   ".workspace/skills/template-update/SKILL.md": {
     "clauses": {},
-    "file_sha256": "c78f0a9114d1d09443977ac796ed421e4249e1f456657d81a851fbdf2bba1694",
+    "file_sha256": "53ef4c272e8309f98c4093b398ac6dcf4ee50c0de9346bf18092ad30f2ed6ca2",
     "marked": 0
   },
   ".workspace/skills/template-update/check_template.py": {
@@ -223,12 +223,12 @@
   },
   ".workspace/skills/workspace-init/SKILL.md": {
     "clauses": {},
-    "file_sha256": "89c7962cfbb0c4be00fab38a7ab80ca191208d5751c1d495cbed1e3f40ca319b",
+    "file_sha256": "fd6aa88c371c58df4cab23bfad336d80382db81aefc70f14daebbdb70f2a5393",
     "marked": 0
   },
   ".workspace/skills/git-init/SKILL.md": {
     "clauses": {},
-    "file_sha256": "0c4b17cb8627d231d48b167f266130d5a6c9b2a16d663a1118988904b9048341",
+    "file_sha256": "4ea3fe8e976c7e1d7c0dd9ab3346e451ca461f22a9c14dd6d7df4c953ac1772b",
     "marked": 0
   },
   ".workspace/skills/delivery-closure/SKILL.md": {
@@ -258,22 +258,42 @@
   },
   "scripts/template_sync.py": {
     "clauses": {},
-    "file_sha256": "711b970e0c940244f55cd805c4c43986e4edfd5d1cc37f1073b21431df6ea406",
+    "file_sha256": "fe5ee21a658adebad940520497a78458fa782417b4347bb44d56c8af49fe3dfe",
     "marked": 0
   },
   "scripts/skill_audit.py": {
     "clauses": {},
-    "file_sha256": "17752fe6f9bcfd2273d8e7e01b6e2c4908e0c3723f6076c68ea72dd446a4f30b",
+    "file_sha256": "4290fcda2a2d995a51fde07ec215d985df6169db25669c1508db68934f81901e",
+    "marked": 0
+  },
+  ".workspace/skills/REGISTRY.md": {
+    "clauses": {},
+    "file_sha256": "e93aede57755ff1fa02655f886a70fb1a519316afe7417f1e34d8e4f23f1e904",
+    "marked": 0
+  },
+  ".workspace/skills/REGISTRY.lock.json": {
+    "clauses": {},
+    "file_sha256": "fa45dafb658db3afbe73ebf91200a153cc83caa5fbda5374102a19cd25ee537a",
+    "marked": 0
+  },
+  ".workspace/skills/skill-registry/SKILL.md": {
+    "clauses": {},
+    "file_sha256": "d9381f50235288d428c960cc729fbe1d1a4c69a66aad0bbff0ed1502fa8b6fd9",
+    "marked": 0
+  },
+  "tests/test_skill_registry.py": {
+    "clauses": {},
+    "file_sha256": "b93365da20ecbe7b17286d96951825ba7e76454b611f353576be0ec2358a264b",
     "marked": 0
   },
   "scripts/workspace_preflight.py": {
     "clauses": {},
-    "file_sha256": "48ee7971572d49f8c9a01e146641d656e65f815e78f3eaeb8abdd3128ad78725",
+    "file_sha256": "fc2c4ecd3bbb61eba08ee8f9f55922c74968e54bc1b0b43ba74001a364c0da67",
     "marked": 0
   },
   "scripts/pyenv_init.py": {
     "clauses": {},
-    "file_sha256": "138d69446b9d531e7cbd912952f16a3ea65ab200d45f6975bc77d5e69749fa42",
+    "file_sha256": "4f7e5ad7698a716eb64a35667e665e19b4cd56f87d1f80642b7801bb1fdc2c56",
     "marked": 0
   },
   "scripts/repo_identity.py": {
@@ -283,12 +303,12 @@
   },
   "tests/test_pyenv_init.py": {
     "clauses": {},
-    "file_sha256": "69b580613964784201915bd1e0ad9d4e8a62f53879f21a97e5944edf7e6de2f1",
+    "file_sha256": "64f48baa0f6a1ed3139862dce13e8eb409b22d85552f8dfe67c449e20a5e4787",
     "marked": 0
   },
   "tests/test_repo_identity.py": {
     "clauses": {},
-    "file_sha256": "1806f8df69ee1146d0e940f4ca2a35ab9e8fa9e1b538e03dc3a131e4d1835ee3",
+    "file_sha256": "bd7a1a2c01d6bfe31de29002b4283b2c92bba3eda3469d72a2442d21d4a6763b",
     "marked": 0
   },
   "tests/test_template_status_authority.py": {
@@ -301,19 +321,34 @@
     "file_sha256": "e63d253d87ce5dc2333f46b5ecf867c34d110e09e833414a105828dd8f01b564",
     "marked": 0
   },
+  "tests/test_init_certification.py": {
+    "clauses": {},
+    "file_sha256": "31b28967c9f4731f9e27c6f4a580086e0a7ac436567a44fec8e7b47d8aa7ecd5",
+    "marked": 0
+  },
+  "tests/test_migration_r4.py": {
+    "clauses": {},
+    "file_sha256": "6b566fa5f6654bedaf6a2e909948f0942f74fc3ac7e299d3e815409657b7fab5",
+    "marked": 0
+  },
+  "tests/test_migration_r5.py": {
+    "clauses": {},
+    "file_sha256": "0f29bcf3a594daaf3c8291097a1e81e99c51f403c5715eee67967c992a2ebac1",
+    "marked": 0
+  },
   "tests/test_skill_audit.py": {
     "clauses": {},
-    "file_sha256": "651731b3d01883e6e37471eca654c9e859f74559138c17bb42b82a13f44a61c3",
+    "file_sha256": "f2034f0f21bee3ae6ead4305e2384d61c30909426e40dca7915d2ddcdb93a7df",
     "marked": 0
   },
   ".workspace/skills/_TEMPLATE.md": {
     "clauses": {},
-    "file_sha256": "1579d142f9add7d45f93ad3495d76bb062ee32498555cbe07df903da09faf2a3",
+    "file_sha256": "8ba99170dde415cc873d21611595daf611affaceb55e320e5c497c84f3f6a8fb",
     "marked": 0
   },
   ".workspace/skills/workspace-skill-authoring/SKILL.md": {
     "clauses": {},
-    "file_sha256": "c133785f1ee108ab7248147fff2eb370a6e027f1cff3fd294d868669be61dbb8",
+    "file_sha256": "ae418af6909f2b1595d951bcf54597cb0a1b411dcab38a378e08d7ad3deb452b",
     "marked": 0
   },
   "docs/README.md": {
@@ -323,17 +358,22 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "9351a8efa8dcb9c515001a55278e4be7e61dd1dcbfcb15e73d32b92a741b3a1b",
+    "file_sha256": "55b25ae53247e20b157aeaf770a1304a8c8c4d0a304947c76e44e4e51194b1ad",
     "marked": 0
   },
   "docs/skills.md": {
     "clauses": {},
-    "file_sha256": "47f0cdf85af5717e431e8c890dd2bf9ddd4f2506fd78db2eb6e79c17d49c2520",
+    "file_sha256": "575a0c25b62043ce550dd1dee4651693ec572224d2a446729c00d7d2552d1cdd",
     "marked": 0
   },
   "docs/tools.md": {
     "clauses": {},
-    "file_sha256": "cf0c7dbcf135c4fea68c0da069cfbd70d2123e924d6ad0af5711a0bb0d3bf8fb",
+    "file_sha256": "5f8e331cc2b2f46f0cd2cc5c9ffc6ef378eae7e9769a3f16b64aa20bacfc0990",
+    "marked": 0
+  },
+  "docs/next-actions.md": {
+    "clauses": {},
+    "file_sha256": "9f67af3adc3f671cbee8a79e98d93c1cf0ebea13ae3b81a507dfea41a1ecf770",
     "marked": 0
   },
   "docs/hooks-guide.md": {
@@ -343,7 +383,7 @@
   },
   "docs/hooks-catalog.md": {
     "clauses": {},
-    "file_sha256": "7db66f606c28a1b7dcdb8a39a6bed92f76bcedd5e65b9fa458d1cab586fafb9e",
+    "file_sha256": "52805a839dc20d554f6dd63a534dc9a0a4e5cce59c60b353fe6659539a2947a0",
     "marked": 0
   },
   "docs/docs-retrieval.md": {
@@ -353,27 +393,27 @@
   },
   "UPGRADE.md": {
     "clauses": {},
-    "file_sha256": "832b76ddd54695c1327a24f83dcbb0c733504e2e5c2b184a07ac2002f815473e",
+    "file_sha256": "eae6239876f8ca78df32a1027c3955f32456281fc04facdd180309d4ab2c3267",
     "marked": 0
   },
   ".workspace/skills/legacy-workspace-upgrade/SKILL.md": {
     "clauses": {},
-    "file_sha256": "658fefa381aa7504bbc388e9a4924ba57f29025bc9717529241fd355df8f69b9",
+    "file_sha256": "bb56c734c5ab34cab7f5f89ce9c973ef86623348d3f497e63b77eb2d55bfee4e",
     "marked": 0
   },
   "tests/test_docs_consistency.py": {
     "clauses": {},
-    "file_sha256": "d25d59830ed6d022650227d00370b1f6c09b3d20587c33007805323cd594c68e",
+    "file_sha256": "34c13b7019df569f883a5e03803f9c3247b333d829946b58d7150a20e11b468e",
     "marked": 0
   },
   "tests/test_template_sync_rollback.py": {
     "clauses": {},
-    "file_sha256": "59ac42257cfbcedca2dffbfe4cce62e56c320b0dcb852835368d5ee5b6fa043f",
+    "file_sha256": "5d4d07e8bdf28bea256ee3332972363c53ce8b31b21656be8fd2104eaf8e484c",
     "marked": 0
   },
   "tests/test_clause_lint.py": {
     "clauses": {},
-    "file_sha256": "2c93e6e3c7386f08dceb9248161d54208049b44fb4fa21bc84ec86ab5042727f",
+    "file_sha256": "4115998f14bf7baf1fb8d86eb8aa7eb567c969bb7c7c77c9b387df82e5709cc6",
     "marked": 0
   },
   "tests/test_check_scripts.py": {
@@ -383,7 +423,7 @@
   },
   "scripts/local_state.py": {
     "clauses": {},
-    "file_sha256": "782d3cd79febc6c94c25bdaaa00a00ba0f70caa5597ec1a2f7a51e44cfa6ece4",
+    "file_sha256": "33c45f80fe560c7726737e2c17c7264828a921bb6e35ece6868c55f14223caef",
     "marked": 0
   },
   "scripts/version_check.py": {
@@ -423,12 +463,12 @@
   },
   "docs/dsh.md": {
     "clauses": {},
-    "file_sha256": "c5d65d0c09dd31439e7c1f02b7401c56310f31de467d22f8b3ce009631529942",
+    "file_sha256": "76c7fb64f9403cfe4ca770429794c0c184e94bb7a1b8c5dc9eff3e8f1fb0e03a",
     "marked": 0
   },
   ".dsh/workspace-gate/plugin.js": {
     "clauses": {},
-    "file_sha256": "d1bda5fc3c66e266cb538c1c0aa3bad778b5d36dd8c89a56aa82247ad467cafe",
+    "file_sha256": "e535f090292eddbd189e98566ab5e78c65b6ad8d44c0121d366ac91265871a55",
     "marked": 0
   },
   ".dsh/workspace-gate/cordis.yml": {
@@ -443,12 +483,12 @@
   },
   "tests/dsh_harness.mjs": {
     "clauses": {},
-    "file_sha256": "4f90b0f715a9d48383661792c54191af1c46dbe528e28df27625d2ddbb7be6bd",
+    "file_sha256": "fd163f0778ff0e254f12c7c069a20e5dd55f65ceb28de79a2a3c741f15a6c1b0",
     "marked": 0
   },
   "tests/test_dsh_wiring.py": {
     "clauses": {},
-    "file_sha256": "c0a29567d9e805e0ba16c99061d7ea2677aca28c28e6686b8e3d7e94e8ac38e3",
+    "file_sha256": "18f6e43d251af2e0babf912e8dedad3c84f2474bcbb9ef44f41209896e3adbed",
     "marked": 0
   },
   "tests/test_pwsh_writes.py": {
@@ -458,12 +498,12 @@
   },
   "scripts/clause_lint.py": {
     "clauses": {},
-    "file_sha256": "8f3ad5c0d6961420216135b89f2a322a8278c544f617689cd49369e333576745",
+    "file_sha256": "186e2029efa79a2abad7c02fc8e1b79c0151199ca7e37f5bdec360bc2211f38c",
     "marked": 0
   },
   ".workspace/clauses.meta.json": {
     "clauses": {},
-    "file_sha256": "7da05978c9a33e60238df73c708b4dc4bea6d4d20f83afc9d352608c3246ec56",
+    "file_sha256": "3e2bdb22eeea28d74c4428f5eb788baf4d8becafb16963e913806f0bd8939c9f",
     "marked": 0
   },
   "docs/harness-onboarding.md": {
@@ -478,7 +518,7 @@
   },
   ".workspace/skills/workspace-repo-sync/SKILL.md": {
     "clauses": {},
-    "file_sha256": "583500c7c2ae363aafabaf32c265c96d48ba20ca0fac87707a58fd7a231fb247",
+    "file_sha256": "271cb9740e3921cd55c8baf9c8b56f45f577d3a955b7afd5b4a5fdaea8d2ecb1",
     "marked": 0
   },
   "tests/test_alias_audit.py": {
@@ -503,7 +543,7 @@
   },
   ".hermes/plugins/workspace-gate/__init__.py": {
     "clauses": {},
-    "file_sha256": "3a78f82059765e9596804b97c30a2c21941c6c5a7633e1b46b64350a83420d59",
+    "file_sha256": "56162ae934507b2725b5f574e4587c59c2ab33893337178a37ba923eb6314eae",
     "marked": 0
   },
   ".hermes/plugins/workspace-gate/selfcheck.py": {
@@ -513,17 +553,22 @@
   },
   "scripts/osnorm.py": {
     "clauses": {},
-    "file_sha256": "c1d392e70dc91e9dde28c920f0e4841317e3b8bae14c6ef32dc9a1b2749f6722",
+    "file_sha256": "c4f0155b6734b178d170c388b341e33b62e5bb20ab32be6eb3382947b24f4f09",
     "marked": 0
   },
   ".workspace/hooks/osnorm_loader.py": {
     "clauses": {},
-    "file_sha256": "a10623712f60d1cd880b2d75c01e5c642b90b22033673468b748453294e6d0f3",
+    "file_sha256": "7709a27099f8f322cd28d58fd324aa526a115072e063c2f4f63a488bad25eee5",
     "marked": 0
   },
   ".workspace/hooks/hook.py": {
     "clauses": {},
-    "file_sha256": "42b480fe7ba541efc040748693ea9d4dc320a99110a10ea67d1d7ba16e98a109",
+    "file_sha256": "ac903ec1536a4c6f097835432d0de6d996066256f78c6bc5bcf501f6cf9d48bd",
+    "marked": 0
+  },
+  ".workspace/hooks/init_coach.py": {
+    "clauses": {},
+    "file_sha256": "5c8d38d5b5902d383e9329af42d99a3f83520f66d40a3487cc03dfe47a94cf30",
     "marked": 0
   },
   ".workspace/hooks/gate_core.py": {
@@ -556,6 +601,31 @@
     "file_sha256": "4d7dff201564b1897efe3eabd7f75a5530be604db6bd6f2ef1931ea77395e43a",
     "marked": 0
   },
+  ".workspace/hooks/clients.py": {
+    "clauses": {},
+    "file_sha256": "9b1eb24080d11944b4811fc1f01809ac47f56d1a75d9543d80c92263b633f186",
+    "marked": 0
+  },
+  ".workspace/hooks/clients/codex.json": {
+    "clauses": {},
+    "file_sha256": "406c7e7698524fca26e870342d40d366cb7ec8f0a5eaa6d64f2dc5a32205e5df",
+    "marked": 0
+  },
+  ".workspace/hooks/clients/cc.json": {
+    "clauses": {},
+    "file_sha256": "4ff556ef6f6546df16c6c5764d1b3c156a7f4bb943d0d8ee9431a7b20ad6c8b7",
+    "marked": 0
+  },
+  ".workspace/hooks/clients/dsh.json": {
+    "clauses": {},
+    "file_sha256": "7ebcb59293b3d5b716c8db9f16683f137550d8619db210fae0406447a26c821a",
+    "marked": 0
+  },
+  ".workspace/hooks/clients/hermes.json": {
+    "clauses": {},
+    "file_sha256": "d76dcadad5befe32f8c0b29cc5edbead6e9c32d7c03522d9a74d7f7e3a385c35",
+    "marked": 0
+  },
   ".codex/hooks.json": {
     "clauses": {},
     "file_sha256": "d5f1d9955ca2d88d06ab1ea5a3855951940fe71ebe0113da2a2cfff074ba473f",
@@ -568,12 +638,17 @@
   },
   "scripts/gate_status.py": {
     "clauses": {},
-    "file_sha256": "3bbbfd719e14d42316be6234e72630eae256f002234440ab84a3e8969a9f46a1",
+    "file_sha256": "f35a8edda1ab125a6daec7db840583d1703a99888e4aef8d84c06f1ca5ce24ce",
+    "marked": 0
+  },
+  "scripts/gate_profile.py": {
+    "clauses": {},
+    "file_sha256": "166b82c4201132c46d638bda15d268ee9ed639ffd552de6ea0b67fcc8b7eb240",
     "marked": 0
   },
   "tests/test_gate_status.py": {
     "clauses": {},
-    "file_sha256": "5b9da611c8287d3411085cac14a8fd97625721941a6dde1fc567c71a3a4f61a8",
+    "file_sha256": "da9d9136b3e6458519c494d8bb313ce681f65a5b4bfc884634eda4663d6be139",
     "marked": 0
   },
   "tests/no_git_runner.py": {
@@ -608,7 +683,37 @@
   },
   "tests/test_regression_ledger.py": {
     "clauses": {},
-    "file_sha256": "c67de91844cfb23fb66ce2a753c662be8a0f5cb5281df0ff129f265c69fbf18b",
+    "file_sha256": "db7c24ba4b0d058b8a99e4b53d1ec48f2a2cc6fd27675752aeac32f96f892270",
+    "marked": 0
+  },
+  "tests/test_hook_codex_bash.py": {
+    "clauses": {},
+    "file_sha256": "e734cdf4d2f2f46e760e503838f26156c05c97f03ed9beb3bd6674d7fc3ec474",
+    "marked": 0
+  },
+  "tests/test_normalize_response.py": {
+    "clauses": {},
+    "file_sha256": "771af23798c1d9cba053ebd8b66a53a13b475378d6dda1f57afdf0a1d9224d0d",
+    "marked": 0
+  },
+  "tests/test_hook_clients.py": {
+    "clauses": {},
+    "file_sha256": "651bfc584678e799e99e7a0b3c054d28284bba0fede8e79ffa3ac760c7f0bd0e",
+    "marked": 0
+  },
+  "tests/test_gate_profile.py": {
+    "clauses": {},
+    "file_sha256": "a5d6396978de6408c70ccf8bf1e21d70f0de6b1b35829c3a9e71fb2c6d187f58",
+    "marked": 0
+  },
+  "tests/fixtures/codex-0177-exec.json": {
+    "clauses": {},
+    "file_sha256": "55a5a6942b0766cf62c2a62c7330ecc89889cb4422db255689877d6f0410aca6",
+    "marked": 0
+  },
+  "tests/fixtures/codex-0177-exec-command.json": {
+    "clauses": {},
+    "file_sha256": "cfc3f5e7448ffaa0544881561fe8eac247e75a85ab68f4e6d6472a406bd57823",
     "marked": 0
   },
   "tests/test_osnorm_cases.json": {
@@ -618,7 +723,7 @@
   },
   "tests/test_osnorm_properties.py": {
     "clauses": {},
-    "file_sha256": "4f68705068f2895acb0d8cf4e3d6e0c7c6c50c1c19f2ed50e49d7d96e82e97f5",
+    "file_sha256": "5da2d79038fe4aac767babcac14021e6feae8a563a83307f61d37f586882ce25",
     "marked": 0
   },
   "tests/test_osnorm_single_source.py": {
@@ -653,7 +758,12 @@
   },
   ".workspace/skills/commit-gate/SKILL.md": {
     "clauses": {},
-    "file_sha256": "ae02bf153662c8d9b4e943b2f3b824f570875addb000d1e7d53786d309696760",
+    "file_sha256": "0aa00d183149a1c06d573406c2899622968fe2d7159af43012bd5b21337fd018",
+    "marked": 0
+  },
+  ".workspace/skills/gate-profile/SKILL.md": {
+    "clauses": {},
+    "file_sha256": "32d7f5020106ac6eabe4ddf699d45a7a3bb000b1e1097dcf363c6f1a743795c5",
     "marked": 0
   },
   "scripts/sequence_check.py": {

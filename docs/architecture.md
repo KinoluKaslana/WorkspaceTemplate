@@ -7,7 +7,7 @@
 <!-- doc-fact:arch-template-files -->
 <!-- doc-fact:arch-skills -->
 <!-- doc-fact:arch-scripts -->
-> 当前对应：政策 **3.8.7** · 插件 **1.9.0** · `TEMPLATE_FILES` **107** 项 · skills **9** 个 · scripts **25** 个 · 条款 **R1..R136**。
+> 当前对应：政策 **3.8.7** · 插件 **1.9.0** · `TEMPLATE_FILES` **129** 项 · skills **11** 个 · scripts **26** 个 · 条款 **R1..R136**。
 <!-- gen:policy-facts:end -->
 
 ## 1. 四层模型
@@ -126,3 +126,8 @@ Agent 决定写 X
 模板 dev 仓保存 `.workspace/SEQUENCE.json`、`.workspace/release_dev.json` 和逐轮迭代 JSON。
 Dev 工作区保存 `WORKLIST.json`。SEQUENCE.md、CHANGELOG_DEV.md 和 iterations/views/ 中的 Markdown 是确定性视图。七份旧迭代 Markdown 原件保留原路径。切换校验从保护 checkout 重放 Git
 截点及原始 WORKLIST，并核对配对前后提交。运行期按全父边检查账本增长及落地对象冻结。
+
+
+## Skill 登记边界
+
+`skills/`、`.workspace/skills/` 和 `.workspace/skills-local/` 各自有独立的 REGISTER 及机械锁。模板内部表与锁属于模板分发文件，用户级和工作区辅助表及锁属于实例。引擎为 `scripts/skill_audit.py`，借助 TOOLS 的环境事实和 bootstrap 的可读根声明验证外部清单。登记与获取流程由 [skill-registry](skills.md#三层登记和机械锁) 承载。

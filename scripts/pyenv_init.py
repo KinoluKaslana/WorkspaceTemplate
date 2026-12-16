@@ -91,7 +91,7 @@ def read_mode(ws: Path) -> str | None:
         wid = ls.workspace_id_of(ws)          # 纯读：dry-run 不得写盘
         if not wid:
             return None
-        ident = ls.resolve_identity({}, ls.detect_platform_info())
+        ident = ls.resolve_identity(os.environ, ls.detect_platform_info())
         if ident is None:
             return None
         res = ls.read_state(ws, wid, ident, ephemeral=False)
@@ -109,7 +109,7 @@ def persist_mode(ws: Path, mode: str, venv_name: str | None, version: str | None
     wid = ls.ensure_workspace_id(ws)
     if not wid:
         return {"error": "no-workspace-id", "hint": "工作区缺 .workspace/bootstrap.json 或不可写"}
-    ident = ls.resolve_identity({}, ls.detect_platform_info())
+    ident = ls.resolve_identity(os.environ, ls.detect_platform_info())
     if ident is None:
         return {"error": "identity-unavailable",
                 "hint": "取不到本机身份（machine-id / MachineGuid / 本机种子）；不静默降级，先修环境"}
@@ -128,20 +128,78 @@ def _repo_identity(value: str, base: str | os.PathLike[str] | None = None) -> st
     return repair_repo(value, base=base)
 
 
+def _has_dotgit(ws: Path) -> bool:
+    """当前工作区自身是否有 `.git` 实体（目录 / worktree gitfile / 软链）。"""
+    dot = Path(ws) / ".git"
+    return dot.exists() or dot.is_symlink()
+
+
+def _git_toplevel(ws: Path) -> tuple[bool, str]:
+    rc, out = run(["git", "-C", str(ws), "rev-parse", "--show-toplevel"])
+    return (rc == 0 and bool(out.strip())), out.strip()
+
+
+def _canonical_template_lock(ws: Path) -> bool:
+    """本机硬件互锁：维护者在模板正主 clone 里写 `workspace.role=canonical-template`。
+
+    该键是 `git config --local`，`clone --no-local` 与远端 clone 都不复制，因此不会
+    随分发扩散；命中即硬拒绝任何激活/改 git 决策，物理杜绝在正主目录误初始化。
+    无自身 `.git` 时直接 False：不读父仓的 `--local` 配置。
+    """
+    if not _has_dotgit(ws):
+        return False
+    rc, role = run(["git", "-C", str(ws), "config", "--local", "--get", "workspace.role"])
+    return rc == 0 and role.strip() == "canonical-template"
+
+
 def _may_activate_workspace(ws: Path, boot: dict) -> tuple[bool | None, str | None]:
-    """只在可归一化的 origin 明确不同于模板源时允许翻转。"""
+    """证明「当前工作区不是模板正主」后才允许翻转 `workspace_status=active`。
+
+    D7.1（C/M3/C5）：只按当前工作区**自身** `.git` 实体判定，不再用
+    `rev-parse --is-inside-work-tree` 向上爬父仓：
+      - 无自身 `.git`：仅已登记 `git.status=declined` 允许（纯文件工作区合法终态）；
+      - 有自身 `.git`：`--show-toplevel` 必须等于工作区根，origin/role 一律 `--local`；
+      - 模板 origin 先按维护者边界拒绝（保持 template）；
+      - `git.status=unconfigured/declined` 的派生仓/实体冲突拒绝激活，不能走 origin 快路；
+      - 纯本地仓（无 origin）且 `git.status=initialized` 允许。
+    `git.status` 缺失是旧工作区兼容态：仍按 origin 判定（派生可激活，无 origin 拒绝）。
+    """
     source_value = str((boot.get("template") or {}).get("source_repo") or "")
     source = _repo_identity(source_value, base=ws)
     if not source:
         return None, "缺 template.source_repo，无法排除模板正主；已 fail-closed 保留状态"
-    rc, inside = run(["git", "-C", str(ws), "rev-parse", "--is-inside-work-tree"])
-    if rc != 0 or inside.strip() != "true":
-        return None, ("非 git 工作树或 git 判定不可得；已 fail-closed 保留状态。"
-                       "请执行 `git init`，再执行 `git remote add origin <你的派生仓地址>`，"
-                       "然后原样重跑当前 `pyenv_init.py ... --apply` 命令；"
-                       "必须提供派生 origin，才能证明当前目录不是模板正主")
-    rc, origin = run(["git", "-C", str(ws), "config", "--get", "remote.origin.url"])
+    if "git" not in boot or boot.get("git") is None:
+        return None, ("bootstrap.git 缺失或为 null：Git 段形状不可证明；"
+                       "已 fail-closed 保留状态（旧对象缺 status 才兼容）")
+    git_raw = boot.get("git")
+    if not isinstance(git_raw, dict):
+        return None, (f"bootstrap.git 结构非法（必须是对象）："
+                       f"{type(git_raw).__name__}；已 fail-closed 保留状态")
+    git_sec = git_raw
+    git_status = git_sec.get("status")
+    if git_status not in (None, "unconfigured", "declined", "initialized"):
+        return None, (f"git.status 非法（只允许 initialized|declined|unconfigured）："
+                       f"{git_status!r}；已 fail-closed 保留状态")
+    if not _has_dotgit(ws):
+        if git_status == "declined":
+            return True, None
+        return None, ("当前工作区没有自身 .git，只有 git.status=declined 的纯文件工作区"
+                       "可激活；已 fail-closed 保留状态。若需建仓：在工作区根执行 "
+                       "`git init` 与 `git remote add origin <派生仓地址>`，然后重跑。"
+                       "不要把父目录的 Git 仓当作本工作区身份")
+    top_ok, top = _git_toplevel(ws)
+    if not top_ok:
+        return None, ("当前工作区 .git 不完整/不可读（git rev-parse --show-toplevel 失败）；"
+                       "已 fail-closed 保留状态。请修复/重建本工作区 `.git`")
+    if os.path.realpath(top) != os.path.realpath(str(ws)):
+        return None, (f"当前工作区 .git 指向他处（toplevel={top!r}）；已 fail-closed 保留状态。"
+                       "请删除错误 `.git` 或按 git-init 重建本工作区仓库")
+    rc, origin = run(["git", "-C", str(ws), "config", "--local", "--get",
+                      "remote.origin.url"])
     if rc == 1 and not origin:
+        if git_status == "initialized":
+            # 纯本地仓（无 origin）同样有决策记录，且不可能指向模板正主
+            return True, None
         return None, ("git 工作树没有 remote.origin.url，无法证明已脱离模板正主；"
                        "已 fail-closed 保留状态。请执行 "
                        "`git remote add origin <你的派生仓地址>`，然后原样重跑当前 "
@@ -160,6 +218,10 @@ def _may_activate_workspace(ws: Path, boot: dict) -> tuple[bool | None, str | No
                        "`git remote set-url origin <你的派生仓地址>`，然后原样重跑当前 "
                        "`pyenv_init.py ... --apply` 命令；"
                        "必须把 origin 改为派生仓，才能证明不会直接接管模板正主")
+    if git_status in ("unconfigured", "declined"):
+        return None, (f"当前工作区有自身 .git 且 origin 为派生仓，但 git.status="
+                       f"{git_status} 未决/实体冲突；派生 origin 不能替代 Git 决策，"
+                       "已 fail-closed 保留状态")
     return True, None
 
 
@@ -248,6 +310,15 @@ def main(argv: list[str]) -> int:
         osnorm.emit_stdout(json.dumps({"error": "not-a-workspace", "workspace": str(ws)}, ensure_ascii=False) + "\n")
         return 1
     boot = json.loads(osnorm.read_text(boot_p, bom=True))
+    mcp_server = a.mcp_server.strip() if isinstance(a.mcp_server, str) else ""
+    mcp_tool = a.mcp_tool.strip() if isinstance(a.mcp_tool, str) else ""
+    if a.mode == "mcp" and (not mcp_server or not mcp_tool):
+        # V4-3：必须在任何 apply/半提交恢复/_mark_active 之前拒绝
+        osnorm.emit_stdout(json.dumps({
+            "error": "mcp-args-required",
+            "hint": "--mcp-server/--mcp-tool 必须是非空白字符串（两字段分别校验）"},
+            ensure_ascii=False) + "\n")
+        return 2
     local_mode = read_mode(ws)                      # 只认本机 BOUND 状态，绝不回退 bootstrap
     cur_mode = local_mode or ((boot.get("python") or {}).get("mode")) or "unconfigured"
     out: dict = {"mode": a.mode, "apply": a.apply, "existing_mode": cur_mode}
@@ -255,6 +326,13 @@ def main(argv: list[str]) -> int:
     activation: bool | None = False
     activation_hint: str | None = None
     if a.apply:
+        if _canonical_template_lock(ws):
+            osnorm.emit_stdout(json.dumps({
+                "error": "E_CANONICAL_TEMPLATE_PROTECTED",
+                "hint": "本机 git config 标记 workspace.role=canonical-template："
+                        "模板正主禁止执行 pyenv_init --apply；请在 TemplateDev/副本中操作",
+            }, ensure_ascii=False) + "\n")
+            return 4
         activation, activation_hint = _may_activate_workspace(ws, boot)
         if activation is None:
             osnorm.emit_stdout(json.dumps({"error": "repo-identity-unavailable", "hint": activation_hint},
@@ -292,7 +370,7 @@ def main(argv: list[str]) -> int:
     if a.apply:
         # 身份不可得就不要开始建 venv：否则会留下「建了却没登记」的半套副作用
         _ls = _local_state()
-        if _ls.resolve_identity({}, _ls.detect_platform_info()) is None:
+        if _ls.resolve_identity(os.environ, _ls.detect_platform_info()) is None:
             osnorm.emit_stdout(json.dumps({"error": "identity-unavailable",
                               "hint": "取不到本机身份（machine-id / MachineGuid / 本机种子）；不静默降级，先修环境"},
                              ensure_ascii=False) + "\n")
@@ -398,14 +476,10 @@ def main(argv: list[str]) -> int:
         out["tools_snippet"] = f"| Python 运行时 | {vdir.name} (Python {ver or base}) |"
 
     else:  # mcp
-        if not a.mcp_server or not a.mcp_tool:
-            osnorm.emit_stdout(json.dumps({"error": "mcp-args-required", "hint": "--mcp-server/--mcp-tool"},
-                             ensure_ascii=False) + "\n")
-            return 2
-        out.update({"mcp_server": a.mcp_server, "mcp_tool": a.mcp_tool})
+        out.update({"mcp_server": mcp_server, "mcp_tool": mcp_tool})
         if a.apply:
             res = persist_mode(ws, "mcp", None, None,
-                               {"mcp_server": a.mcp_server, "mcp_tool": a.mcp_tool},
+                               {"mcp_server": mcp_server, "mcp_tool": mcp_tool},
                                {"workspace_file_access": None, "network_access": None,
                                 "dependency_persistence": None, "basis": "unverified"},
                                "mcp（用户选择）")
@@ -420,7 +494,7 @@ def main(argv: list[str]) -> int:
                                   "note": "本机状态已写入；修复 bootstrap 权限后重跑同一命令即可补翻状态"},
                                  ensure_ascii=False) + "\n")
                 return 4
-        out["tools_snippet"] = f"| Python 运行时 | MCP {a.mcp_server}:{a.mcp_tool} |"
+        out["tools_snippet"] = f"| Python 运行时 | MCP {mcp_server}:{mcp_tool} |"
 
     if a.json:
         osnorm.emit_stdout(json.dumps(out, ensure_ascii=False) + "\n")

@@ -1307,6 +1307,33 @@ def _touch_session_alive(state):
     return changed
 
 
+_INIT_COACH_CACHE: dict[str, object] = {}
+
+
+def _init_coach_context(ws, session_id):
+    """R2@3.8.7：WORKSPACE_INIT_COACH=1 时投递认证三态；默认 no-op。"""
+    if os.environ.get("WORKSPACE_INIT_COACH") != "1":
+        return None
+    try:
+        path = Path(ws) / ".workspace" / "hooks" / "init_coach.py"
+        key = str(path)
+        mod = _INIT_COACH_CACHE.get(key)
+        if mod is None:
+            if not path.is_file():
+                return None
+            spec = importlib.util.spec_from_file_location(
+                "workspace_init_coach_hermes", str(path))
+            if spec is None or spec.loader is None:
+                return None
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _INIT_COACH_CACHE[key] = mod
+        return mod.context_for(Path(ws), session_id)
+    except Exception as e:  # noqa: BLE001 - advisory，绝不阻断
+        _log(f"init_coach error: {e!r}")
+        return None
+
+
 def _pre_llm_call(session_id="", parent_session_id=None, **kwargs):
     try:
         if not session_id:
@@ -1315,23 +1342,26 @@ def _pre_llm_call(session_id="", parent_session_id=None, **kwargs):
         ws = _find_workspace(cwd)
         if ws is None:
             return None
+        coach = _init_coach_context(ws, session_id)
         with _state_lock(ws, session_id):
             state = _load_state(ws, session_id)
             flipped = _touch_session_alive(state)  # N3：任何活动点都结束 archived
             if state.get("reminder_sent") and not flipped:
-                return None
+                return {"context": coach} if coach else None
             conf = _load_conf(ws)
             unread_gate = [f for f in conf["gate_files"] if not state["read"].get(f)]
             if not unread_gate:
                 if flipped:
                     _save_state(ws, session_id, state)  # 翻转必须落盘，否则 finalize 会误判同阶段
-                return None
+                return {"context": coach} if coach else None
             other = [f for f in ALL_GOV if f not in conf["gate_files"] and not state["read"].get(f)]
             state["reminder_sent"] = True
             _save_state(ws, session_id, state)
         text = f"[workspace-gate] 尚未读取的治理文件: {', '.join(unread_gate)}。请先读取 {GATE_FILE}。"
         if other:
             text += f"（本工作区另需按需读取: {', '.join(other)}）"
+        if coach:
+            text = text + "\n\n" + coach
         return {"context": text}
     except Exception as e:
         _log(f"pre_llm_call error: {e!r}")

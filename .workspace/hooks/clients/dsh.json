@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "dsh",
+  "description": "DeepSeek Harness native read: numbered text body from root content, result.content or data.content (never bare result/data).",
+  "tools": {
+    "read": {
+      "transport": ["plain_text", "structured"],
+      "response": {
+        "body": ["content", "result.content", "data.content"],
+        "success": ["success", "result.success", "data.success"],
+        "unwrap": "content_blocks"
+      }
+    }
+  }
+}

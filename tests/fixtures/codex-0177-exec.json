@@ -1,0 +1,37 @@
+{
+  "description": "Codex CLI 0.177 unified exec: content-block response wrapping JSON {exit_code, output}",
+  "payload": {
+    "client": "codex",
+    "session_id": "fixture-session",
+    "cwd": "/tmp/ws",
+    "tool_name": "exec",
+    "tool_input": {
+      "cmd": "cat AGENT_RULES.md",
+      "workdir": "/tmp/ws"
+    },
+    "tool_response": [
+      {
+        "type": "input_text",
+        "text": "Script completed\nWall time 0.2 seconds\nOutput:\n"
+      },
+      {
+        "type": "input_text",
+        "text": "{\"chunk_id\":\"a716de\",\"wall_time_seconds\":0.00002,\"exit_code\":0,\"original_token_count\":9,\"output\":\"# 通用 Workspace Agent 规则\\n\\n测试夹具\\n\"}"
+      }
+    ]
+  },
+  "expected": {
+    "tool": "exec",
+    "kind": "read",
+    "read": {
+      "path": "/tmp/ws/AGENT_RULES.md",
+      "offset": 1,
+      "limit": 3,
+      "body": "# 通用 Workspace Agent 规则\n\n测试夹具\n"
+    },
+    "result": {
+      "ok": true,
+      "exit_code": 0
+    }
+  }
+}

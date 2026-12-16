@@ -80,6 +80,10 @@ TEMPLATE_FILES = [
     "scripts/docs_alias_audit.py",
     "scripts/template_sync.py",
     "scripts/skill_audit.py",
+    ".workspace/skills/REGISTRY.md",
+    ".workspace/skills/REGISTRY.lock.json",
+    ".workspace/skills/skill-registry/SKILL.md",
+    "tests/test_skill_registry.py",
     "scripts/workspace_preflight.py",
     "scripts/pyenv_init.py",
     "scripts/repo_identity.py",
@@ -87,6 +91,9 @@ TEMPLATE_FILES = [
     "tests/test_repo_identity.py",
     "tests/test_template_status_authority.py",
     "tests/test_workspace_preflight.py",
+    "tests/test_init_certification.py",
+    "tests/test_migration_r4.py",
+    "tests/test_migration_r5.py",
     "tests/test_skill_audit.py",
     ".workspace/skills/_TEMPLATE.md",
     ".workspace/skills/workspace-skill-authoring/SKILL.md",
@@ -94,6 +101,7 @@ TEMPLATE_FILES = [
     "docs/architecture.md",
     "docs/skills.md",
     "docs/tools.md",
+    "docs/next-actions.md",
     "docs/hooks-guide.md",
     "docs/hooks-catalog.md",
     "docs/docs-retrieval.md",
@@ -134,16 +142,25 @@ TEMPLATE_FILES = [
     "scripts/osnorm.py",
     ".workspace/hooks/osnorm_loader.py",
     ".workspace/hooks/hook.py",
+    ".workspace/hooks/init_coach.py",
     ".workspace/hooks/gate_core.py",
     ".workspace/hooks/wtarget.py",
     ".workspace/hooks/authz.py",
     ".workspace/hooks/cc_transcript.py",
     ".workspace/hooks/template_anchor.py",
     ".workspace/hooks/delegations.py",
+    # Track 2：通用响应归一化（单层 clients.py + 数据驱动 profiles）。
+    ".workspace/hooks/clients.py",
+    ".workspace/hooks/clients/codex.json",
+    ".workspace/hooks/clients/cc.json",
+    ".workspace/hooks/clients/dsh.json",
+    ".workspace/hooks/clients/hermes.json",
     ".codex/hooks.json",
     ".claude/settings.json",
     ".workspace/rule-clauses.json",
     "scripts/gate_status.py",
+    # R6b：gate-profile 自更新 skill 的离线 helper（诊断/生成/验证）。
+    "scripts/gate_profile.py",
     "tests/test_gate_status.py",
     "tests/no_git_runner.py",
     "tests/test_readme_exemption.py",
@@ -152,6 +169,15 @@ TEMPLATE_FILES = [
     "tests/test_registry_freshness.py",
     "tests/test_gitignore_ensure.py",
     "tests/test_regression_ledger.py",
+    # Track 1：Codex 0.177 Bash 字符串读（cat/sed -n 原文锚定）的进程级回归。
+    "tests/test_hook_codex_bash.py",
+    # Track 2：通用归一化契约（函数级 + 进程级）。
+    "tests/test_normalize_response.py",
+    "tests/test_hook_clients.py",
+    # R6b：本地 profile/extends + Codex 0.177 exec/exec_command + helper 安全。
+    "tests/test_gate_profile.py",
+    "tests/fixtures/codex-0177-exec.json",
+    "tests/fixtures/codex-0177-exec-command.json",
     # R38a：osnorm 归一化层（R38e 起 10 个脚本已迁入为唯一实现；
     # R41 起 `scripts/osnorm.py` 本体上移到 hooks 之前，理由见该处注释）
     "tests/test_osnorm_cases.json",
@@ -166,6 +192,7 @@ TEMPLATE_FILES = [
     "scripts/check_all.py",
     "scripts/main_boundary.py",
     ".workspace/skills/commit-gate/SKILL.md",
+    ".workspace/skills/gate-profile/SKILL.md",
     # R46：计划侧 ↔ 事实侧互校（S1–S8）。依赖 osnorm（本表中已在其前）；`.workspace/SEQUENCE.md`
     # **刻意不进**本表 —— 研发路线图是 dev 专用，实例不该继承。
     "scripts/sequence_check.py",

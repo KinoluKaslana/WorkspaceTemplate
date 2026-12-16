@@ -14,6 +14,7 @@ import gate_core as core  # noqa: E402
 import hook  # noqa: E402
 
 
+@unittest.skipIf(os.name == "nt", "D13: read intervals are credited on POSIX")
 class DshReadInterval(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="dsh-read-interval-")

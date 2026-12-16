@@ -7,6 +7,7 @@
 // 失败姿态：插件自身异常 / hook 超时 → **放行并记日志**（advisory，与 R99 一致）；
 // 会话身份缺失 → 拒绝（fail-closed，因为无身份就没有读证据可言）。
 import { spawn, spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -177,7 +178,8 @@ function runHook(event, data) {
       if (hso?.permissionDecision === 'deny') {
         return resolvePromise({ decision: 'deny', reason: String(hso.permissionDecisionReason || 'denied') })
       }
-      resolvePromise({ decision: 'allow', stderr: err, code })
+      resolvePromise({ decision: 'allow', stderr: err, code,
+                       context: typeof hso?.additionalContext === 'string' ? hso.additionalContext : '' })
     })
   })
 }
@@ -221,8 +223,17 @@ export function apply(ctx) {
   let lastSid = ''
 
   let _toolsLogged = false
+  // 长会话的存活证据：apply 只在插件启动时写一次，gate_status 不能拿它当心跳。
+  // 这里按分钟级节流写 alive；gate_status 用「apply 证明加载 + alive 证明仍在跑 + 账本证明处理过」。
+  // 放在 apply 闭包内：Cordis 卸载/重载同一进程时，新实例的第一分钟也能立即写心跳。
+  let lastAliveAt = 0
   ctx.on('tools/pre-execute', async (exec, next) => {
     const tool = String(exec?.name ?? '')
+    // apply 只证明「启动时加载过」；长会话还要有存活证据。分钟级节流，避免每次工具调用都写。
+    if (Date.now() - lastAliveAt >= 60_000) {
+      lastAliveAt = Date.now()
+      logLine({ event: 'alive', pid: process.pid, cwd: cwdOf() })
+    }
     if (!_toolsLogged && process.env.WORKSPACE_GATE_DSH_PROBE === '1') {
       try {
         const svc = safeGet(ctx, 'tools')
@@ -325,6 +336,28 @@ export function apply(ctx) {
         logLine({ event: 'post_audit', decision: 'allow', reason: 'audit-error', error: String(e).slice(0, 120) })
       }
     }
-    return next()
+    const downstream = await next()
+    // R2@3.8.7 init coach：dsh 没有 pre-prompt 注入点，只在工具结果之后追加
+    // PostToolDecision.additionalContexts（UserMessage），不 deny、不替换工具输出。
+    if (process.env.WORKSPACE_INIT_COACH !== '1') return downstream
+    // 只在放行决策上追加：deny/block/reject 不注入，避免把 coach 文本混进拒绝路径
+    if (!downstream || (downstream.kind !== 'accept' && downstream.kind !== 'allow')) return downstream
+    try {
+      const sid = sidByCall.get(String(exec?.callId ?? '')) || sessionId(exec, ctx) || lastSid
+      if (!sid) return downstream
+      const data = { client: 'dsh', session_id: String(sid), cwd: cwdOf(),
+                     hook_event_name: 'PostToolUse', tool_name: tool, source: 'post_execute' }
+      const r = await runHook('init_coach', data)
+      if (!r || !r.context) return downstream
+      const notice = { role: 'user', id: randomUUID(),
+                       content: [{ type: 'text', text: String(r.context) }],
+                       source: { kind: 'user' } }
+      return { ...downstream,
+               additionalContexts: [...(downstream.additionalContexts || []), notice] }
+    } catch (e) {
+      logLine({ event: 'init_coach', decision: 'allow', reason: 'coach-error',
+                error: String(e).slice(0, 120) })
+      return downstream
+    }
   })
 }

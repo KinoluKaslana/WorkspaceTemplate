@@ -32,7 +32,9 @@ class DshGate(unittest.TestCase):
         shutil.copytree(HOOK_DIR, self.ws / ".workspace" / "hooks")
         # R41：hooks 经装载器使用 scripts/osnorm.py —— 实例 fixture 必须带上，否则 fail-closed。
         (self.ws / "scripts").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / "scripts" / "osnorm.py", self.ws / "scripts" / "osnorm.py")
+        for name in ("osnorm.py", "workspace_preflight.py", "local_state.py",
+                     "repo_identity.py", "gate_status.py"):
+            shutil.copy2(ROOT / "scripts" / name, self.ws / "scripts" / name)
         shutil.copy2(RULES, self.ws / "AGENT_RULES.md")
         osnorm.write_text(self.ws / ".workspace" / "bootstrap.json", json.dumps({"workspace_status": "active",
                         "python": {"mode": "mcp"},
@@ -101,7 +103,9 @@ class DshGate(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "未安装 node")
     def test_d4_plugin_end_to_end(self):
         harness = ROOT / "tests" / "dsh_harness.mjs"
-        p = osnorm.run_text(["node", str(harness), str(self.ws), "--json"], timeout=180, errors="strict")
+        env = {**os.environ, "WORKSPACE_INIT_COACH": "1", "PYTHONUTF8": "1"}
+        p = osnorm.run_text(["node", str(harness), str(self.ws), "--json"],
+                            timeout=180, errors="strict", env=env)
         if p.returncode == 2:
             self.skipTest(f"环境不满足：{p.stderr.strip()[:120]}")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)

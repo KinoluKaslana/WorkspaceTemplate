@@ -19,6 +19,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
@@ -59,6 +60,112 @@ class PropertyCase(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
+
+
+class HostPathSafetyTest(PropertyCase):
+    def test_control_character_ranges(self) -> None:
+        for codepoint in (*range(0x20), *range(0x7F, 0xA0)):
+            with self.subTest(codepoint=codepoint):
+                self.assertTrue(osnorm.has_control_chars(f"a{chr(codepoint)}b"))
+        self.assertFalse(osnorm.has_control_chars(" \u007e\u00a0中文"))
+
+    def test_path_safety_helpers_are_defensive(self) -> None:
+        # R6b 重构缝合（自 fixer-1 移植口径）：通用工具对非字符串/非法参数
+        # fail-closed，不抛 TypeError、不回显路径。
+        self.assertFalse(osnorm.has_control_chars(None))
+        self.assertFalse(osnorm.has_control_chars(7))
+        self.assertIsNone(osnorm.resolve_path(self.tmp, None))
+        self.assertIsNone(osnorm.resolve_path(None, "/x"))
+        self.assertIsNone(osnorm.resolve_path(self.tmp, "/x", require_within=1))
+        self.assertFalse(osnorm.is_within(None, str(self.tmp)))
+        self.assertFalse(osnorm.is_within(str(self.tmp), None))
+
+    def test_resolve_path_containment_matrix(self) -> None:
+        base = self.tmp / "base"
+        sibling = self.tmp / "base-other"
+        base.mkdir()
+        sibling.mkdir()
+        inside = base / "item"
+        outside = sibling / "item"
+        for value, target, allowed in (
+            ("item", inside, {None, True, False}),
+            (str(inside), inside, {None, True, False}),
+            (os.path.join("..", sibling.name, "item"), outside, {False}),
+            (str(outside), outside, {None, False}),
+        ):
+            for mode in (None, True, False):
+                with self.subTest(value=value, require_within=mode):
+                    self.assertEqual(osnorm.resolve_path(str(base), value, require_within=mode),
+                                     os.path.realpath(target) if mode in allowed else None)
+
+    def test_is_within_preserves_root_and_component_boundaries(self) -> None:
+        base = str(self.tmp / "base")
+        child = os.path.join(base, "child")
+        root = self.tmp.anchor
+        self.assertTrue(osnorm.is_within(child, base))
+        self.assertTrue(osnorm.is_within(base, base))
+        self.assertFalse(osnorm.is_within(base + "-other", base))
+        self.assertFalse(osnorm.is_within(base, child))
+        self.assertTrue(osnorm.is_within(child, root))
+        self.assertTrue(osnorm.is_within(root, root))
+        self.assertEqual(osnorm.resolve_path(root, root, require_within=True, must_exist=True),
+                         os.path.realpath(root))
+        self.assertFalse(osnorm.is_within("a\x00b", root))
+
+    def test_resolve_path_checks_existence_and_keeps_failures_private(self) -> None:
+        base = str(self.tmp)
+        existing = self.tmp / "actual"
+        existing.touch()
+        self.assertEqual(osnorm.resolve_path(base, existing.name, must_exist=True),
+                         os.path.realpath(existing))
+        self.assertEqual(osnorm.resolve_path(base, "missing"), os.path.join(os.path.realpath(base), "missing"))
+        self.assertIsNone(osnorm.resolve_path(base, "missing", must_exist=True))
+        self.assertIsNone(osnorm.resolve_path(base, ""))
+        self.assertIsNone(osnorm.resolve_path(base, "a\x00b"))
+        with mock.patch.object(os.path, "realpath", side_effect=OSError("private path")):
+            self.assertIsNone(osnorm.resolve_path(base, existing.name))
+            self.assertFalse(osnorm.is_within(str(existing), base))
+
+    def test_resolve_path_rejects_raw_and_resolved_controls(self) -> None:
+        base = os.path.realpath(self.tmp)
+        for codepoint in (0x01, 0x7F, 0x9F):
+            with self.subTest(codepoint=codepoint):
+                name = f"with-{chr(codepoint)}-control"
+                target = os.path.join(base, name)
+                self.assertIsNone(osnorm.resolve_path(base, name, reject_control_chars=True))
+                # Emulate an alias result even on hosts that disallow these filename characters.
+                with mock.patch.object(os.path, "realpath", side_effect=(base, target)):
+                    self.assertIsNone(osnorm.resolve_path(base, "alias", reject_control_chars=True))
+                with mock.patch.object(os.path, "realpath", side_effect=(base, target)):
+                    self.assertEqual(osnorm.resolve_path(base, "alias"), target)
+                absolute_alias = os.path.join(base, "alias")
+                with mock.patch.object(os.path, "realpath", side_effect=(base, target)):
+                    self.assertIsNone(osnorm.resolve_path(base, absolute_alias, require_within=False,
+                                                          reject_control_chars=True))
+                with mock.patch.object(os.path, "realpath", side_effect=(base, target)):
+                    self.assertEqual(osnorm.resolve_path(base, absolute_alias, require_within=False),
+                                     target)
+
+    def test_resolve_path_follows_symlink_before_dotdot(self) -> None:
+        if os.name != "posix":  # POSIX link fixture; host-independent checks cover the other cases.
+            return
+        base = self.tmp / "base"
+        outside = self.tmp / "outside"
+        nested = outside / "nested"
+        base.mkdir()
+        nested.mkdir(parents=True)
+        link = base / "link"
+        link.symlink_to(nested, target_is_directory=True)
+        value = "link/../leaf"
+        target = os.path.realpath(outside / "leaf")
+        self.assertEqual(osnorm.resolve_path(str(base), value, require_within=False), target)
+        self.assertIsNone(osnorm.resolve_path(str(base), value))
+        self.assertIsNone(osnorm.resolve_path(str(base), str(base / value), require_within=True))
+        self.assertEqual(osnorm.resolve_path(str(base), str(base / value)), target)
+        self.assertFalse(osnorm.is_within(str(link), str(base)))
+        self.assertTrue(osnorm.is_within(str(link), str(outside)))
+        self.assertEqual(osnorm.resolve_path(str(outside), str(link), require_within=True,
+                                            must_exist=True, reject_control_chars=True), os.path.realpath(nested))
 
 
 # ---------------------------------------------------------------- 性质 1：幂等

@@ -201,14 +201,17 @@ class BashDispatch(unittest.TestCase):
         self.assertIn("单独调用 apply_patch", self.reason(out))
 
     def test_d4_cc_read_then_bash_patch_allows(self):
-        # 全文 Read 记账后，CC Bash patch 不再 deny。
         self.invoke("post_read", "cc", **self.cc_read_payload())
         st = self.state()
-        self.assertTrue(st["reads"].get(core.GATE_FILE, {}).get("complete"),
-                        "CC 全文 Read 未成功记账（content 需与磁盘字节完全一致）")
         out = self.invoke("pre_bash", "cc", tool_name="Bash",
                        tool_input={"command": self.heredoc(self.block(["victim.txt"]))})
-        self.assertFalse(self.denied(out))
+        if os.name == "nt":
+            self.assertEqual(st["reads"], {})
+            self.assertTrue(self.denied(out))
+        else:
+            self.assertTrue(st["reads"].get(core.GATE_FILE, {}).get("complete"),
+                            "CC 全文 Read 未成功记账（content 需与磁盘字节完全一致）")
+            self.assertFalse(self.denied(out))
 
     def test_d5_codex_pre_bash_non_bash_tool_fail_closed(self):
         # fail-closed 未被放宽：tool_name != Bash 仍 deny + 「内部错误」。

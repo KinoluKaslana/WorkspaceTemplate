@@ -146,7 +146,7 @@ git status -sb                                  # 期望：ahead/behind 归零�
 - [ ] `bootstrap.python.runtime.identifier` 指向的 venv 存在，且 `python -V` 与 `bootstrap.python.version` 一致；
 - [ ] `template.local_clone` 存在、`git remote` 与 `source_repo` 一致（不同设备可能克隆在不同路径）；
 - [ ] `TEMPLATE_FILES` 全部存在（缺文件时 `verify_rules` 与 hooks 都会失真）；
-- [ ] `.workspace/skills/` 目录与 `skills/REGISTRY.md`、`TOOLS.md` 三方一致；
+- [ ] 各层目录、REGISTER、LOCK 及 `TOOLS.md` 事实对账；
 - [ ] hook 插件在本机是否真的启用（`HERMES_HOME/.env`、`hermes config get plugins.enabled`），未启用时守门不生效；
 - [ ] `gate_status.py --require <当前 harness> --ttl-minutes 30` 有运行期证据（跨设备最容易漏的一条：dsh 每次启动都要 `--patch`）；
 - [ ] `.workspace/.hook-state/` 被 git 忽略（设备间不共享会话账本）；

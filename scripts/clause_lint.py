@@ -8,6 +8,7 @@
   E7 正文没有与声明档位相符的情态词    E8 可机械判定的强条款标了 manual
   E9 强条款未复核（reviewed=false）    E7b check 不是可执行前缀
   E12 仓内文档引用了不存在的条款号    E13 章节号与被引条款实际所在章节不符
+  E14 certified_by 不在 INIT_CHECK_KEYS / sunk_to 不是已登记模板 skill
       （扫描 `.workspace/SEQUENCE.md`、`TOOLS.md`、`docs/**/*.md` 里的 `§<n> R<m>`）
 警告（默认 exit 0，--strict 算失败）：
   W1 同条款混用必须/不得   W2 模糊量词（尽量/必要时/建议/通常）
@@ -47,7 +48,7 @@ VAGUE = ("尽量", "必要时", "建议", "通常")
 # 这些触发条件下的事实可由脚本判定：强条款不许用 manual 糊过去
 MACHINE_CHECKABLE = {"hook", "gate-hermes", "template-sync",
                      "skills-registry", "docs", "docs-index", "policy-language",
-                     "rule-layering"}
+                     "rule-layering", "init-certification"}
 # 引用禁令本身的条款（正文列举被禁词）不触发 W2
 VAGUE_EXEMPT = {"R110"}
 
@@ -108,6 +109,45 @@ def check_clause_refs(bodies: dict) -> list:
             elif secs.get(rid) is not None and secs[rid] != n:
                 out.append({"level": "error", "clause": rid, "code": "E13",
                             "message": f"{rel} 写 §{n} {rid}，但 {rid} 实际在 §{secs[rid]}"})
+    return out
+
+
+def _script_import(name: str):
+    """按当前 ROOT/scripts 懒导入；夹具缺脚本时由 E14 报告而不是崩溃。"""
+    scripts = ROOT / "scripts"
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
+    try:
+        return __import__(name)
+    except Exception:                     # noqa: BLE001 - E14 会报告不可验证
+        return None
+
+
+def check_meta_contract(meta: dict) -> list[dict]:
+    """E14：certified_by 必须是认证键；sunk_to 必须是已登记模板 skill 路径。"""
+    out = []
+    preflight = _script_import("workspace_preflight")
+    verify = _script_import("verify_rules")
+    init_keys = getattr(preflight, "INIT_CHECK_KEYS", None) if preflight else None
+    template_files = getattr(verify, "TEMPLATE_FILES", None) if verify else None
+    for rid in sorted(meta, key=lambda r: int(r[1:]) if r[1:].isdigit() else 0):
+        item = meta[rid]
+        if "certified_by" in item:
+            value = item.get("certified_by")
+            if (not init_keys or not isinstance(value, str) or value not in init_keys):
+                out.append({"level": "error", "clause": rid, "code": "E14",
+                            "message": f"certified_by 非法（须属于 INIT_CHECK_KEYS）：{value!r}"})
+        if "sunk_to" in item:
+            value = item.get("sunk_to")
+            paths = value if isinstance(value, (list, tuple)) else [value]
+            for rel in paths:
+                if (not template_files
+                        or not isinstance(rel, str) or not rel
+                        or rel not in template_files
+                        or not (ROOT / rel).is_file()
+                        or not rel.startswith(".workspace/skills/")):
+                    out.append({"level": "error", "clause": rid, "code": "E14",
+                                "message": f"sunk_to 不是已登记模板 skill：{rel!r}"})
     return out
 
 
@@ -181,6 +221,7 @@ def lint() -> list[dict]:
                 if "可以" in sentence and re.search(r"必须|不得", sentence):
                     add("warn", rid, "W3", "同一句里出现「可以」授权与强义务，确认不是能力描述")
                     break
+    out += check_meta_contract(meta)
     out += check_clause_refs(bodies)
     return out
 

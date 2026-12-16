@@ -13,7 +13,7 @@ dsh **没有项目级自动发现**——不带 `--patch .dsh/workspace-gate/cor
 | cc | `.claude/settings.json`（项目受信后自动加载） | `.workspace/.hook-state/<scope>/gate.log` 里 `client=cc` |
 | codex | `.codex/hooks.json` | 同上，`client=codex` |
 | hermes | `HERMES_ENABLE_PROJECT_PLUGINS=true` + config `plugins.enabled` | 同上，`client=hermes` |
-| dsh | **每次启动**都要 `--patch`（无自动发现） | `.workspace/.dsh-gate.log` 的 `apply` 事件 + `.hook-state/<scope>/dsh-*.json` |
+| dsh | **每次启动**都要 `--patch`（无自动发现） | `.workspace/.dsh-gate.log` 的 `apply`（加载）+ `alive`（存活，旧插件回退 `apply`）+ `.hook-state/<scope>/dsh-*.json` 账本 |
 
 退出码：0 = 满足要求（或没给 `--require`）；1 = `--require` 里的 harness 没证据。
 """
@@ -146,27 +146,50 @@ def collect(workspace: Path) -> dict:
             if "gate.log" not in out[client]["sources"]:
                 out[client]["sources"].append("gate.log")
 
-    # dsh 双证：apply（插件确实被加载进 dsh）+ 账本（hook 确实处理过本工作区的事件）。
-    # 只要其一，就是「装了没跑」或「跑过没装」——SOL R1：必须同时成立。
-    dsh_apply_age = None
+    # dsh 三证：apply（插件确实被加载进 dsh）+ alive（同一加载实例仍在跑；旧插件回退 apply）
+    # + 账本（hook 确实处理过本工作区的事件）。同一工作区可有多个 dsh 进程：
+    # 必须按 PID 分别判定加载实例，再取「任一实例仍可用」；不能只看最新 apply。
+    dsh_instances = []          # [(liveness_age_minutes, used_alive)]
     dsh_log = workspace / ".workspace" / ".dsh-gate.log"
     if dsh_log.is_file():
-        newest = None
-        for line in osnorm.read_text(dsh_log, errors="replace").splitlines()[-2000:]:
+        apply_by_pid = {}
+        alive_by_pid = {}
+        # 不能只读末尾 2000 行：apply 只在启动时写一次，长会话的普通事件会把它挤出尾窗。
+        # 先按子串预筛再 JSON 解析，避免对整份日志逐行 json.loads。
+        for line in osnorm.read_text(dsh_log, errors="replace").splitlines():
+            if '"apply"' not in line and '"alive"' not in line:
+                continue
             try:
                 rec = json.loads(line)
             except ValueError:
                 continue
-            if not isinstance(rec, dict) or rec.get("event") != "apply":
+            if not isinstance(rec, dict):
+                continue
+            event = rec.get("event")
+            if event not in ("apply", "alive"):
                 continue
             if not _same_workspace(rec.get("cwd"), workspace):
                 continue
             ts = _parse_iso(rec.get("at"))
-            if (ts is not None and _age_minutes(ts) >= -FUTURE_SKEW_MIN
-                    and (newest is None or ts > newest)):
-                newest = ts
-        if newest is not None:
-            dsh_apply_age = _age_minutes(newest)
+            if ts is None or _age_minutes(ts) < -FUTURE_SKEW_MIN:
+                continue
+            pid = rec.get("pid")
+            pid_key = str(pid) if pid is not None else None
+            if event == "apply":
+                prev = apply_by_pid.get(pid_key)
+                if prev is None or ts > prev:
+                    apply_by_pid[pid_key] = ts
+            elif pid_key is not None:
+                prev = alive_by_pid.get(pid_key)
+                if prev is None or ts > prev:
+                    alive_by_pid[pid_key] = ts
+        for pid_key, apply_ts in apply_by_pid.items():
+            alive_ts = alive_by_pid.get(pid_key)
+            if alive_ts is not None and alive_ts >= apply_ts:
+                dsh_instances.append((_age_minutes(alive_ts), True))
+            else:
+                # 旧插件没有 alive，或同 PID 的心跳早于本次加载：退回 apply 的 TTL。
+                dsh_instances.append((_age_minutes(apply_ts), False))
 
     ledgers = sorted(p for d in _state_dirs(workspace) for p in d.glob("dsh-*.json"))
     ledger_age = None
@@ -202,9 +225,17 @@ def collect(workspace: Path) -> dict:
         if ledger_age is None or age < ledger_age:
             ledger_age = age
     out["dsh"]["sessions"] = len(ledgers)
-    if dsh_apply_age is not None and ledger_age is not None:
-        out["dsh"]["last_seen_minutes"] = max(dsh_apply_age, ledger_age)   # 两证都必须新鲜
-        out["dsh"]["sources"] = [".dsh-gate.log:apply", "dsh-session"]
+    if dsh_instances and ledger_age is not None:
+        # 每个加载实例各自算「心跳（或旧插件 apply）+ 账本」的年龄；
+        # 工作区只要有一个实例仍新鲜就算接线，取最年轻的那个作为 last_seen。
+        best_age, best_alive = min(
+            ((max(age, ledger_age), used_alive) for age, used_alive in dsh_instances),
+            key=lambda item: item[0])
+        out["dsh"]["last_seen_minutes"] = best_age
+        sources = [".dsh-gate.log:apply", "dsh-session"]
+        if best_alive:
+            sources.insert(1, ".dsh-gate.log:alive")
+        out["dsh"]["sources"] = sources
 
     # hermes：项目级 plugin 的在场信号是它自己的日志（不经 hook.py，所以 gate.log 里没有 client=hermes）
     hermes_log = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes")) / "logs" / "workspace-gate-plugin.log"

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "cc",
+  "description": "Claude Code native Read: the range body is file.content only; file metadata stays in its own container.",
+  "tools": {
+    "Read": {
+      "transport": ["structured"],
+      "response": {
+        "body": ["file.content"],
+        "success": [],
+        "unwrap": "content_blocks"
+      }
+    }
+  }
+}
