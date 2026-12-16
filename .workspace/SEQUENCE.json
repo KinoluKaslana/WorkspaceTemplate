@@ -1,5 +1,5 @@
 {
-  "active_epoch": "3.9.0",
+  "active_epoch": "3.9.1",
   "epochs": [
     {
       "epoch": "3.8.5",
@@ -23,6 +23,12 @@
       "epoch": "3.9.0",
       "from_release": "3.9.0",
       "note": "承接 v3.9.0 发布",
+      "started_at": "2026-12-16"
+    },
+    {
+      "epoch": "3.9.1",
+      "from_release": "3.9.1",
+      "note": "承接 v3.9.1 发布",
       "started_at": "2026-12-16"
     }
   ],
