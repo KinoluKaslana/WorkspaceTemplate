@@ -355,6 +355,7 @@ class FailClosed13(CertBase):
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0,
                      "root 不受 chmod 限制")
+    @unittest.skipIf(os.name == "nt", "POSIX shell stub / chmod semantics")
     def test_n1_permission_denied_local_and_v1_all_entries(self):
         for target, mode in ((".local", 0o000), (".local", 0o100),
                              (".local/v1", 0o000)):
@@ -511,6 +512,7 @@ class FailClosed13(CertBase):
         self.assertEqual(rc, 1, data)
         self.assert_error(data, "E_VENV_BROKEN")
 
+    @unittest.skipIf(os.name == "nt", "POSIX shell stub / chmod semantics")
     def test_c8_python_too_old(self):
         boot = default_boot(python={"mode": "local-venv",
                                     "runtime": {"identifier": ".venv-314"}})

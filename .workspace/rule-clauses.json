@@ -283,7 +283,7 @@
   },
   "tests/test_skill_registry.py": {
     "clauses": {},
-    "file_sha256": "b93365da20ecbe7b17286d96951825ba7e76454b611f353576be0ec2358a264b",
+    "file_sha256": "74de94620067819fdee025831420a441cb557b4fed4f5bdf417fbe2849420d9f",
     "marked": 0
   },
   "scripts/workspace_preflight.py": {
@@ -323,12 +323,12 @@
   },
   "tests/test_init_certification.py": {
     "clauses": {},
-    "file_sha256": "31b28967c9f4731f9e27c6f4a580086e0a7ac436567a44fec8e7b47d8aa7ecd5",
+    "file_sha256": "566b8a975253eb70152d7cd65b3d7cfc419d406265c471c6cb62ac89c7738194",
     "marked": 0
   },
   "tests/test_migration_r4.py": {
     "clauses": {},
-    "file_sha256": "6b566fa5f6654bedaf6a2e909948f0942f74fc3ac7e299d3e815409657b7fab5",
+    "file_sha256": "e239eb670982467c85bb968f144dcdf3b8f5cb988f25519c44d8cd8c80bcffa8",
     "marked": 0
   },
   "tests/test_migration_r5.py": {
@@ -408,7 +408,7 @@
   },
   "tests/test_template_sync_rollback.py": {
     "clauses": {},
-    "file_sha256": "5d4d07e8bdf28bea256ee3332972363c53ce8b31b21656be8fd2104eaf8e484c",
+    "file_sha256": "7d3b401217422ab21a70767696802780d312c374612124bced7d9988223db44c",
     "marked": 0
   },
   "tests/test_clause_lint.py": {
@@ -493,7 +493,7 @@
   },
   "tests/test_pwsh_writes.py": {
     "clauses": {},
-    "file_sha256": "9a73bea4f1e3831f08ff07545c802da4c40bc6d3a284542ff0062343d02956f7",
+    "file_sha256": "4ba8624a1ad472143b19d5dbcb96d099db08706e97ebcbee2c1e8a8596c49ee2",
     "marked": 0
   },
   "scripts/clause_lint.py": {
@@ -688,7 +688,7 @@
   },
   "tests/test_hook_codex_bash.py": {
     "clauses": {},
-    "file_sha256": "e734cdf4d2f2f46e760e503838f26156c05c97f03ed9beb3bd6674d7fc3ec474",
+    "file_sha256": "194be7d28e08d2737f584846aaa4ad31c7b6048861ea5cc87e38cd09b5086819",
     "marked": 0
   },
   "tests/test_normalize_response.py": {

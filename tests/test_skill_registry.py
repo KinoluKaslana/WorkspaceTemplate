@@ -21,7 +21,7 @@ class SkillRegistry(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="skill-registry-")
         self.addCleanup(tmp.cleanup)
-        self.tmp = Path(tmp.name)
+        self.tmp = Path(tmp.name).resolve()
         self.ws = build(self.tmp, {"demo-agent": FULL.format(name="demo-agent")})
 
     def command(self, *args):
