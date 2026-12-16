@@ -5,6 +5,10 @@
 
 **发布收尾（2026-11-28）**：R53 hotfix 随 3.8.2 合并；main 移出 dev 专属文件与迭代日志，注册表同步摘除 _DEV 两键。
 
+## 3.9.2（2026-12-16）
+
+补全 3.9.1 CI 修复：Windows D13 读证/权限测试边界、路径/环境适配（skill_registry、rollback、migration_r4、pwsh）；功能不变。
+
 ## 3.9.1（2026-12-16）
 
 修复 3.9.0 CI：docs 命中度、workspace_preflight 不可读 .local 边界、Windows D13 读证测试/CI 边界；功能不变。

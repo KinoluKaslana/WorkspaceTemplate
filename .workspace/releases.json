@@ -119,5 +119,16 @@
       "AGENT_RULES.md": "c8d81e700d17152e",
       "CHANGELOG.md": "6ba4f043f20c097b"
     }
+  },
+  {
+    "version": "3.9.2",
+    "date": "2026-12-16",
+    "summary": "补全 3.9.1 CI 修复：Windows D13 读证/权限测试边界、路径/环境适配（skill_registry、rollback、migration_r4、pwsh）；功能不变。",
+    "commit": null,
+    "tag": null,
+    "files_sha256": {
+      "AGENT_RULES.md": "abff9755879ec235",
+      "CHANGELOG.md": "2ea360fcddcd10c5"
+    }
   }
 ]
