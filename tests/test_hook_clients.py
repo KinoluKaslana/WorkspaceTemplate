@@ -134,6 +134,7 @@ class HookCase(unittest.TestCase):
             tool_input={"file_path": str(self.gate), "content": "x"}))
 
 
+@unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
 class CCFileContent(HookCase):
     def test_file_content_records_complete(self):
         self.post_cc(self.cc_response())
@@ -181,6 +182,7 @@ class CCFileContent(HookCase):
         self.assertEqual(self.deny_cc_write(), "deny")
 
 
+@unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
 class DshBodySources(HookCase):
     def test_root_content_records(self):
         self.post_dsh(self.dsh_response(dsh_wrapped()))
@@ -287,6 +289,7 @@ class DshBodySources(HookCase):
         self.assertEqual(self.deny_dsh_write(), "")
 
 
+@unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
 class DshAncestorTypes(HookCase):
     """reviewer-1 v2 MF（自 fixer-1 移植）：显式非文本祖先拒绝 dsh 候选。"""
 

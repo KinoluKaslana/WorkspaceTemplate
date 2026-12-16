@@ -75,7 +75,7 @@ jobs:
             exit 1
           fi
       - name: dsh harness (node)
-        if: always()
+        if: always() && runner.os != 'Windows'   # D13：Windows 读证 unknown，harness 读证链暂不在 Windows 跑
         shell: bash
         # harness 要求跑在一个「看起来像工作区」的目录上（要 .dsh/workspace-gate/plugin.js
         # 与 .workspace/hooks/hook.py），而且它会改写夹具里的 AGENT_RULES.md（修订撤销用例）。

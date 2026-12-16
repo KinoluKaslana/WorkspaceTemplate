@@ -2287,7 +2287,10 @@ def main(argv: list[str]) -> int:
     source = ((boot.get("template") or {}).get("source_repo") or "").strip()
     pushes = _origin_push_urls(ws)
     is_template_repo = any(classify_repo(url, source, base=ws) == "template" for url in pushes)
-    runtime_files = sorted((ws / ".workspace" / ".local" / "v1").glob("*/runtime.json"))
+    try:
+        runtime_files = sorted((ws / ".workspace" / ".local" / "v1").glob("*/runtime.json"))
+    except OSError:
+        runtime_files = []
     if is_template_repo and runtime_files:
         rows.append(item(
             "template_runtime", {"push": pushes, "template_source": source},
