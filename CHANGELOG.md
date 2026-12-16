@@ -5,6 +5,10 @@
 
 **发布收尾（2026-11-28）**：R53 hotfix 随 3.8.2 合并；main 移出 dev 专属文件与迭代日志，注册表同步摘除 _DEV 两键。
 
+## 3.9.1（2026-12-16）
+
+修复 3.9.0 CI：docs 命中度、workspace_preflight 不可读 .local 边界、Windows D13 读证测试/CI 边界；功能不变。
+
 ## 3.9.0（2026-12-16）
 
 3.8.7 epoch R1–R6 合入：D7 认证/政策精简/迁移引擎与实迁入口（R1–R5）、R6a 客户端守门通用适配、R6b gate-profile 自更新 skill、R6c skills 三层登记 REGISTER/LOCK + skill-registry gate；R6c 两席复核（reviewer-2 PRO 已取消）pass-with-notes/0。

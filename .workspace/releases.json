@@ -108,5 +108,16 @@
       "AGENT_RULES.md": "9500d7199987679c",
       "CHANGELOG.md": "4e2deedbc49b9bed"
     }
+  },
+  {
+    "version": "3.9.1",
+    "date": "2026-12-16",
+    "summary": "修复 3.9.0 CI：docs 命中度、workspace_preflight 不可读 .local 边界、Windows D13 读证测试/CI 边界；功能不变。",
+    "commit": null,
+    "tag": null,
+    "files_sha256": {
+      "AGENT_RULES.md": "c8d81e700d17152e",
+      "CHANGELOG.md": "6ba4f043f20c097b"
+    }
   }
 ]
