@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 6.3.8.7（2026-12-16，R6@3.8.7）
+
+R6@3.8.7（dev 6.3.8.7）：R6a 客户端守门通用适配（Track1/2）+ R6b gate-profile 自更新 skill + R6c skills 三层登记/REGISTER+LOCK/skill-registry gate；R6c 两席复核（reviewer-1 SOL、reviewer-3 flash；reviewer-2 PRO 按用户席位调整取消）pass-with-notes/0；R6c-3 TemplateDev 迁移完成（grill-me 整仓 submodule 8497ce43…；三层 40/12/3）。
+
 ## 5.3.8.7（2026-12-13，R5@3.8.7）
 
 R5 v1 实迁与收尾：R5b 迁移入口/skills/TOOLS/CHANGELOG + 8 项 R5 回归；R5a 4/4 样本与主工作区迁移 20261212T171619Z（initialized、grandfathered=[]、.local BOUND）；三席 pass/0（reviewer-1 Claude medium 临时 / reviewer-2 DeepSeek high 临时 / reviewer-3 flash max；用户接受不重跑）。R6 6.3.8.7 仅计划，单独 commit。
@@ -200,6 +204,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R6@3.8.7
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-16"`
+
+- **dev_seq** `6`
+
+- **epoch** `"3.8.7"`
+
+- **files_sha256** `null`
+
+- **iterations** `1`
+
+- **iterations_sha256** `"1a1fbcecfe3ddc4e4796d5be73317141926232560681a1478df0c1f973474bf6"`
+
+- **policy_version** `"3.8.7"`
+
+- **round** `6`
+
+- **tag** `null`
+
+- **version** `"6.3.8.7"`
+
+- **version_rule** `"per-release"`
 
 ### R5@3.8.7
 
