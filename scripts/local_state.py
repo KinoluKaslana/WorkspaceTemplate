@@ -327,12 +327,25 @@ def _write_fd_synced(target: Path, payload: str) -> None:
         os.fsync(fh.fileno())
 
 
-@contextmanager
-def _locked(cid: str) -> Iterator[None]:
-    uid = getattr(os, "getuid", lambda: 0)()
-    lock_dir = Path(tempfile.gettempdir()) / f"workspace-template-locks-{uid}"
+def _lock_file_path(cid: str, *, base: Path | None = None,
+                    lock_dir: Path | None = None) -> Path:
+    """Resolve a lock file path.
+
+    Legacy callers use the effective tempdir plus a per-uid lock directory.
+    Callers may instead pass a fixed ``lock_dir`` (TMPDIR-independent state)
+    or a ``base`` root that receives the legacy per-uid directory.
+    """
+    if lock_dir is None:
+        uid = getattr(os, "getuid", lambda: 0)()
+        root = Path(base) if base is not None else Path(tempfile.gettempdir())
+        lock_dir = root / f"workspace-template-locks-{uid}"
+    lock_dir = Path(lock_dir)
     lock_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    lock_path = lock_dir / f"{cid}.lock"
+    return lock_dir / f"{cid}.lock"
+
+
+@contextmanager
+def _locked_path(lock_path: Path) -> Iterator[None]:
     handle = open(lock_path, "a+b")
     try:
         if os.name == "nt":                                # pragma: no cover - Windows
@@ -355,6 +368,12 @@ def _locked(cid: str) -> Iterator[None]:
         except OSError:
             pass
         handle.close()
+
+
+@contextmanager
+def _locked(cid: str, *, lock_dir: Path | None = None) -> Iterator[None]:
+    with _locked_path(_lock_file_path(cid, lock_dir=lock_dir)):
+        yield
 
 
 def read_state(workspace: Path, workspace_id: str, ident: Identity | None, *,

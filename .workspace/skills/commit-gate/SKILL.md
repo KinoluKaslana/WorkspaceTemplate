@@ -89,6 +89,6 @@ CI 侧同一条命令：`.github/workflows/ci.yml` 的治理 job 跑 `scripts/ch
 ## 维护
 
 - 阶段表变更（新增/重排/改参数）：同步改 `scripts/check_all.py` 的 `STAGES`、`docs/tools.md` 的阶段表与 `CHANGELOG.md`，再跑 `--full`。
-- 改本 skill 后：`<venv-python> scripts/skill_audit.py --strict`；登记在 `skills/REGISTRY.md` 与 `TOOLS.md` 两处（`--sync-registry` 可重排，但描述手写）。
+- 改本 skill 后：`<venv-python> scripts/skill_audit.py --strict`；登记在 `.workspace/skills/REGISTRY.md` 与 `TOOLS.md` 两处（`--sync-registry` 可重排，但描述手写）。
 - 版本语义：PATCH=措辞；MINOR=新增步骤/阶段约束；MAJOR=改变提交门口径（例如并入测试）。
 - 与 `release` 的分工：release 管版本记录与 tag，commit-gate 管提交前质量门；`release --apply` 之后仍必须走本 skill 三连。

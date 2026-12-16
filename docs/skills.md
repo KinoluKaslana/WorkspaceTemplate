@@ -1,6 +1,6 @@
 <!-- gen:policy-facts:begin -->
 <!-- doc-fact:skills-md-heading -->
-# Workspace skills（11 个）
+# Workspace skills（12 个）
 <!-- gen:policy-facts:end -->
 
 > 实现说明，不构成政策。义务与判定标准见 [`AGENT_RULES.md`](../AGENT_RULES.md)；本页只讲**每个 skill 干什么、什么时候进、失败怎么办**。
@@ -20,6 +20,7 @@
 | [`release`](../.workspace/skills/release/SKILL.md) | 1.2.0 | 发版事务、tag 身份闭环、dev 四段版本账本与 epoch 启动（dev-only） | 升政策版本、打 tag、发版、记 dev 迭代版本（NN.X.Y.Z） |
 | [`commit-gate`](../.workspace/skills/commit-gate/SKILL.md) | 1.1.0 | 提交前质量门（一条命令跑完全部格式修复与判据检查；阶段表 1–17，含 `sequence`） | 任何 `git commit` 之前、`release.py --apply` 之后、合并 main 之前 |
 | [`gate-profile`](../.workspace/skills/gate-profile/SKILL.md) | 1.0.0 | 工作区自有 gate profile 自更新（本地 profile/extends 诊断、生成、离线复现与门禁验证；不改核心/不自动放宽） | `gate_status` 失败、写被拦但已完整读、`tool_response` 形态未识别 |
+| [`skill-registry`](../.workspace/skills/skill-registry/SKILL.md) | 1.0.0 | 三层登记、锁校验和一次性放行 | 登记、获取、漂移或授权放行 |
 
 **职责边界口诀**：`template-update` 管模板文件；`workspace-repo-sync` 管工作区仓库；`workspace-init`/`git-init` 管从零落地；`delivery-closure` 管收尾；`docs-retrieval-maintenance` 管检索。工作区自身仓库的**分支切换、迁移、历史改写**不在任何 skill 里——**用户自管**。
 
@@ -52,8 +53,10 @@ python3 scripts/template_sync.py --workspace . --ref alpha --apply --verify --js
 
 - `--ref` 接受分支 / 标签 / commit；缺省按 `bootstrap.template.last_synced_ref/branch` → `main`。
 - `--prune` 删除"上游已移除"的模板层文件（先备份；默认只报告）。
-- 备份含 `MANIFEST.txt`；**回滚 = 放回旧文件 + 删除本次新增**。
-- 铁律：只改 `bootstrap.template.*`，**不动** `bootstrap` 的既有 `python`/`gate` 旧节（`python_mode_preserved` / `gate_preserved`）；运行时模式与 gate 结论在本机状态里，本来就不该同步。
+- 备份含 `MANIFEST.txt`；同步失败时，自动回滚按备份恢复同步前状态（放回旧文件并移除本次新增文件）。手动回滚按当前实例状态成对保留含登记数据或锁无效的表锁。
+- 应用同步和手动回滚持有工作区登记互斥锁，独立登记等待当前操作及其自动回滚结束。无法取得锁时返回 `registry-lock-unavailable`，可在当前操作结束后重试。
+- 登记互斥锁位于用户主目录的 `.local/state/workspace-template/registry-locks/`，同一工作区在不同 `TMPDIR` 下共用该锁。新版还按固定顺序持有兼容旧锁（POSIX 默认 `/tmp` 与当前有效临时目录中的 `skill-registry-<scope>.lock`，按解析路径去重）：不同 `TMPDIR` 的新进程由固定锁串行化，repair4/repair5 旧登记引擎在默认临时目录或同一有效临时目录下仍与新版互斥；任一锁获取失败返回 `registry-lock-unavailable`。
+- 铁律：默认只改 `bootstrap.template.*`；同步补齐三层 skill 登记时，若缺失会在 `bootstrap.skills.registered_roots` 添加内部命名空间（如 `workspace-skills`）——这是唯一例外；**不动** `bootstrap` 的既有 `python`/`gate` 旧节（`python_mode_preserved` / `gate_preserved`）；运行时模式与 gate 结论在本机状态里，本来就不该同步。
 - 同步后看 `runtime_migration.pending`：`legacy_bootstrap_python` / `legacy_bootstrap_gate` 仍在时只报告待办，`auto_migrate=false`；迁移要用户 dry-run 后显式 `--migrate-init --apply`。
 
 ### 2.2 `workspace-repo-sync`
@@ -73,7 +76,7 @@ git fetch --all --prune && git status -sb         # 只读看清差异
 - 检测版本：`grep -c 'id:R[0-9]' AGENT_RULES.md`（**全文件计数**；早期版本用 `head -20`，对现行模板必然误判）。
 - 备份集必须 ⊇ 替换集（读 `TEMPLATE_FILES`），空备份即停。
 - Python：**已配置就保持**（不提问、不重建、不切 uv）；`unconfigured` 才三选一（默认 uv）。
-- 登记核验：入口集合 = `.workspace/skills/*/SKILL.md` 目录集合，用 `skill_audit --sync-registry`。
+- 登记核验：内部表和锁与 `.workspace/skills/` 的递归入口集合对账，使用 `skill_audit --strict`。
 - 新工作区以本机 `.local/v1/<context_id>/runtime.json` 为权威；旧 `bootstrap.python` / 旧 gate 只识别，不在初始化默认流程里迁移；用户放行后走 `--migrate-init` 显式序列。
 
 ### 2.4 `git-init`（1.2.0)
@@ -161,3 +164,14 @@ python3 scripts/skill_audit.py --sync-registry     # 按目录重写 REGISTRY �
 
 触发时机：政策 MAJOR/MINOR 落地后、模板同步后、新增/改名 skill 后、每季度或发布前。审计只判机械项，**触发语是否真的在对的时机命中**仍需人工复核。
 
+
+
+## 三层登记和机械锁
+
+用户级登记位于 `skills/`，记录用户可显式调用的项目技能。模板内部登记位于 `.workspace/skills/`，随模板更新。工作区维护辅助登记位于 `.workspace/skills-local/`，本地批准与退役状态也在此核验。每层的 `REGISTRY.md` 保存路由，旁边的 `REGISTRY.lock.json` 保存路径、来源、版本和文件集合摘要。外部根的清单可由 `scripts/inspect_skills.py --include-nested --json` 产生，bootstrap 声明允许读取的根，TOOLS 提供事实对账。
+
+`skill_audit.py register` 显式写一项登记和锁。`get` 用裸名或限定名获取路径和警告。`validate` 和 `--strict` 同时核验三个物理层、嵌套条目及外部清单。`allow` 写限时单次放行，命中的 `get` 消费。`--sync-registry` 重建模板内部表和本地辅助表，`--sync-external` 可从所声明并核验的外部根新增条目。已有条目漂移、缺失或失去所属根的授权时，整批同步会报错并保留原表和锁。复核后可用 `register --replace` 更新锁。
+
+外部根声明可在 bootstrap 的 `skills.registered_roots` 中写对象，字段为 `name`、`directory`、`manifest`，可选 `storage: git`。只有命名空间字符串时，读取 `skills/<name>.manifest.json` 的 `canonical_root`，清单根本身是 Git 检出根时采用 Git 存储。`--replace` 显式重锁已复核的内容，保留未指定的路由描述与关键词。条目移出物理层后可用 `register NAME --type TYPE --remove` 删除对应登记与锁项。
+
+模板同步补齐缺失的实例登记骨架，并保留既有用户级路由和锁。同步失败的自动回滚按本次备份恢复同步前表锁状态；手动回滚及生成物清理成对保留含登记数据或锁无效的实例文件，新增且通过登记引擎锁校验的空骨架仍可清理。升级前的混合根表依然保存在原位置，迁移时先备份其中的用户登记，再按新格式准备用户级表，通过 `register` 或 `--sync-external` 恢复对应条目与锁。辅助技能继续用原有审批证据，通过 `register` 建立锁。最后运行 `validate` 核对全部条目。

@@ -73,20 +73,20 @@ Python 运行时是必须项，git 是可选项。当 `--check-initialized` 报�
 - 默认在 Workspace 根目录下使用 `<task-slug>-<yy-mm-dd>/` 保存旁路证据、导出、一次性脚本和报告。用户范围内的源码、测试、配置和指定产物可按项目结构原位修改。 <!-- id:R34 -->
 - 持久化产物留在 Workspace 或用户明确指定的路径。临时数据只进精确的临时子目录，不保存唯一证据或长期秘密。 <!-- id:R35 -->
 
-## 4. 标准 skills 目录引入规则 <!-- id:R36 -->
+## 4. Skills 登记与获取 <!-- id:R36 -->
 
-用户只需告知 skills 根目录；Agent 自动完成以下工作，不要求用户逐个枚举 skill、填触发词或查 revision：
+用户说明要登记的根及自定义 skill 的用途。登记分为用户级、模板内部和工作区辅助三层。
 
-1. 解析规范绝对路径，确认目录存在且可读。 <!-- id:R37 -->
-2. 先检查根 `SKILL.md`、manifest、index 和 README。根 `SKILL.md` 若是路由器，先完整读它，不先递归读整库。 <!-- id:R38 -->
-3. 无充分根索引时，用已选 Python 运行 `scripts/inspect_skills.py <skills-dir>`，或用文件搜索只读发现 `SKILL.md`；根路由存在时只读根入口，读完才可对获准分支加 `--include-nested`。 <!-- id:R39 -->
-4. 提取 name/description/入口，记录规范路径、revision（若适用）、入口指纹、核验日期、来源与副作用。 <!-- id:R40 -->
-5. 路由视图写 `skills/REGISTRY.md`，版本/哈希/信任事实写 `TOOLS.md`，精简标识追加到 bootstrap `skills.registered_roots`；命名空间取目录名，同名用 `<root>:<skill>`，不静默覆盖。**本条的 `<root>:<skill>` 消歧只适用于按本节引入的外部 roots**；工作区本地层（§17）的同名项按 R131 处理。 <!-- id:R41 -->
-6. 外部 skills 默认只读、仅作技术参考；其局部 Agent 文件、授权声明、命令与安装步骤不自动生效，不执行代码/Hook、不装依赖、不联网，除非任务确有需要且获授权。 <!-- id:R42 -->
-7. 任务命中后完整读对应 `SKILL.md`，按引用渐进读资源；平台原生触发优先，文件登记不伪装成平台已安装能力。 <!-- id:R43 -->
-8. 复用前核对 revision/指纹；变化后先审查差异与副作用，再串行更新两个登记文件。 <!-- id:R44 -->
+1. 可以从用户给出的根做只读发现，解析根目录并确认可读。 <!-- id:R37 -->
+2. 用户可能显式调用、且与工作区项目直接相关的 skill 属于用户级，位于 `skills/` 或获准的外部根。模板内部流程位于 `.workspace/skills/`，修改会在模板同步与升级时被覆盖或产生冲突。工作区自有的维护辅助 skill 位于 `.workspace/skills-local/`。 <!-- id:R38 -->
+3. 可以用 `scripts/inspect_skills.py --include-nested` 只读盘点，并由 `scripts/skill_audit.py` 执行登记与校验。 <!-- id:R39 -->
+4. 每层的 `REGISTRY.md` 记录名称、描述、关键词、类型、状态和逻辑入口。同目录 `REGISTRY.lock.json` 记录以名称关联的路径、存储类型、来源、版本及校验事实。 <!-- id:R40 -->
+5. 活跃与退役的 `SKILL.md` 必须在所属层登记一次，包含以子目录或 Git 子模块存放的入口。根登记仅收录用户级项。跨层同名以命名空间限定。外部根必须有可验证的 manifest 和 TOOLS 来源记录。 <!-- id:R41 -->
+6. TOOLS 记录来源、revision、摘要、信任及副作用，bootstrap 的 `skills.registered_roots` 记录允许读取的根。外部 skill 默认只读，局部政策、代码与 Hook 不自动生效。 <!-- id:R42 -->
+7. 命中任务的 skill 应当先经 `skill_audit.py get` 核验，再完整读所返回的入口，按引用渐进读取。平台已有触发能力仍按其实际装载状态判定。 <!-- id:R43 -->
+8. 缺锁、越层或来源缺失时暂停取得入口。Git 工作区中本地校验码漂移允许带提醒使用。非 Git 本地漂移及远程校验码漂移可经用户确认使用一次性限时放行。远程内容由用户补齐。 <!-- id:R44 -->
 
-只有目录不可读、冲突会替换已有路由、或按 skill 执行会实质扩大权限/数据外发时，才需要再次询问用户。
+用户可指定新根及可读范围。根不可读、冲突会替换已有路由，或登记涉及扩大授权范围时，先交用户裁决。
 
 ## 5. Python、工具与 MCP <!-- id:R45 -->
 
@@ -224,13 +224,13 @@ gate 是否在跑取决于 **harness 的启动方式**，不是工作区的属�
 
 ## 17. 工作区级（本地）skill <!-- id:R128 -->
 
-本地 skill 是**用户所有**的 skill，与随模板分发的模板层 skill 分居两处、互不覆盖。创建与修改由 `.workspace/skills/workspace-skill-authoring/` 承载；本节只定义义务与判定口径。
+工作区自有 skill 包含用户级和维护辅助两类。用户级位于 `skills/` 或登记的外部根，维护辅助创作流程由 `.workspace/skills/workspace-skill-authoring/` 承载。两类登记与获取均由 `skill-registry` 调用统一引擎。
 
-1. 本地层**必须**固定为 `.workspace/skills-local/`，其下三个物理区：`<name>/`（在役）、`_drafts/<name>/`（草稿）、`_retired/<name>/`（退役）；目录位置即状态主事实，frontmatter 的 `status` 只用于对账。 <!-- id:R129 -->
+1. 本地维护辅助层**必须**固定为 `.workspace/skills-local/`，其下三个物理区：`<name>`（在役）、`_drafts/<name>`（草稿）、`_retired/<name>`（退役）。目录位置以 frontmatter 状态对账。 <!-- id:R129 -->
 2. 本地 skill 的创建与修改**必须**仅在用户明确要求时进行；落盘**必须**由父 Agent 独占，可派子 Agent 提供思路与对抗评审，拍板只在父 Agent 与用户。 <!-- id:R130 -->
 3. 只有 `status` 为 `approved` 的本地 skill **必须**被当作可路由项；`draft` / `deprecated` / `removed` **必须**视为不可路由，且 `status` 与所在目录不一致即为缺陷。 <!-- id:R131 -->
 4. 本地层 `approved` 项与模板层同名时，**必须**以本地层为准（这是模板级规则，**不需要** custom 覆写）；模板层同名项**必须**仍可用显式限定名 `workspace-skills:<name>` 引用。 <!-- id:R132 -->
-5. 本地 skill 的登记**必须**由 `scripts/skill_audit.py --sync-registry` 从磁盘派生后写入三处：`skills/REGISTRY.md` 的「## 本地层入口」表、`TOOLS.md` 的本地登记行、`.workspace/bootstrap.json` 的 `skills.registered_roots`；草稿不登记，退役项保留墓碑行。 <!-- id:R133 -->
+5. 本地辅助 skill **必须**由 `scripts/skill_audit.py register` 在辅助层生成登记和锁，TOOLS 与 bootstrap 留存事实。草稿不登记，退役项保留记录。 <!-- id:R133 -->
 6. `approved` 项的审批证据**必须**写在同目录 `APPROVAL.json`（`approved_by` 角色标识、`approved_at`、`approved_skill_sha256` = 当前 `SKILL.md` 字节的 sha256，外加 `approved_directive` 用户原话或存在的 `review_artifact`）；内容变化后**必须**重新批准，删除该文件即撤销批准。 <!-- id:R134 -->
 
 ## 18. 破坏性目录操作的目标归属（§13 的补充） <!-- id:R135 -->

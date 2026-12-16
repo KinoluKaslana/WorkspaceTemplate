@@ -110,8 +110,10 @@ def _sha256(path: Path) -> str:
 
 
 def _git(root: Path) -> dict[str, Any] | None:
+    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
+
     def run(*args: str) -> subprocess.CompletedProcess[str]:
-        return osnorm.run_text(["git", "-C", str(root), *args], check=False, timeout=8)
+        return osnorm.run_text(["git", "-C", str(root), *args], check=False, timeout=8, env=env)
 
     try:
         top = run("rev-parse", "--show-toplevel")

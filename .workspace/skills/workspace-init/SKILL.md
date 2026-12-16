@@ -186,7 +186,7 @@ remote 指向他处 / 历史无法确认 → **暂停，向用户展示发现并
 
 ### 第 7 步：skills 登记核验
 
-确认 `skills/REGISTRY.md` 有 `workspace-skills` 命名空间，且**入口集合 = `.workspace/skills/*/SKILL.md` 目录集合**（不要写死名单）；跑 `python3 scripts/skill_audit.py --strict`，需要重排时用 `--sync-registry`；`bootstrap.json` 的 `skills.registered_roots` 含 `workspace-skills`。缺则补登记（TOOLS.md 同步「workspace-skills」小节条目）。
+确认 `.workspace/skills/REGISTRY.md` 及其同目录锁对应 `workspace-skills`，且**入口集合 = `.workspace/skills/*/SKILL.md` 目录集合**（不要写死名单）；跑 `python3 scripts/skill_audit.py --strict`，需要重排时用 `--sync-registry`；`bootstrap.json` 的 `skills.registered_roots` 含 `workspace-skills`。缺则补登记（TOOLS.md 同步「workspace-skills」小节条目）。
 
 ### 第 8 步：全量验证
 

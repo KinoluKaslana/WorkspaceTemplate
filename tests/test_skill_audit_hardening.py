@@ -16,9 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import osnorm  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_skill_audit import FULL, audit, build  # noqa: E402
+from test_skill_audit import AUXILIARY, INTERNAL, FULL, audit, build, local_tool_row, register_local  # noqa: E402
 
-LOCAL_FULL = FULL.replace('version: 1.0.0', 'version: 1.0.0\nstatus: {status}')
+LOCAL_FULL = FULL.replace('version: 1.0.0', 'version: 1.0.0\nstatus: {status}') + "\n## 输入输出\n\n读：测试资料。\n"
 
 
 def add_local(ws: Path, name: str, status: str = "approved", area: str = "", raw: bytes | None = None) -> Path:
@@ -37,7 +37,7 @@ def approve(d: Path, body: bytes, **over) -> None:
 
 
 def registry_text(ws: Path) -> str:
-    return osnorm.read_text(ws / "skills" / "REGISTRY.md", bom=False, newline="preserve")
+    return osnorm.read_text(ws / INTERNAL, bom=False, newline="preserve")
 
 
 class Hardening(unittest.TestCase):
@@ -49,10 +49,13 @@ class Hardening(unittest.TestCase):
     def test_t1_retired_path(self):
         """退役项登记路径必须是 _retired/。"""
         ws = build(self.root, {"demo": FULL.format(name="demo")})
-        add_local(ws, "old-one", status="deprecated", area="_retired")
+        retired = add_local(ws, "old-one", status="deprecated", area="_retired")
+        local_tool_row(ws, "old-one", retired)
+        self.assertEqual(register_local(ws, retired)[0], 0)
         rc, out = audit(ws, "--sync-registry")
         self.assertEqual(rc, 0, out)
-        self.assertIn(".workspace/skills-local/_retired/old-one/SKILL.md", registry_text(ws))
+        lock = (ws / AUXILIARY).with_name("REGISTRY.lock.json")
+        self.assertIn(".workspace/skills-local/_retired/old-one/SKILL.md", osnorm.read_text(lock))
 
     def test_t2_status_not_defaulted(self):
         """活跃区 status 缺失不再默认成 draft。"""
@@ -95,32 +98,29 @@ class Hardening(unittest.TestCase):
     def test_t5_missing_count(self):
         """计数行缺失必须报，而不是静默跳过。"""
         ws = build(self.root, {"demo": FULL.format(name="demo")})
-        reg = ws / "skills" / "REGISTRY.md"
-        osnorm.write_text(reg, osnorm.read_text(reg, bom=False, newline="preserve").replace("已登记（1 入口：demo）", "见下表"), newline="lf")
+        reg = ws / INTERNAL
+        osnorm.write_text(reg, osnorm.read_text(reg, bom=False, newline="preserve").replace("## 登记（1 项）", "见下表"), newline="lf")
         rc, out = audit(ws)
         self.assertEqual(rc, 1, out)
-        self.assertIn("缺『已登记", out)
+        self.assertIn("缺计数", out)
 
     def test_t6_duplicate_section(self):
         ws = build(self.root, {"demo": FULL.format(name="demo")})
-        reg = ws / "skills" / "REGISTRY.md"
-        osnorm.write_text(reg, osnorm.read_text(reg, bom=False, newline="preserve") +
-                       "\n## 本地层入口\n\n| 路由 ID | 状态 | 触发摘要 | 入口 |\n|---|---|---|---|\n"
-                       "\n## 本地层入口\n\n| 路由 ID | 状态 | 触发摘要 | 入口 |\n|---|---|---|---|\n", newline="lf")
+        reg = ws / AUXILIARY
+        osnorm.write_text(reg, osnorm.read_text(reg) + "\n## 登记（0 项）\n")
         rc, out = audit(ws)
         self.assertEqual(rc, 1, out)
         self.assertIn("多个", out)
 
-    def test_t7_legacy_heading(self):
-        """旧标题（带后缀）仍能解析，不报假「缺」。"""
+    def test_t7_heading_suffix(self):
         ws = build(self.root, {"demo": FULL.format(name="demo")})
-        reg = ws / "skills" / "REGISTRY.md"
-        osnorm.write_text(reg, osnorm.read_text(reg, bom=False, newline="preserve") + "\n## 本地层入口（workspace-skills-local）\n\n"
-                       "| 路由 ID | 状态 | 触发摘要 | 入口 |\n|---|---|---|---|\n"
-                       "| old-one | deprecated | x | `.workspace/skills-local/_retired/old-one/SKILL.md` |\n", newline="lf")
-        add_local(ws, "old-one", status="deprecated", area="_retired")
+        path = add_local(ws, "old-one", status="deprecated", area="_retired")
+        local_tool_row(ws, "old-one", path)
+        self.assertEqual(register_local(ws, path)[0], 0)
+        reg = ws / AUXILIARY
+        osnorm.write_text(reg, osnorm.read_text(reg).replace("## 登记（1 项）", "## 登记（1 项） · 辅助层"))
         rc, out = audit(ws)
-        self.assertNotIn("缺 ['old-one']", out)
+        self.assertEqual(rc, 0, out)
 
     def test_t8_unicode_name(self):
         """非 ASCII 目录名不该让 --sync-registry 永久失败。"""
@@ -130,16 +130,15 @@ class Hardening(unittest.TestCase):
         self.assertEqual(rc, 0, out)
 
     def test_t9_refuse_wipe(self):
-        """目录没了但登记表非空 → 拒绝清空（退出 4，文件不动）。"""
         ws = build(self.root, {"demo": FULL.format(name="demo")})
-        reg = ws / "skills" / "REGISTRY.md"
-        osnorm.write_text(reg, osnorm.read_text(reg, bom=False, newline="preserve") + "\n## 本地层入口\n\n> 生成\n\n"
-                       "| 路由 ID | 状态 | 触发摘要 | 入口 |\n|---|---|---|---|\n"
-                       "| precious | approved | x | `.workspace/skills-local/precious/SKILL.md` |\n", newline="lf")
-        before = registry_text(ws)
+        path = add_local(ws, "precious", status="deprecated", area="_retired")
+        self.assertEqual(register_local(ws, path)[0], 0)
+        (path / "SKILL.md").unlink()
+        reg = ws / AUXILIARY
+        before = osnorm.read_bytes(reg)
         rc, _ = audit(ws, "--sync-registry")
         self.assertEqual(rc, 4)
-        self.assertEqual(before, registry_text(ws))
+        self.assertEqual(before, osnorm.read_bytes(reg))
 
     def test_t10_tools_block(self):
         """TOOLS 本地块：块外的同名行不算登记。"""
@@ -152,8 +151,12 @@ class Hardening(unittest.TestCase):
         rc, out = audit(ws)
         self.assertEqual(rc, 1, out)
         self.assertIn("本地层块", out)
-        audit(ws, "--sync-registry")
-        self.assertIn("local-skills:begin", osnorm.read_text(tools, bom=False, newline="preserve"))
+        self.assertEqual(register_local(ws, d)[0], 0)
+        before = osnorm.read_bytes(tools)
+        self.assertEqual(audit(ws, "--sync-registry")[0], 0)
+        self.assertEqual(osnorm.read_bytes(tools), before)
+        local_tool_row(ws, "blk", d)
+        self.assertEqual(audit(ws, "--strict")[0], 0)
 
     def test_t12_dotdir_not_treated_as_file(self):
         """`.workspace/.local` 是点目录，不能按「文件名带扩展名」判成缺失文件。"""

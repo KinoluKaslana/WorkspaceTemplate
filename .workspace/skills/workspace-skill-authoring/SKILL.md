@@ -34,7 +34,7 @@ version: 1.0.0
   - `.workspace/skills-local/_drafts/<name>/SKILL.md`（草稿）
   - `.workspace/skills-local/<name>/SKILL.md`（批准后）
   - `.workspace/skills-local/_retired/<name>/SKILL.md`（退役）
-  - `skills/REGISTRY.md` 的「## 本地层入口」节（由 `skill_audit --sync-registry` 生成，不手写）
+  - `.workspace/skills-local/REGISTRY.md` 与同目录锁（由 `skill_audit.py register` 更新）
   - `TOOLS.md` 的本地 skill 生成区（`--tools-snippet` 给行，按标记块写入）
   - `.workspace/bootstrap.json` 的 `skills.registered_roots`（整根只加一次 `workspace-skills-local`）
 - 报告：name、路径、状态、sha256、比对过的既有 skill、登记结果、`skill_audit --strict` 的 exit code。
@@ -82,7 +82,8 @@ mkdir -p .workspace/skills-local/_drafts/<name>
 
 ```bash
 mv .workspace/skills-local/_drafts/<name> .workspace/skills-local/<name>   # 批准后
-python3 scripts/skill_audit.py --sync-registry   # REGISTRY 本地节 + 计数（幂等，写后回读校验）
+# 写下文的 APPROVAL.json，再登记
+python3 scripts/skill_audit.py register NAME --type workspace-auxiliary --directory .workspace/skills-local/NAME
 python3 scripts/skill_audit.py --tools-snippet    # TOOLS 缺行，按标记块写入
 python3 scripts/skill_audit.py --strict           # 期望 exit 0
 ```
@@ -106,11 +107,11 @@ python3 scripts/skill_audit.py --strict           # 期望 exit 0
 
 | 失败特征 | 处置 |
 |---|---|
-| `skill_audit --strict` 报缺节 / 未登记 | 补节或跑 `--sync-registry`；不要手改 REGISTRY |
+| `skill_audit --strict` 报缺节 / 未登记 | 补节或使用 `register` 补齐登记和锁 |
 | 名称非 kebab | 改名并同步 `name`；既有条目按退役处理 |
 | `approved_skill_sha256` 与当前字节不符 | 视为未批准：退回草稿并重审 |
-| 登记写了一半 | `git checkout -- skills/REGISTRY.md TOOLS.md .workspace/bootstrap.json` 后重跑第 6 步 |
-| 要撤销某个本地 skill | 草稿直接删；已批准的移到 `.workspace/skills-local/_retired/<name>/` 并在 `_retired/TOMBSTONES.md` 记日期与取代者，再跑 `--sync-registry` |
+| 登记写了一半 | 同时恢复辅助层 REGISTER、LOCK、TOOLS 及根声明 后重跑第 6 步 |
+| 要撤销某个本地 skill | 草稿直接删；已批准的移到 `.workspace/skills-local/_retired/<name>/` 并在 `_retired/TOMBSTONES.md` 记日期与取代者，再以新目录执行 `register --replace` |
 
 回滚自验：回到基线后再跑 `python3 scripts/skill_audit.py --strict`，必须 exit 0。
 
@@ -119,7 +120,7 @@ python3 scripts/skill_audit.py --strict           # 期望 exit 0
 ```bash
 python3 scripts/skill_audit.py --strict          # 期望 exit 0（模板层与本地层都 OK）
 python3 scripts/skill_audit.py --sync-registry   # 期望 {"sync_registry":"ok","registry_problems":[]}
-grep -n "skills-local/<name>/SKILL.md" skills/REGISTRY.md   # 期望命中本地层入口行
+python3 scripts/skill_audit.py get workspace-skills-local:NAME   # 读取有效锁与实际路径
 grep -n "<name>" TOOLS.md                                   # 期望一行登记（含 sha256 与日期）
 ```
 

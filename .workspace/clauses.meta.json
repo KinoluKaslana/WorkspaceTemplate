@@ -277,10 +277,10 @@
   "reviewed": false
  },
  "R41": {
-  "severity": "INFO",
+  "severity": "MUST",
   "trigger": "skills-registry",
-  "check": "",
-  "reviewed": false
+  "check": "python3 scripts/skill_audit.py --strict",
+  "reviewed": true
  },
  "R42": {
   "severity": "INFO",

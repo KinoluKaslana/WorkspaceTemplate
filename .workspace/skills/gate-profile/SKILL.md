@@ -13,7 +13,7 @@ version: 1.0.0
 - **归本 skill**：诊断脱敏 fixture/观察 → 生成或修改工作区自有 profile（`.workspace` 下 `gate.clients/<id>.json`，由 helper 原子写）→ 离线复现（旧失败、新通过）→ `gate_status`/门禁验证 → 记录口径（由父 Agent 或唯一集成 Agent 写 `TOOLS.md` 本地 profile 记录与一条 note）。
 - **不归**：修改 Template 核心/内置 profiles/`scripts/verify_rules.py`/`TEMPLATE_FILES`/`.workspace/hooks/clients.py`/`.workspace/hooks/hook.py`/`docs/`/`AGENT_RULES.md`/`.codex/hooks.json`；修改 `gate_core`、matcher 或写侧；替用户改政策/放宽 gate。
 - **转交**：需要新解包器、新核心能力或无法用现有 transport/schema 表达时，停止并产出产品任务包（脱敏 fixture、期望行为、失败证据、建议核心变更），交回模板仓；不自行加核心能力。
-- **不动**：`skills/REGISTRY.md` 与 `TOOLS.md` 由主 Agent/唯一集成 Agent 串行修改；本 skill 只提供诊断、profile 文档与验证命令。
+- **不动**：`.workspace/skills/REGISTRY.md` 与 `TOOLS.md` 由主 Agent/唯一集成 Agent 串行修改；本 skill 只提供诊断、profile 文档与验证命令。
 
 ## 触发条件
 
@@ -116,7 +116,7 @@ version: 1.0.0
 
 ## 维护
 
-- 改本 skill 后：`<venv-python> scripts/skill_audit.py --strict`（含 `skills/REGISTRY.md` 与 `TOOLS.md` 双登记与计数自洽）；需要重排用 `--sync-registry`；
+- 改本 skill 后：`<venv-python> scripts/skill_audit.py --strict`（含 `.workspace/skills/REGISTRY.md` 与 `TOOLS.md` 双登记与计数自洽）；需要重排用 `--sync-registry`；
 - 版本语义：PATCH=措辞/示例；MINOR=新增 helper 能力/诊断维度（不改变权限边界）；MAJOR=改变权限边界/自动写范围/验收口径；
-- 同步登记：`skills/REGISTRY.md`、`TOOLS.md`、`docs/skills.md`、`docs/tools.md` 与生成物（`policy_facts --write`、`docs_index build`、`mark_rules registry`）；
+- 同步登记：`.workspace/skills/REGISTRY.md`、`TOOLS.md`、`docs/skills.md`、`docs/tools.md` 与生成物（`policy_facts --write`、`docs_index build`、`mark_rules registry`）；
 - 若 helper 增加新解包器或核心能力调用：属于 MAJOR，且必须走产品任务包，不在本 skill 内自行放宽。

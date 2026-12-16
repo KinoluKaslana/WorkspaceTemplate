@@ -12,7 +12,7 @@ version: 3.2.2
 **职责边界（先说清）**：本 skill 只处理**模板仓库**的来源与 ref——同步模板层文件、并在该模板源上选分支/标签/提交。
 **工作区自身 git 仓库**的分支（创建后切到哪条、要不要迁移）由**用户自行维护**：本 skill 不切换、不迁移、不改写工作区仓库的分支或远程。
 
-**Python 运行时不动（过渡语义）**：同步只改 `bootstrap.template.*`，**不得**改写 `bootstrap.python`（`mode` / `runtime` / `version`）与 `.venv-*` 目录。`template_sync.py` 会回报 `python_mode_preserved`，必须为 `true`；它只证明共享旧字段**未被同步改动**，**不等于已迁移**。是否迁移由用户显式决定，入口见第 5.5 步。
+**Python 运行时不动（过渡语义）**：同步默认只改 `bootstrap.template.*`；补齐三层 skill 登记时，若缺失会在 `bootstrap.skills.registered_roots` 添加内部命名空间（如 `workspace-skills`），这是唯一例外，**不得**改写 `bootstrap.python`（`mode` / `runtime` / `version`）与 `.venv-*` 目录。`template_sync.py` 会回报 `python_mode_preserved` 与 `gate_preserved`，必须为 `true`；它们只证明共享旧字段（`bootstrap.python` / `bootstrap.gate`）**未被同步改动**，**不等于已迁移**。是否迁移由用户显式决定，入口见第 5.5 步。
 
 **v3.0 泛用化**：不再假定"追最新 main"，也不再枚举 `main/dev/alpha`。
 `ref` 是一个参数，可以是 `main`、`release/2026`、`v3.1.0` 标签、或某个 commit sha；
@@ -100,7 +100,9 @@ python3 "$TEMPLATE_DIR/scripts/template_sync.py" --workspace . --rollback <备�
 ```
 
 它放回 `[replaced]`、删除 `[added]`、复原 `[preserved]`；只放回不删除会让新版多出来的文件留在工作区
-（`verify_rules` 报 EXTRA）。
+（`verify_rules` 报 EXTRA）。同步失败时，自动回滚按本次备份恢复同步前状态，并清除本次刷新生成的登记表锁；手动回滚按当前实例状态成对保留含登记数据或锁无效的表锁。
+应用同步和手动回滚共用 `skill_audit.py` 的工作区登记互斥锁。操作重叠时，独立登记等待当前操作及其自动回滚结束；无法取得互斥锁时返回 `registry-lock-unavailable`，可在当前操作结束后重试。
+新版在用户主目录的 `.local/state/workspace-template/registry-locks/` 中按工作区加锁，因此不同 `TMPDIR` 仍可互斥；同时按固定顺序持有 POSIX 默认 `/tmp` 与当前有效临时目录中的旧锁（按解析路径去重），与 repair4/repair5 旧登记引擎在默认临时目录或同一有效临时目录下仍能互斥。无法取得任一所需锁时返回 `registry-lock-unavailable`。
 
 ### 第 4 步：锁定替换（机械，无合并）
 
@@ -133,6 +135,7 @@ python3 "$TEMPLATE_DIR/scripts/template_sync.py" --workspace . --ref "$REF" \
 脚本自动写 `bootstrap.template`：`current_policy_version`、`last_synced_at`、`last_synced_ref`、
 `last_synced_branch`（仅当 ref 解析为分支/标签）、`last_synced_commit`。手工流程必须等价写回。
 `template.source_repo` 只在首次接入时写。
+补齐三层登记时，脚本在 `bootstrap.skills.registered_roots` 末尾追加缺失的 `workspace-skills`，其余已声明的根沿用原值。
 
 ### 第 5.5 步：运行时迁移待办（只识别，不自动迁）
 
@@ -195,7 +198,7 @@ grep -qxF '.workspace/.local/' .gitignore || echo '.workspace/.local/' >> .gitig
 - **别在文档里写死 `TEMPLATE_FILES` 条数**：数量跟着模板走，唯一事实源是脚本。
 - **改了 `TEMPLATE_FILES` 内的文件后必须重建注册表**：`python3 scripts/mark_rules.py registry AGENT_RULES.md`，否则实例同步后 `verify_rules` 会报 `HASH-DIFF`（注册表里的哈希还是旧的）。
 - **条款 ID 标记不得手改**：模板侧重排由 `mark_rules.py` 在模板仓库完成，实例只消费。
-- **`skills/REGISTRY.md` 属工作区所有**：同步时只允许增补/更新 `workspace-skills` 命名空间条目，绝不整文件覆盖。
+- **`skills/REGISTRY.md` 属工作区所有**：它及其同目录锁由工作区维护。模板内部登记与锁位于 `.workspace/skills/`，随模板同步。
 - **README 已替换为首页的工作区**：跳过 README 并在报告注明，否则会覆盖用户首页。
 - **custom 文件的 `overrides:` 必须指向当前注册表的 ID**：写之前先查 `rule-clauses.json`。
 - 实例无 git 时备份是唯一恢复点；`.custom.md` 必须包含在备份里。

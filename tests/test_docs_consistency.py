@@ -2117,12 +2117,15 @@ class DocsConsistency(unittest.TestCase):
         missing = [p.name for p in (ROOT / "scripts").glob("*.py") if p.name not in doc]
         self.assertEqual(missing, [], f"docs/tools.md 未覆盖脚本：{missing}")
 
-    def test_d5_readme_lists_all_skills(self):
+    def test_d5_readmes_link_skill_guide_and_user_registry(self):
         if _is_template_repo() == "instance":
-            self.skipTest("派生实例的 README 是用户首页，不参与模板 skill 清单检查")
-        readme = osnorm.read_text(ROOT / "README.md", bom=False, newline="preserve")
-        missing = [n for n in skills() if n not in readme]
-        self.assertEqual(missing, [], f"README 未提到：{missing}")
+            self.skipTest("派生实例的 README 是用户首页，不参与模板 skill 导航检查")
+        required = {"docs/skills.md", "skills/REGISTRY.md"}
+        for filename in ("README.md", "README_EN.md"):
+            with self.subTest(filename=filename):
+                readme = osnorm.read_text(ROOT / filename, bom=False, newline="preserve")
+                missing = required - set(LINK.findall(readme))
+                self.assertFalse(missing, f"{filename} 缺技能导航：{sorted(missing)}")
 
     def test_d9_github_layer_is_not_template_layer(self):
         """.github/ 是模板仓自己的 CI 基础设施，不下发到实例：不得出现在 TEMPLATE_FILES。"""

@@ -103,5 +103,5 @@ python3 scripts/epoch_start.py --epoch X.Y.Z --note "承接 vX.Y.Z 发布" --app
 ## 维护
 
 - 改本 skill 后：`python3 scripts/skill_audit.py --strict`；登记重排用 `--sync-registry`。
-- 同步 `skills/REGISTRY.md` 与 `TOOLS.md`；版本历史见 `CHANGELOG.md`。
+- 同步 `.workspace/skills/REGISTRY.md` 与 `TOOLS.md`；版本历史见 `CHANGELOG.md`。
 - 版本语义：PATCH=措辞；MINOR=新增步骤；MAJOR=改变发布边界。
