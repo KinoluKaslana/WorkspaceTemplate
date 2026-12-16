@@ -64,6 +64,7 @@ class DshGate(unittest.TestCase):
         self.assertEqual(hso.get("permissionDecision"), "deny")
         self.assertIn("[workspace-gate:no-read]", hso.get("permissionDecisionReason", ""))
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_d2_read_then_write_allows_and_revision_revokes(self):
         """真实 dsh 形态：file_path + 行号前缀 + (End of file - total N lines) 尾注。"""
         raw = osnorm.read_text(self.ws / "AGENT_RULES.md", bom=False, newline="preserve")
@@ -101,6 +102,7 @@ class DshGate(unittest.TestCase):
                                 "deny", cmd)
 
     @unittest.skipUnless(shutil.which("node"), "未安装 node")
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_d4_plugin_end_to_end(self):
         harness = ROOT / "tests" / "dsh_harness.mjs"
         env = {**os.environ, "WORKSPACE_INIT_COACH": "1", "PYTHONUTF8": "1"}

@@ -62,7 +62,7 @@ Agent 决定写 X
 | 覆盖 | 行区间集合，必须 `1..total` 连续无洞 | `coverage[]` |
 | 指纹 | 读时磁盘内容 `c<bytes>:<sha256>` | `fingerprint` / `coverage_rev` |
 | 完整 | 覆盖完整 **且** 指纹 == 判定时刻磁盘指纹 | 派生判定 |
-| 委托 | 父为子签发的「可写目标集合 + 父证据引用 + TTL + gate 指纹」 | `delegations.jsonl` |
+| 委托 | 父为子签发的「可写目标集合 + 父证据引用 + TTL + gate 指纹」（由 `scripts/delegations.py mint` 签发） | `delegations.jsonl` |
 | 三值记账 | `gate-intent` → `gate-commit` → 缺失一侧记 `unobserved-write` | `commits.jsonl` / `audit-*.jsonl` |
 
 **关键性质**：改一次政策 → 指纹变 → 所有旧证据作废 → 必须重读。这是「读完再写」的机械保证，也是为什么「一次性读证明」不被接受。

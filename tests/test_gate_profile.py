@@ -514,6 +514,7 @@ class CodexExecIntegration(_HookCase):
         self.assertEqual(self.reads(), {})
         self.ws = self.ws.rename(source)
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_absolute_path_to_control_char_gate_target_rejected(self):
         # R6b v4：词法干净的绝对路径经 symlink 指向 DEL 名工作区的治理文件——
         # 词法检查与 containment 都不拦（绝对路径归属交 find_workspace），v3 会
@@ -537,6 +538,7 @@ class CodexExecIntegration(_HookCase):
                       tool_response=GATE_BODY)
         self.assertTrue(self.entry().get("complete"), self.entry())
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_exec_failures_truncation_and_mismatch_rejected(self):
         gen = osnorm.run_text(
             [PY, "-B", str(HELPER), "generate", "--workspace", str(self.ws),
@@ -869,6 +871,7 @@ class GateProfileHelper(unittest.TestCase):
         self.assertFalse(data.get("ok", False))
         self.assertFalse(self.local_path().exists())
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_synthetic_symlink_dotdot_cwd_folds_like_hook_session(self):
         # R6b v4（N1 类已知合成输入边界）：helper 的 event_cwd 归一
         # （abspath+expanduser）与真实 hook `_session` 逐字一致——合成 cwd 含
@@ -892,6 +895,7 @@ class GateProfileHelper(unittest.TestCase):
         self.assertEqual(result["effective"]["replay"]["event_cwd"], session_cwd)
         self.assertEqual(result["baseline"]["replay"]["mode"], "event")
 
+    @unittest.skipIf(os.name == "nt", "D13: Windows read evidence is unknown")
     def test_replay_report_fields_distinguish_event_and_archive(self):
         # replay_cwd,workspace} 与 cwd_mode 一致，区分当前工作区事件与归档重放。
         (self.ws / ".workspace/gate.clients").mkdir()

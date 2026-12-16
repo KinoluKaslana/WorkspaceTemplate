@@ -288,7 +288,7 @@
   },
   "scripts/workspace_preflight.py": {
     "clauses": {},
-    "file_sha256": "fc2c4ecd3bbb61eba08ee8f9f55922c74968e54bc1b0b43ba74001a364c0da67",
+    "file_sha256": "5474a0887efae6f3e5342f80882e70d319ebfe59f325eee4d216b83b6fcbeca5",
     "marked": 0
   },
   "scripts/pyenv_init.py": {
@@ -358,7 +358,7 @@
   },
   "docs/architecture.md": {
     "clauses": {},
-    "file_sha256": "d2d9b736fd6917ee26690b4a6380ca2247d61d1fb8198fbe66de65fae6b7a90a",
+    "file_sha256": "bd896d0a17c94cc5a57acff5a5dd30a904543b8c5e46b08c0aa38cee39565c46",
     "marked": 0
   },
   "docs/skills.md": {
@@ -488,7 +488,7 @@
   },
   "tests/test_dsh_wiring.py": {
     "clauses": {},
-    "file_sha256": "18f6e43d251af2e0babf912e8dedad3c84f2474bcbb9ef44f41209896e3adbed",
+    "file_sha256": "3c5234931b20e0df4fe0c4a1b78202945fa4dc84f66f5c726edd6013a514fd1f",
     "marked": 0
   },
   "tests/test_pwsh_writes.py": {
@@ -698,12 +698,12 @@
   },
   "tests/test_hook_clients.py": {
     "clauses": {},
-    "file_sha256": "651bfc584678e799e99e7a0b3c054d28284bba0fede8e79ffa3ac760c7f0bd0e",
+    "file_sha256": "ea6bf07abd10d1c048f9bc26beae14153e5415b403470351dbe587dd448cf24e",
     "marked": 0
   },
   "tests/test_gate_profile.py": {
     "clauses": {},
-    "file_sha256": "a5d6396978de6408c70ccf8bf1e21d70f0de6b1b35829c3a9e71fb2c6d187f58",
+    "file_sha256": "39657a19b55dd67e8abe0c79ceda2f023c957f0424b491dbcdcfa9aa7ee16125",
     "marked": 0
   },
   "tests/fixtures/codex-0177-exec.json": {
