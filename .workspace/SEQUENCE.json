@@ -685,7 +685,7 @@
       ]
     },
     {
-      "commit": null,
+      "commit": "2384a1191470bfcd8c920c7bc4b2add990d34b95",
       "criteria": "D9 P1-CONTRACT 与 USER-DECISIONS（含 2026-12-17 NB2 口径 A）逐项满足；MF-01…MF-07 全部清零；两席 reviewer-1/reviewer-3 对最终 repair2 候选独立重签 pass-with-notes、must-fix 0（reviewer-2 已取消不补席）；tests.test_toolchain 39 tests、16 模块定向 434 tests（skip 1）、命名分支 check_all --full 15/15（1085 tests + 193 hooks）、check_all --check 13/13 与静态门禁通过；候选树/补丁/证据指纹一致；旧 MF/N 无回归；NB1–NB4 与 reviewer-1 备注收口，N-6/N-7 延后 P2，unknown 如实保留。",
       "depends_on": [],
       "dev_seq": 1,
@@ -706,7 +706,7 @@
       "risk": "两级工具链语义/旧 v1 消费者兼容边界复杂；受信 Adapter/能力绑定与覆盖约束易被绕过；manual 记录/秘密回显/缺模块 ImportError 等安全失败路径；契约文字与路径保真口径冲突（NB2 已由用户确认修订）；Windows/macOS/真实 MCP/真实无宿主环境/迁移回滚本轮未验证；历史平台/消费者库存未知。",
       "round": 1,
       "scope": "D9 P1（R1@3.9.2）只读工具链契约与认证：两级工具链模型（模板级全部可选；工作区 required/optional+fallback；受信 Adapter/probe/能力绑定；覆盖不得放宽模板约束；保留标识拒绝）；vendor v1/v2 合同（v2 checks.toolchain/capabilities/无协议 python_runtime；v1 无损投影与 E_CONTRACT_UPGRADE_REQUIRED）；共享只读激活资格判据；manual 非权威只读告警/有界读取；docs/AGENT_RULES/clause_lint/E14/policy_facts/skill 漂移清理。P1 只读；不写真实实例、不迁移、不激活、不实现人工记录写入协议/coach/四 harness E2E/C1-C2。",
-      "status": "planned",
+      "status": "landed",
       "version": "1.3.9.2",
       "worklist_refs": [
         "D9"

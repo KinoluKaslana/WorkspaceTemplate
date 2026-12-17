@@ -301,5 +301,19 @@
     "tag": null,
     "version": "6.3.8.7",
     "version_rule": "per-release"
+  },
+  {
+    "commit": null,
+    "date": "2026-12-17",
+    "dev_seq": 1,
+    "epoch": "3.9.2",
+    "iterations": 1,
+    "iterations_sha256": "87cdee9627ac90f702189e28278d1c329aa6d8c8e137c18ef627de537c7c68a1",
+    "policy_version": "3.9.2",
+    "round": 1,
+    "summary": "D9 P1 只读工具链契约与 v1/v2 认证（两席 pass-with-notes/0、MF-01…MF-07 清零）",
+    "tag": null,
+    "version": "1.3.9.2",
+    "version_rule": "per-release"
   }
 ]

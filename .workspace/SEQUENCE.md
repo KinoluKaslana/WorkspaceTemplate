@@ -52,46 +52,9 @@ rounds: 24
 | 3.8.7 | 4 | landed | 4.3.8.7 | 4 | 3.8.7 | D7.3a 统一 Python 记录·迁移引擎：以 fixer-1 v4.2 迁移差异为基线，提供默认 dry-run、显式 apply、manifest schema 2、sha256/前像/回滚；修 B42-1..4 + M5-a/b/c + reviewer-2 B2-a/B2-b；覆盖 ctx 归属、用户文件保留、前像哈希、gate 前像/scope、bind 与 manifest 发布点、SIGINT。只跑隔离夹具/临时克隆，**不写主工作区、样本或真实实例**；不新增通用 `toolchain_migrate.py`/`.workspace/toolchains.json`。 | ["D7"] | [3] | R4 v2 迁移引擎：9 项事务必修逐条闭环（ctx 所有权/用户文件、前像哈希、gate 前像、bind 发布、manifest 提交点、gate scope、S7 二次探测、4A rollback、恢复材料）；13 项迁移测试 + 828 tests；check_all 13/13 + 15/15；clause_lint 0/0/136；verify clean；TEMPLATE_FILES 111 / architecture 111 / rule-clauses 110+自身；真实两树只读零写盘；R4 不实迁；三席报告 + 汇总；R4 引擎签核是 R5 前置。 | 事务/原子性/取消边界仍是最高风险；R4 禁止真实写盘；gate 前像、ctx 归属、manifest 提交点必须由夹具证明；引擎变更会使 R5 证据失效，须重审。 | bbaa8f3a511a2cefc9c6b0305e83c29b11e949cc | {"kind": "seats", "notes": "reviewer-1 pass/0（临时 Claude Opus 5.5，固定 gpt 额度保护；MUT-A/B/C 证明负面夹具真红）；reviewer-2 pass/0（临时 DeepSeek-V4-Pro，固定 agy 不可用）；reviewer-3 pass-with-notes/0（deepseek-flash）；AGGREGATION-R4 pass/0；M1 登记三处一致；seats.json 未改。", "verdict": "pass-with-notes", "verified_at": "2026-12-12", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | D7.3a：2026-12-12 用户裁决 B-OPS-GATE；R4 只交付已签迁移引擎，不实迁。R5 使用 R4 已签引擎执行样本/主工作区迁移；若 R5 前引擎变更，三席全部重签。 |
 | 3.8.7 | 5 | landed | 5.3.8.7 | 5 | 3.8.7 | D7.3b 统一 Python 记录·实迁与收尾：对授权样本和主工作区执行 `--migrate-init --apply`，`.local/runtime.json` 为唯一机器事实源，删 `bootstrap.python`；manifest/sha256/rollback 与迁移后认证；`template-update`/`legacy-workspace-upgrade`/`workspace-init` 迁移入口；`TOOLS.md`、CHANGELOG/UPGRADE。R4 已签引擎不重写；R5 只做实迁、入口和登记。 | ["D7"] | [4] | R5a：授权样本 dry-run → apply → 认证 → rollback → 原态校验/重试；样本通过后用户单独放行主工作区 apply；主工作区迁移后 `initialized=true`、`grandfathered=[]`、`.local` BOUND、模式保持、`bootstrap.python` 不存在，manifest/前像/回滚材料与 gate 独立检查齐全；R5b：`template-update`/`legacy-workspace-upgrade`/`workspace-init` legacy 识别与显式 apply/rollback 入口，`template_sync` 不自动迁移；`TOOLS.md`/CHANGELOG/UPGRADE；R4 引擎指纹绑定；`check_all --full`、tests、`sequence_check`；三席 R5a 实迁核证 + R5b 最终候选报告；用户放行 3.9.0。 | 迁移写盘/数据丢失；样本必须先于主工作区；R5b 若改变执行链/参数/目标/权限/rollback 指引，须新候选三席重签并补跑样本，必要时重做实迁核证；引擎变化使 R4 证据失效；跨机 `.local` 不共享；`template_sync` 严禁自动迁移。 | a940099968d63a5686925e08bb2cc06a4c426428 | {"kind": "seats", "notes": "reviewer-1 pass/0（临时 Claude Opus 5.5，thinking=medium；固定 gpt 因 Codex read_file 未用）；reviewer-2 pass/0（临时 DeepSeek-V4-Pro，thinking=high；固定 agy credits 不足）；reviewer-3 pass-with-notes/0（flash max）；用户明确不重跑，接受当前 thinking；R5b product a940099；R5a samples 4/4 + main apply 20261212T171619Z；AGGREGATION-R5 pass/HOLD 后用户指令 commit。", "verdict": "pass-with-notes", "verified_at": "2026-12-12", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | D7.3b：2026-12-12 用户裁决 B-OPS-GATE；R5a/R5b 为同一 R5 内部验收门，不新增 R6。R5 使用 R4 已签引擎；实迁前用户分别放行样本/主工作区；失败按 manifest 回退，补偿失败保留材料。 |
 | 3.8.7 | 6 | landed | 6.3.8.7 | 6 | 3.8.7 | R6a 客户端守门通用适配：标准 hook 事件 + 声明式 client profile + 通用解包器（shell_wrap/content_blocks/json_text/codex_exec）；内置 cc/codex/dsh/hermes；第三方 profile 走 .workspace/gate.clients/（不进 TEMPLATE_FILES）；Codex 0.177 exec/exec_command 的输入与响应包络归一化；保留内容锚定与 fail-closed。R6b profile 自更新 skill：模板层 gate-profile，诊断/写 workspace profile/跑夹具，禁止改 Template 核心代码；越界时出任务包。不改 3.9.0 政策范围。 R6c Skills 登记权威拆分：三层 REGISTER（user-facing / 模板内部 / 工作区辅助）+ 每目录 REGISTRY.lock.json + 模板层 skill-registry gate（register/get/validate）+ 一次性 override；grill-me 迁到 skills/grill-me/；40 个外部 skill 建 lock。 | ["D10", "D11"] | [5] | R6a：`hook.py` 核心只处理标准 hook 事件；新增 `clients/*.json` 声明式 profile（cc/codex/dsh/hermes 内置，随 TEMPLATE_FILES 哈希锁定）；Codex 0.177 `exec`/`exec_command` 的 tool_input（`cmd`/`workdir`/嵌套 `tools.exec_command`）与 tool_response（content blocks + JSON `output`/`exit_code`）可被归一化；读证据仍绑当前修订与 1..total 覆盖，截断/空正文/指纹不符照旧拒绝；拒绝文案按 profile 给出客户端可用的读取命令。R6b：新增模板层 skill `.workspace/skills/gate-profile/`（8 维契约、APPROVAL、REGISTRY/TOOLS/bootstrap 登记），可在 `gate_status` 失败/写被拦但已读/响应形态未识别时诊断并生成/修改 `.workspace/gate.clients/<id>.json`，跑离线夹具与 gate_status；不得改 Template 核心代码，需要新解包器时停止并产出任务包。验收：native Codex 0.177 + Paseo Codex + cc + dsh 全矩阵；Paseo 只作 Codex 传输层，不单列 profile；R2/R3/R4/R5 零回退；`check_all --full`、tests、sequence_check、TEMPLATE_FILES/docs/rule-clauses 一致；三席复核 + 汇总席；用户放行 3.9.0。 R6c：三份 REGISTER/LOCK 与磁盘一致；未登记嵌套 SKILL.md 红；根 REGISTRY 只含 user-facing；grill-me 迁到 user-facing 根；lock 缺失/越层/manifest 漂移/TOOLS 对账全查；用户 override 单次有效；R6c-1..4 分段验收；skill_audit --strict / check_all --full 全绿；三席 + 汇总。 | profile 机制过度抽象；payload 脱敏不彻底；自更新 skill 越权改核心；Paseo 传输差异被误写成 Template 代码；R6 拖住 3.9.0；TEMPLATE_FILES/哈希/登记三处漂移。 登记重构影响所有 skill 的发现/路由；迁移期锁缺失可能使大量 skill invalid；override 令牌滥用；grill-me 子模块迁移破坏路径。 | 43fcf1f0919e921b8114b94535b7c622647a0dbe | {"kind": "seats", "notes": "R6a/R6b 三席通过；R6c 按用户席位调整取消 reviewer-2(PRO)，由 reviewer-1(SOL)+reviewer-3(flash) 两席 repair6 pass-with-notes/0（MUST_FIX=0）；用户 2026-12-16 放行 R6。", "verdict": "pass-with-notes", "verified_at": "2026-12-16", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 2026-12-12 用户裁决：R6 插在 R5 之后（3.8.x 终结前最后一轮）；R6a/R6b 为同一 R6 内部验收门，不新增版本号；SEQUENCE 由产品仓应用后跑 sequence_check。WORKLIST D10。 2026-12-13 用户追加 R6c（D11）：REGISTER+LOCK+skill-registry gate；四段 R6c-1..4；grill-me 归 user-facing。 |
+| 3.9.2 | 1 | landed | 1.3.9.2 | 1 | 3.9.2 | D9 P1（R1@3.9.2）只读工具链契约与认证：两级工具链模型（模板级全部可选；工作区 required/optional+fallback；受信 Adapter/probe/能力绑定；覆盖不得放宽模板约束；保留标识拒绝）；vendor v1/v2 合同（v2 checks.toolchain/capabilities/无协议 python_runtime；v1 无损投影与 E_CONTRACT_UPGRADE_REQUIRED）；共享只读激活资格判据；manual 非权威只读告警/有界读取；docs/AGENT_RULES/clause_lint/E14/policy_facts/skill 漂移清理。P1 只读；不写真实实例、不迁移、不激活、不实现人工记录写入协议/coach/四 harness E2E/C1-C2。 | ["D9"] | [] | D9 P1-CONTRACT 与 USER-DECISIONS（含 2026-12-17 NB2 口径 A）逐项满足；MF-01…MF-07 全部清零；两席 reviewer-1/reviewer-3 对最终 repair2 候选独立重签 pass-with-notes、must-fix 0（reviewer-2 已取消不补席）；tests.test_toolchain 39 tests、16 模块定向 434 tests（skip 1）、命名分支 check_all --full 15/15（1085 tests + 193 hooks）、check_all --check 13/13 与静态门禁通过；候选树/补丁/证据指纹一致；旧 MF/N 无回归；NB1–NB4 与 reviewer-1 备注收口，N-6/N-7 延后 P2，unknown 如实保留。 | 两级工具链语义/旧 v1 消费者兼容边界复杂；受信 Adapter/能力绑定与覆盖约束易被绕过；manual 记录/秘密回显/缺模块 ImportError 等安全失败路径；契约文字与路径保真口径冲突（NB2 已由用户确认修订）；Windows/macOS/真实 MCP/真实无宿主环境/迁移回滚本轮未验证；历史平台/消费者库存未知。 | 2384a1191470bfcd8c920c7bc4b2add990d34b95 | {"kind": "seats", "notes": "reviewer-1(SOL) 与 reviewer-3(dsh/flash) 对 repair2 候选独立重签 pass-with-notes，must-fix 0；reviewer-2(PRO) 已按用户取消不补席，未参与本轮。两席报告：REVIEW-R1-repair2-reviewer-1.md / REVIEW-R1-repair2-reviewer-3.md；汇总：AGGREGATION-R1-P1-repair2.md；用户 2026-12-17 放行并授权 commit/dev 入账/push。", "verdict": "pass-with-notes", "verified_at": "2026-12-17", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 2026-12-16 用户确认 D9 设计裁决与 P1 只读范围；P1 经 base→repair1→repair2 三轮候选，最终候选 commit 2384a1191470bfcd8c920c7bc4b2add990d34b95 / tree 8b2ef91cf8f1dc9ca53a3041494f0c67bcf1af60 / patch SHA 0217e1f0bdf3e4bf7cac06617aa3f72a29cda3c87638d08ab03db83217e24183；2026-12-17 两席 pass-with-notes/0 与 AGGREGATION-R1-P1-repair2，用户最终放行 P1 并授权本地 commit + dev 入账 + push；NB2 口径 A、NB4 已文档边界接受、N-6/N-7 延后 P2。 |
 
 ## 2. 计划（planned）
-
-### R1@3.9.2 · `1.3.9.2`
-
-- **epoch** `"3.9.2"`
-
-- **round** `1`
-
-- **status** `"planned"`
-
-- **version** `"1.3.9.2"`
-
-- **dev_seq** `1`
-
-- **policy_version** `"3.9.2"`
-
-**scope**
-
-D9 P1（R1@3.9.2）只读工具链契约与认证：两级工具链模型（模板级全部可选；工作区 required/optional+fallback；受信 Adapter/probe/能力绑定；覆盖不得放宽模板约束；保留标识拒绝）；vendor v1/v2 合同（v2 checks.toolchain/capabilities/无协议 python_runtime；v1 无损投影与 E_CONTRACT_UPGRADE_REQUIRED）；共享只读激活资格判据；manual 非权威只读告警/有界读取；docs/AGENT_RULES/clause_lint/E14/policy_facts/skill 漂移清理。P1 只读；不写真实实例、不迁移、不激活、不实现人工记录写入协议/coach/四 harness E2E/C1-C2。
-
-- **worklist_refs** `["D9"]`
-
-- **depends_on** `[]`
-
-**criteria**
-
-D9 P1-CONTRACT 与 USER-DECISIONS（含 2026-12-17 NB2 口径 A）逐项满足；MF-01…MF-07 全部清零；两席 reviewer-1/reviewer-3 对最终 repair2 候选独立重签 pass-with-notes、must-fix 0（reviewer-2 已取消不补席）；tests.test_toolchain 39 tests、16 模块定向 434 tests（skip 1）、命名分支 check_all --full 15/15（1085 tests + 193 hooks）、check_all --check 13/13 与静态门禁通过；候选树/补丁/证据指纹一致；旧 MF/N 无回归；NB1–NB4 与 reviewer-1 备注收口，N-6/N-7 延后 P2，unknown 如实保留。
-
-**risk**
-
-两级工具链语义/旧 v1 消费者兼容边界复杂；受信 Adapter/能力绑定与覆盖约束易被绕过；manual 记录/秘密回显/缺模块 ImportError 等安全失败路径；契约文字与路径保真口径冲突（NB2 已由用户确认修订）；Windows/macOS/真实 MCP/真实无宿主环境/迁移回滚本轮未验证；历史平台/消费者库存未知。
-
-- **commit** `null`
-
-- **review** `{"kind": "seats", "notes": "reviewer-1(SOL) 与 reviewer-3(dsh/flash) 对 repair2 候选独立重签 pass-with-notes，must-fix 0；reviewer-2(PRO) 已按用户取消不补席，未参与本轮。两席报告：REVIEW-R1-repair2-reviewer-1.md / REVIEW-R1-repair2-reviewer-3.md；汇总：AGGREGATION-R1-P1-repair2.md；用户 2026-12-17 放行并授权 commit/dev 入账/push。", "verdict": "pass-with-notes", "verified_at": "2026-12-17", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]}`
-
-**note**
-
-2026-12-16 用户确认 D9 设计裁决与 P1 只读范围；P1 经 base→repair1→repair2 三轮候选，最终候选 commit 2384a1191470bfcd8c920c7bc4b2add990d34b95 / tree 8b2ef91cf8f1dc9ca53a3041494f0c67bcf1af60 / patch SHA 0217e1f0bdf3e4bf7cac06617aa3f72a29cda3c87638d08ab03db83217e24183；2026-12-17 两席 pass-with-notes/0 与 AGGREGATION-R1-P1-repair2，用户最终放行 P1 并授权本地 commit + dev 入账 + push；NB2 口径 A、NB4 已文档边界接受、N-6/N-7 延后 P2。
 
 ## 4. 机械校验判据
 

@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 1.3.9.2（2026-12-17，R1@3.9.2）
+
+D9 P1 只读工具链契约与 v1/v2 认证（两席 pass-with-notes/0、MF-01…MF-07 清零）
+
 ## 6.3.8.7（2026-12-16，R6@3.8.7）
 
 R6@3.8.7（dev 6.3.8.7）：R6a 客户端守门通用适配（Track1/2）+ R6b gate-profile 自更新 skill + R6c skills 三层登记/REGISTER+LOCK/skill-registry gate；R6c 两席复核（reviewer-1 SOL、reviewer-3 flash；reviewer-2 PRO 按用户席位调整取消）pass-with-notes/0；R6c-3 TemplateDev 迁移完成（grill-me 整仓 submodule 8497ce43…；三层 40/12/3）。
@@ -204,6 +208,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R1@3.9.2
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-17"`
+
+- **dev_seq** `1`
+
+- **epoch** `"3.9.2"`
+
+- **files_sha256** `null`
+
+- **iterations** `1`
+
+- **iterations_sha256** `"87cdee9627ac90f702189e28278d1c329aa6d8c8e137c18ef627de537c7c68a1"`
+
+- **policy_version** `"3.9.2"`
+
+- **round** `1`
+
+- **tag** `null`
+
+- **version** `"1.3.9.2"`
+
+- **version_rule** `"per-release"`
 
 ### R6@3.8.7
 
