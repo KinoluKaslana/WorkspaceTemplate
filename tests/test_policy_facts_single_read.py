@@ -110,5 +110,42 @@ class SingleBootstrapRead(unittest.TestCase):
         self.assertEqual(pf.literal_offenders(ROOT), [])
 
 
+class ToolchainGuidanceDrift(unittest.TestCase):
+    def test_live_guidance_reports_each_stale_field_with_its_location(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            (root / ".workspace/skills/workspace-repo-sync").mkdir(parents=True)
+            (root / "docs").mkdir()
+            osnorm.write_text(root / ".workspace/toolchains.defaults.json", "{}")
+            osnorm.write_text(root / "AGENT_RULES.md", "**0.4 迁移过渡（R4/R5 前）**")
+            osnorm.write_text(root / "docs/tools.md", "配置见 §0.4 注记")
+            osnorm.write_text(root / ".workspace/skills/workspace-repo-sync/SKILL.md",
+                              "运行时位置见 bootstrap.python.runtime.identifier\n"
+                              "版本见 bootstrap.python.version")
+            self.assertEqual(set(pf.toolchain_drift_offenders(root)), {
+                "AGENT_RULES.md:1: 旧工具链引导字段",
+                "docs/tools.md:1: 旧工具链引导字段",
+                ".workspace/skills/workspace-repo-sync/SKILL.md:1: 旧工具链引导字段",
+                ".workspace/skills/workspace-repo-sync/SKILL.md:2: 旧工具链引导字段",
+            })
+
+    def test_historical_records_r6_and_pre_d9_guidance_keep_their_scope(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            (root / ".workspace/iterations").mkdir(parents=True)
+            for rel in ("CHANGELOG.md", ".workspace/SEQUENCE.md", ".workspace/iterations/old.md"):
+                osnorm.write_text(root / rel, "历史记录使用 bootstrap.python.version 和 §0.4 注记")
+            rules = root / "AGENT_RULES.md"
+            osnorm.write_text(rules, "旧实例使用 bootstrap.python.version")
+            self.assertEqual(pf.toolchain_drift_offenders(root), [])
+
+            (root / "scripts").mkdir()
+            osnorm.write_text(root / "scripts/toolchain.py", '"""D9 fixture."""')
+            # Preserve the R6 installation policy and supported D7 compatibility.
+            osnorm.write_text(rules, "Python 初始化只创建运行时，不得联网升级包管理器。\n"
+                              "旧实例只读识别 bootstrap.python。")
+            self.assertEqual(pf.toolchain_drift_offenders(root), [])
+
+
 if __name__ == "__main__":
     unittest.main()

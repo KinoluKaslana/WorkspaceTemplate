@@ -1,7 +1,7 @@
-# `next_actions` 契约（R2 / D7.1 开发文档）
+# `next_actions` 契约（v1 / v2）
 
 > 实现说明，不构成政策。`next_actions[]` 是 `--check-initialized --json` 的路由表；
-> 政策 §0（R3 才改）只规定“按 `state` 路由”，本文件固定 R2 的机械 id 契约。
+> 政策 §0 定义按 `state` 路由，本文件记录认证器发出的动作。
 
 ## 1. 单一注册表
 
@@ -16,6 +16,12 @@
 | `runtime_migration_pending` | 旧 `bootstrap.python` / 旧 gate 的待迁移诊断（R5 仍 status-only，不自动迁移） | `python_runtime.local_binding` | `false` | `legacy-workspace-upgrade` | —（status-only，无命令；显式迁移入口见 §4） |
 | `decide_git_repo` | 询问建仓/不建仓并写 `bootstrap.git` | `git.decision` | `true` | `workspace-init` | `python3 scripts/workspace_preflight.py --record-git initialized\|declined` |
 | `decide_readme` | 建仓后询问 README 决策并记录 | `readme.decision` | `true` | `workspace-init` | `python3 scripts/workspace_preflight.py --record-readme auto\|provided\|declined` |
+| `resolve_required_tool` | v2 必需项缺少本机安装或绑定，由用户确认处理方式 | `toolchain.<id>` | `true` | — | —（status-only，无命令） |
+
+v1 保留表中既有动作及 `for` 字段。v2 的旧 Python 兼容动作将 `for` 前缀映射到
+`toolchain`，D9 工具的缺失键使用具体工具 id。可选工具的备用说明随 warnings 返回，
+不进入必需项待办。已采纳 D9 实例在 v1 与 v2 中均通过 `missing` 报告激活待完成，
+P1 的动作列表省略 `activate_workspace`。旧 D7 实例继续沿用表内激活动作。
 
 ## 2. 不变量
 
@@ -32,7 +38,7 @@
   `--migrate-init --apply`；只有用户在 dry-run 后逐次放行才写盘；
 - 基于该字段的默认行为路由由 R3 政策定义；
 - 模板 origin 场景下，`_finish_certification` 把所有**普通可执行动作**的 `ask_user`
-  置为 `true`（先确认用户意图）；`status_only` 动作保持 `ask_user=false`；注册表本身
+  置为 `true`（先确认用户意图）；`status_only` 动作保持原 `ask_user` 值；注册表本身
   不写死这个场景；
 - action 的 `reason` 与 `summary` 同文；命令是模板，认证器不代执行；
 - `--require-initialized` 只给 CI 二值，不读 `next_actions`。

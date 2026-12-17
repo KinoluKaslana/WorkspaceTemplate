@@ -80,6 +80,27 @@ class ClauseLint(unittest.TestCase):
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         self.assertIn("E14", p.stdout)
 
+    def test_e14_distinguishes_contracts(self):
+        for v1, v2, expected in (
+            ("python_runtime", "toolchain", 0),
+            (None, "toolchain", 0),
+            ("toolchain", "toolchain", 1),
+            ("python_runtime", "python_runtime", 1),
+            ("python_runtime", "git", 1),
+            ("python_runtime", None, 1),
+        ):
+            with self.subTest(v1=v1, v2=v2):
+                meta = json.loads(json.dumps(N_META))
+                if v1 is not None:
+                    meta["R3"]["certified_by"] = v1
+                if v2 is not None:
+                    meta["R3"]["certified_by_v2"] = v2
+                self.write(N_BODY, meta)
+                result = self.run_lint()
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                if expected:
+                    self.assertIn("E14", result.stdout)
+
     def test_t2_missing_meta_is_error(self):
         meta = dict(N_META)
         del meta["R4"]

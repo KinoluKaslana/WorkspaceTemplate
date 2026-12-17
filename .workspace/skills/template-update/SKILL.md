@@ -154,7 +154,7 @@ python3 "$TEMPLATE_DIR/scripts/template_sync.py" --workspace . --ref "$REF" \
 1. 在同步报告里单列“运行时迁移待办”，说明旧字段仍在；**不得**把它写成“已迁移”；
 2. **不得**在同步流程内执行 `--migrate-init`（尤其 `--apply`）；`template_sync.py` 没有自动迁移路径；
 3. 用户明确要求后，先 dry-run：`python3 scripts/workspace_preflight.py --migrate-init --json`，
-   把 `pending`（旧 python / 旧 gate / §0.4 注记）展示给用户；
+   把 `pending`（旧 python / 旧 gate / 旧迁移注记）展示给用户；
 4. 用户逐次确认后才 `--migrate-init --apply --json`；记录 `migration`、`manifest`、
    `pre_sha256` / `post_sha256`，以及回滚材料目录 `.workspace/.local/migrations/<UTC>/`；
 5. 迁移后复核 `initialized=true`、`grandfathered=[]`、本机 `.local` 为 `BOUND`、模式保持、

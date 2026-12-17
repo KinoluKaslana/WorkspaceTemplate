@@ -833,6 +833,26 @@ def clause_range_offenders(root=ROOT, facts=None, status=None):
     return out
 
 
+def toolchain_drift_offenders(root=ROOT, *, instance=False):
+    """Scan live D9 guidance; historical epoch fixtures still use their own guidance."""
+    if not ((root / "scripts/toolchain.py").is_file()
+            or (root / ".workspace/toolchains.defaults.json").is_file()):
+        return []
+    stale = ("0.4 迁移过渡（R4/R5 前）", "§0.4 注记",
+             "bootstrap.python.runtime.identifier", "bootstrap.python.version")
+    paths = [root / "AGENT_RULES.md", root / "TOOLS.md", *_doc_files(root),
+             *(root / ".workspace/skills").glob("*/SKILL.md")]
+    findings = []
+    for path in dict.fromkeys(paths):
+        rel = path.relative_to(root).as_posix()
+        if not path.is_file() or _instance_user_doc(rel, instance):
+            continue
+        for number, line in enumerate(osnorm.read_text(path).splitlines(), 1):
+            if any(pattern in line for pattern in stale):
+                findings.append(f"{path.relative_to(root)}:{number}: 旧工具链引导字段")
+    return findings
+
+
 def check(root=ROOT):
     """唯一验收口径：生成块、重复事实、条款范围和版本登记。空列表 = 绿。
 
@@ -855,6 +875,7 @@ def check(root=ROOT):
     findings += clause_range_offenders(root, facts, status=status)
     findings += literal_offenders(root, facts, status=status)
     findings += heading_offenders(root, facts, status=status)
+    findings += toolchain_drift_offenders(root, instance=status == "instance")
     try:
         findings += changelog_heading_offenders(root)
         ledger = changelog_versions(root)

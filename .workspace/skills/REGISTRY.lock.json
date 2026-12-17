@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-16T01:40:01+00:00",
+  "updated_at": "2026-12-16T16:15:28+00:00",
   "skills": [
     {
       "name": "commit-gate",
@@ -106,9 +106,9 @@
       "entry": ".workspace/skills/template-update/SKILL.md",
       "source": null,
       "revision": null,
-      "checksum": "sha256:0120da7cd5ac4aa548d297683b2dff90ac429a3213fa579c29ff3efc29bd74f1",
+      "checksum": "sha256:6fd193f2283549b91a0a15341f12fa7bc37a5aaee5ab6a0348783aa74bec15d2",
       "valid": true,
-      "checked_at": "2026-12-16T01:40:01+00:00"
+      "checked_at": "2026-12-16T16:15:28+00:00"
     },
     {
       "name": "workspace-init",
@@ -130,9 +130,9 @@
       "entry": ".workspace/skills/workspace-repo-sync/SKILL.md",
       "source": null,
       "revision": null,
-      "checksum": "sha256:f8c46fb82c21d5233d20c13669357731c54f9a52b405e928e8dcf71d22ba1b28",
+      "checksum": "sha256:56844cecd9182a6b1a4360b9f6aea9272bbc3c642f5258b215249a965f96b855",
       "valid": true,
-      "checked_at": "2026-12-15T02:51:53+00:00"
+      "checked_at": "2026-12-16T11:48:42+00:00"
     },
     {
       "name": "workspace-skill-authoring",

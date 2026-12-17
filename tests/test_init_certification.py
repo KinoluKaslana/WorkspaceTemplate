@@ -1150,7 +1150,11 @@ class ContractMetadata(unittest.TestCase):
                    if item.get("certified_by")}
         self.assertTrue(set(wp.INIT_CHECK_KEYS) - {"bootstrap"} <= covered,
                         sorted(covered))
+        self.assertEqual(sum(item.get("certified_by") == "python_runtime"
+                             for item in meta.values()), 10)
         for rid, item in meta.items():
+            if item.get("certified_by") == "python_runtime":
+                self.assertEqual(item.get("certified_by_v2"), "toolchain", rid)
             if "sunk_to" in item:
                 paths = item["sunk_to"] if isinstance(item["sunk_to"], list) else [
                     item["sunk_to"]]
@@ -1169,14 +1173,15 @@ class NextActionsContract(unittest.TestCase):
 
     def test_specs_are_complete(self):
         allowed_for = {"workspace_status", "python_runtime", "python_runtime.venv",
-                       "python_runtime.local_binding", "git.decision", "readme.decision"}
+                       "python_runtime.local_binding", "git.decision", "readme.decision", "toolchain"}
         for id_, spec in wp.NEXT_ACTIONS.items():
             required = {"for", "ask_user", "skill", "command", "reason"}
             self.assertTrue(required <= set(spec), id_)
             self.assertTrue(set(spec) <= required | {"status_only"}, id_)
             self.assertIn(spec["for"], allowed_for, id_)
             self.assertIsInstance(spec["ask_user"], bool, id_)
-            self.assertTrue(spec["skill"], id_)
+            if id_ != "resolve_required_tool":
+                self.assertTrue(spec["skill"], id_)
             self.assertTrue(spec["reason"], id_)
             if spec.get("status_only"):
                 self.assertEqual(spec["command"], "", id_)

@@ -8,15 +8,19 @@
 
 ## 0. 工作区初始化与机械认证 <!-- id:R2 -->
 
-启动后主 Agent 必须运行只读认证 `python3 scripts/workspace_preflight.py --check-initialized --json`，并以 JSON `state` 唯一路由（默认 `0`=已初始化、`3`=未初始化、`1`=失败）。`initialized` 不得重复本节/§16 或重复提问；认证只免除重复初始化，不免除 §2、§15、§11 等常态义务。非 JSON、`error` 或 `errors` 非空必须立即停止初始化写入并原样报告。不得把损坏/矛盾状态当未初始化覆盖。`uninitialized` 只按 `next_actions` 补缺（`ask_user=false` 不重问）；本机 `runtime.json.mode` 未配置且无旧 `bootstrap.python` 回退时，必须先问三选一（uv 默认/手动/MCP，见 `workspace-init`）。不得静默代选或并行初始化。未表态按 uv；uv 不可用且用户不安装必须交回重选。不得静默降级。`mode` 配置后升级/迁移/同步不得改写。切换必须用户明确要求；子 Agent 无用户通道不得追问，父未配置报告阻塞。hook/coach 只提示：仅投递 `uninitialized`/`error`，`initialized` 零注入；注入失败/超时/非 JSON 必须手动认证；coach 不得代替 §15 gate，`initialized` 不短路 §15。
+启动后主 Agent 必须运行只读认证 `python3 scripts/workspace_preflight.py --check-initialized --json`，并以 JSON `state` 唯一路由（`0`=已初始化、`3`=未初始化、`1`=失败）。v1 默认保留原认证判据；显式 `--contract=2` 使用 `checks.toolchain` 与 `capabilities`。v1 无法表达新语义时机械返回 `E_CONTRACT_UPGRADE_REQUIRED`。`initialized` 不得重复本节/§16 或重复提问；认证只免除重复初始化，不免除 §2、§15、§11 等常态义务。非 JSON、`error` 或 `errors` 非空必须立即停止初始化写入并原样报告。不得把损坏/矛盾状态当未初始化覆盖。`uninitialized` 只按 `next_actions` 补缺（`ask_user=false` 不重问）；沿用旧 Python 初始化路径且本机 `runtime.json.mode` 未配置且无旧 `bootstrap.python` 回退时，必须先问三选一（uv 默认/手动/MCP，见 `workspace-init`）。不得静默代选或并行初始化。未表态按 uv；uv 不可用且用户不安装必须交回重选。不得静默降级。`mode` 配置后升级/迁移/同步不得改写。切换必须用户明确要求；子 Agent 无用户通道不得追问，父未配置报告阻塞。hook/coach 只提示：仅投递 `uninitialized`/`error`，`initialized` 零注入；注入失败/超时/非 JSON 必须手动认证；coach 不得代替 §15 gate，`initialized` 不短路 §15。
+
+工具链分模板级与工作区（用户）级。模板级工具全部可选，目前只有 Python。模板级 Python 缺安装、绑定或有效探针时，必须报告警告与不可用能力，可继续其他可用工作。工作区级同名或同功能工具优先，必须维持模板的受信 Adapter、探针、版本、范围与授权约束。工作区级 required 缺安装或绑定时必须报告待办，探针失败或不满足版本时必须报告错误；optional 失效时必须报告警告及声明的备用说明，Agent 应当遵循该说明。P1 只读核验声明，旧 Python 初始化写入路径继续适用；迁移必须由用户确认后显式执行。
+
+宿主治理执行器与工作区 Python 独立。可信调用层确认宿主治理执行器无法启动时，Agent 必须按 `uncontrolled` 报告未初始化、核验范围 `none`、工具链 `not_checked`、治理能力不可用或未知，以及空待办。不得伪造 CLI JSON、成功退出码、机械认证或 gate 记录。§15 的 gate 接线核验独立执行。
 
 ### 0.1 本地版本化 venv（uv 默认 / 手动） <!-- id:R3 -->
 
-1. 模板脚本要求 Python ≥3.10；候选解释器缺失或更旧时报告限制并由用户选择（新运行时 / MCP / 授权适配），不静默降级。 <!-- id:R4 -->
-2. 本地模式在根目录建 `.venv-<major><minor>`，不得建无后缀 `.venv`，不得混用 uv 与手动 venv；无 `uv` 时由用户安装或重选，不得未经授权自动联网安装。 <!-- id:R5 -->
-3. 初始化只创建运行时，不得联网升级包管理器，也不得预装预设依赖集。 <!-- id:R6 -->
+1. 模板脚本要求 Python ≥3.10；用户选择配置 Python 后，候选解释器缺失或更旧时报告限制并由用户选择（新运行时 / MCP / 授权适配），不静默降级。 <!-- id:R4 -->
+2. 选择本地 Python 时在根目录建 `.venv-<major><minor>`，不得建无后缀 `.venv`，不得混用 uv 与手动 venv；无 `uv` 时由用户安装或重选，不得未经授权自动联网安装。 <!-- id:R5 -->
+3. Python 初始化只创建运行时，不得联网升级包管理器，也不得预装预设依赖集。 工具链只读认证不得执行安装、配置或迁移。 <!-- id:R6 -->
 4. 校验步骤见 `workspace-init`；后续一律使用完整 venv 解释器路径，不装入系统 site-packages。 <!-- id:R7 -->
-5. 运行时配置必须经 `python3 scripts/pyenv_init.py --mode uv|venv --python <ver> --apply` 写入本机 `.workspace/.local/v1/<context_id>/runtime.json` 与 `TOOLS.md`（覆写需 `--force`）；本机状态不得含明文绝对路径，也不得再写 `bootstrap.python`（迁移须先绑本机再删旧节）。 <!-- id:R8 -->
+5. 继续使用本地 Python 初始化路径时，运行时配置必须经 `python3 scripts/pyenv_init.py --mode uv|venv --python <ver> --apply` 写入本机 `.workspace/.local/v1/<context_id>/runtime.json`，并按输出登记 `TOOLS.md`（覆写需 `--force`）；本机状态不得含明文绝对路径，也不得再写 `bootstrap.python`（迁移须先绑本机再删旧节）。 <!-- id:R8 -->
 
 解释器或 `venv` 模块缺失且需系统包或提权时，向用户报告阻塞，不绕过审批。
 
@@ -31,7 +35,7 @@
 
 ### 0.3 git 仓库决策（可选初始化项） <!-- id:R14 -->
 
-Python 运行时是必须项，git 是可选项。当 `--check-initialized` 报告 git 决策未完成时：
+git 是可选项。模板级 Python 的可选性按 §0 处理，旧 Python 初始化路径仍按原判据认证。当 `--check-initialized` 报告 git 决策未完成时：
 
 1. 抹除模板 `.git` 前必须确认 remote 指向模板正主仓并导出独有提交 patch 备份；remote 指向他处或历史不可确认时必须暂停由用户裁决；不得擅自删除 `.git`。 <!-- id:R15 -->
 2. 用户可选择立即建仓（执行 `git-init`）或暂不建仓（保持纯文件工作区，后续随时可执行 `git-init`）。 <!-- id:R16 -->
@@ -39,10 +43,6 @@ Python 运行时是必须项，git 是可选项。当 `--check-initialized` 报�
 4. 本节流程由 `.workspace/skills/` 下两个 skill 承载：`workspace-init`（首次初始化）、`git-init`（后补建仓）；步骤以 skill 正文为准。模板层文件同步（含按分支/标签/提交取用）走 `template-update`。 <!-- id:R18 -->
 
 建仓完成后按 §16 处理 README（是否重构、以及用哪种方式生成）。
-
-**0.4 迁移过渡（R4/R5 前）**
-
-本机 `.workspace/.local/v1/<context_id>/runtime.json` 是机器事实。R4/R5 实迁前，旧 `bootstrap.python` 与旧 gate 数据继续保留。模板同步、默认启动、coach 与认证不自动迁移或删除共享旧字段；未迁实例保留 legacy 识别与受控升级路径。迁移为显式 apply 并经用户确认，入口由 R4 提供。R3 不提供迁移 CLI。`initialized` 与 §15 正交；S8 仅提示 `runtime_migration_pending`，待 R4。
 
 ## 1. 角色、业务与工作模式 <!-- id:R19 -->
 
@@ -88,11 +88,11 @@ Python 运行时是必须项，git 是可选项。当 `--check-initialized` 报�
 
 用户可指定新根及可读范围。根不可读、冲突会替换已有路由，或登记涉及扩大授权范围时，先交用户裁决。
 
-## 5. Python、工具与 MCP <!-- id:R45 -->
+## 5. 工具链、Python 与 MCP <!-- id:R45 -->
 
-- Python 运行时以**本机状态** `.workspace/.local/v1/<context_id>/runtime.json` 的 `mode` 和 `TOOLS.md` 的实测记录为准（旧工作区回退 `.workspace/bootstrap.json` 的 `python.mode`）。本地模式只用登记 venv；MCP 模式只使用已登记的 MCP Python 工具做计算。 <!-- id:R46 -->
-- 安装新依赖前先检查现有能力，评估版本兼容、来源、许可、网络和供应链风险。共享 venv 不为单个任务卸载/降级既有包；冲突使用任务专用版本化 venv。 <!-- id:R47 -->
-- 新安装包、CLI、下载二进制、MCP 服务和可复用脚本必须在 `TOOLS.md` 登记位置、版本/哈希、来源、信任边界、副作用/数据外发、用法和核验日期。 <!-- id:R48 -->
+- Python 运行时以**本机状态** `.workspace/.local/v1/<context_id>/runtime.json` 的 `mode` 和 `TOOLS.md` 的实测记录为准（旧工作区回退 `.workspace/bootstrap.json` 的 `python.mode`）。本地模式只用登记 venv；MCP 模式只使用已登记的 MCP Python 工具做计算。 共享声明记录选择，能力以本机探针或会话事实为准。 <!-- id:R46 -->
+- 安装新依赖前先检查现有能力，评估版本兼容、来源、许可、网络和供应链风险。共享 venv 不为单个任务卸载/降级既有包；冲突使用任务专用版本化 venv。 声明中的安装与配置说明只作指引。 <!-- id:R47 -->
+- 新安装包、CLI、下载二进制、MCP 服务和可复用脚本必须在 `TOOLS.md` 登记位置、版本/哈希、来源、信任边界、副作用/数据外发、用法和核验日期。 共享声明不得写入本机绑定、探针实测结果或明文秘密。 <!-- id:R48 -->
 - 工具已登记不等于自动授权。写外部系统、发消息、发布、上传数据、安装系统包和破坏性动作仍需满足用户范围与平台审批。 <!-- id:R49 -->
 
 ## 6. 通用执行与验证方法 <!-- id:R50 -->
@@ -116,7 +116,7 @@ Python 运行时是必须项，git 是可选项。当 `--check-initialized` 报�
 ## 8. 多 Agent 协作 <!-- id:R64 -->
 
 - 只在平台允许且任务能被划分为不重叠输出时委派子 Agent。委派不扩大用户授权、沙箱、网络或审批范围。 <!-- id:R65 -->
-- 父 Agent **必须**显式传递用户目标、精确范围、根规则路径、局部可信规则、Python 模式、相关 skill/note/TOOLS、可写文件、验收标准和已排除路径。 <!-- id:R66 -->
+- 父 Agent **必须**显式传递用户目标、精确范围、根规则路径、局部可信规则、工具链能力与 Python 模式、相关 skill/note/TOOLS、可写文件、验收标准和已排除路径。 <!-- id:R66 -->
 - 共享文件系统中划分不重叠写入目标；`AGENT_RULES.md`、全部客户端入口、`WORKSPACE.md`、`TOOLS.md`、`bootstrap.json`、`skills/REGISTRY.md`、既有 notes 与 `notes/INDEX.md` **必须**只由父 Agent 或唯一集成 Agent 串行修改。 <!-- id:R67 -->
 - 子 Agent **必须**自行完整读相关 skill 和局部规则；父 Agent **必须**在合并前检查冲突、验证输出，并只做一次最终中央文件/索引更新。 <!-- id:R68 -->
 
@@ -199,13 +199,13 @@ Agent 客户端自带的全局持久记忆（例如 Hermes 的 `~/.hermes/memori
 
 ## 15. 守门接线核验（与 Python 选择同性质，§0 的补充） <!-- id:R113 -->
 
-gate 是否在跑取决于 **harness 的启动方式**，不是工作区的属性：dsh 没有项目级自动发现（不带
+gate 是否在跑取决于 **宿主执行器与 harness 的启动方式**：dsh 没有项目级自动发现（不带
 `--patch .dsh/workspace-gate/cordis.yml` 启动就等于没有 gate），hermes 需要 `HERMES_ENABLE_PROJECT_PLUGINS=true`
 与 config `plugins.enabled` 同时成立，cc/codex 依赖项目受信。「工作区里文件都在」不能推断「已经受管」。
 
-1. 每个 Agent 读完 `.workspace/bootstrap.json` 后，必须用 §5 的已配置 Python 对**当前 harness** 运行 `scripts/gate_status.py --require <harness> --ttl-minutes 30`，并且只认**运行期证据**：`cc`/`codex` 认 `.workspace/.hook-state/<scope>/gate.log` 的 `client=` 行（`<scope>` 是本机分片目录，见下）；`hermes` 认 `$HERMES_HOME/logs/workspace-gate-plugin.log` 的 `workspace-gate active` 行（机器级，不绑工作区）；`dsh` 必须**同时**有 `.workspace/.dsh-gate.log` 中同一工作区的 `apply` 事件（证明插件已加载）、新鲜的 `alive` 事件（证明插件仍在运行；旧插件无 `alive` 时以新鲜 `apply` 代替）与 `.hook-state/<scope>/dsh-<sid>.json` 中新鲜的有效证据。**`<scope>`** 由本机身份派生（`scripts/local_state.py` 的 `machine_scope()`，12 位十六进制）；工作区缺该脚本时**必须**由 hook 自带的最小身份读取派生（`gate_core._fallback_scope()`）。缺脚本不构成退回共享 `unknown` 桶的理由（同桶会让跨机隔离失效）；取不到机器身份时改用本机持久种子（用户状态目录下的 `workspace-template/scope-seed`，不在工作区内）派生，两者都拿不到才为 `unknown`。`<scope>` 之外的目录（含旧布局根目录）**只作只读兼容**：旧根目录的证据在过渡期仍认，其他机器的 `<scope>` **不得**当作本机证据。 <!-- id:R114 -->
+1. 每个 Agent 读完 `.workspace/bootstrap.json` 后，必须用具备对应能力的宿主执行器（可使用 §5 已配置且可执行脚本的 Python） 对**当前 harness** 运行 `scripts/gate_status.py --require <harness> --ttl-minutes 30`，并且只认**运行期证据**：`cc`/`codex` 认 `.workspace/.hook-state/<scope>/gate.log` 的 `client=` 行（`<scope>` 是本机分片目录，见下）；`hermes` 认 `$HERMES_HOME/logs/workspace-gate-plugin.log` 的 `workspace-gate active` 行（机器级，不绑工作区）；`dsh` 必须**同时**有 `.workspace/.dsh-gate.log` 中同一工作区的 `apply` 事件（证明插件已加载）、新鲜的 `alive` 事件（证明插件仍在运行；旧插件无 `alive` 时以新鲜 `apply` 代替）与 `.hook-state/<scope>/dsh-<sid>.json` 中新鲜的有效证据。**`<scope>`** 由本机身份派生（`scripts/local_state.py` 的 `machine_scope()`，12 位十六进制）；工作区缺该脚本时**必须**由 hook 自带的最小身份读取派生（`gate_core._fallback_scope()`）。缺脚本不构成退回共享 `unknown` 桶的理由（同桶会让跨机隔离失效）；取不到机器身份时改用本机持久种子（用户状态目录下的 `workspace-template/scope-seed`，不在工作区内）派生，两者都拿不到才为 `unknown`。`<scope>` 之外的目录（含旧布局根目录）**只作只读兼容**：旧根目录的证据在过渡期仍认，其他机器的 `<scope>` **不得**当作本机证据。 <!-- id:R114 -->
 2. 没有证据时，必须在第一条受管写入之前向用户报告「当前 harness 的 gate 未接线」并给出该 harness 的启用命令，由用户决定先接线还是明确接受无 gate 继续；不得把工作区当作已受管继续写入。 <!-- id:R115 -->
-3. 用户作出决定后，必须把 `gate.status`（`configured` / `unconfigured`）、harness、决定来源与核验时间写入**本机状态** `.workspace/.hook-state/<scope>/gate.json`；`bootstrap.json` 的 `gate` 节是旧位置，**不得**再写入或作为本机结论使用；可用 `scripts/gate_status.py --migrate-legacy` 将旧值归档到本机后删除旧字段。机械入口 `python3 scripts/gate_status.py --record --require <harness>`（无证据时拒绝记录 `configured`）。 <!-- id:R116 -->
+3. 用户作出决定且具备记录所需执行器后，必须把 `gate.status`（`configured` / `unconfigured`）、harness、决定来源与核验时间写入**本机状态** `.workspace/.hook-state/<scope>/gate.json`；`bootstrap.json` 的 `gate` 节是旧位置，**不得**再写入或作为本机结论使用；可用 `scripts/gate_status.py --migrate-legacy` 将旧值归档到本机后删除旧字段。机械入口 `python3 scripts/gate_status.py --record --require <harness>`（无证据时拒绝记录 `configured`）。 宿主执行器不可用时按 §0 报告，待恢复后重新核验并记录。 <!-- id:R116 -->
 4. `gate.status` 已是 `configured` 时，后续 Agent 必须只复核证据是否在 TTL 内，不重复询问；状态翻转只能由用户明确要求。 <!-- id:R117 -->
 5. gate 缺失不阻断问答/只读任务，但任何受管写入之前必须有结论：接线，或用户明确接受无 gate。 <!-- id:R118 -->
 

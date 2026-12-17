@@ -143,7 +143,7 @@ git status -sb                                  # 期望：ahead/behind 归零�
 
 同步前逐项确认"这台机器上这些工具真的能用"：
 
-- [ ] `bootstrap.python.runtime.identifier` 指向的 venv 存在，且 `python -V` 与 `bootstrap.python.version` 一致；
+- [ ] 本机 `runtime.json` 的 `venv_relpath` 指向的解释器存在，且实跑版本与该记录的 `version` 一致；
 - [ ] `template.local_clone` 存在、`git remote` 与 `source_repo` 一致（不同设备可能克隆在不同路径）；
 - [ ] `TEMPLATE_FILES` 全部存在（缺文件时 `verify_rules` 与 hooks 都会失真）；
 - [ ] 各层目录、REGISTER、LOCK 及 `TOOLS.md` 事实对账；

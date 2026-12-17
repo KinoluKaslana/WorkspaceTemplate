@@ -8,7 +8,7 @@
   E7 正文没有与声明档位相符的情态词    E8 可机械判定的强条款标了 manual
   E9 强条款未复核（reviewed=false）    E7b check 不是可执行前缀
   E12 仓内文档引用了不存在的条款号    E13 章节号与被引条款实际所在章节不符
-  E14 certified_by 不在 INIT_CHECK_KEYS / sunk_to 不是已登记模板 skill
+  E14 certified_by 与对应认证合同不匹配 / sunk_to 不是已登记模板 skill
       （扫描 `.workspace/SEQUENCE.md`、`TOOLS.md`、`docs/**/*.md` 里的 `§<n> R<m>`）
 警告（默认 exit 0，--strict 算失败）：
   W1 同条款混用必须/不得   W2 模糊量词（尽量/必要时/建议/通常）
@@ -128,15 +128,23 @@ def check_meta_contract(meta: dict) -> list[dict]:
     out = []
     preflight = _script_import("workspace_preflight")
     verify = _script_import("verify_rules")
-    init_keys = getattr(preflight, "INIT_CHECK_KEYS", None) if preflight else None
+    contract_keys = getattr(preflight, "INIT_CONTRACT_CHECK_KEYS", {})
     template_files = getattr(verify, "TEMPLATE_FILES", None) if verify else None
     for rid in sorted(meta, key=lambda r: int(r[1:]) if r[1:].isdigit() else 0):
         item = meta[rid]
-        if "certified_by" in item:
-            value = item.get("certified_by")
-            if (not init_keys or not isinstance(value, str) or value not in init_keys):
+        if "certified_by" in item or "certified_by_v2" in item:
+            v1 = item.get("certified_by")
+            v2 = item.get("certified_by_v2", v1)
+            for contract, value in ((1, v1), (2, v2)):
+                # A v2-only obligation needs no legacy projection.
+                if contract == 1 and "certified_by" not in item:
+                    continue
+                if not isinstance(value, str) or value not in contract_keys.get(contract, ()):
+                    out.append({"level": "error", "clause": rid, "code": "E14",
+                                "message": f"v{contract} certified_by 非法：{value!r}"})
+            if isinstance(v1, str) and v2 != ("toolchain" if v1 == "python_runtime" else v1):
                 out.append({"level": "error", "clause": rid, "code": "E14",
-                            "message": f"certified_by 非法（须属于 INIT_CHECK_KEYS）：{value!r}"})
+                            "message": "v2 映射须对应同一项认证判据"})
         if "sunk_to" in item:
             value = item.get("sunk_to")
             paths = value if isinstance(value, (list, tuple)) else [value]

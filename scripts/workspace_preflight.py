@@ -39,6 +39,9 @@ import subprocess
 import sys
 from pathlib import Path, PureWindowsPath
 
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
 # 文本 I/O、子进程解码与 stdio 契约的单一实现：osnorm。脚本直跑（sys.path[0]=scripts/）
 # 与被 importlib 按文件加载两种入口都要能解析兄弟模块，所以先把脚本目录钉进 sys.path。
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
@@ -54,7 +57,7 @@ osnorm.configure_stdio()
 OK, WARN, BAD, NA = "ok", "warn", "mismatch", "n/a"
 
 
-def sh(*args: str, cwd: Path | None = None) -> tuple[int, str]:
+def sh(*args: str, cwd: Path | None = None, timeout: float | None = None) -> tuple[int, str]:
     """跑一个外部命令并取输出。
 
     - 统一 UTF-8：Windows 默认 cp1252，解释器输出非 ASCII 时会 UnicodeDecodeError；
@@ -62,7 +65,8 @@ def sh(*args: str, cwd: Path | None = None) -> tuple[int, str]:
       或没有执行权限的普通文件）时，只应**降级**（版本未知），不该让整个预检崩掉。
     """
     try:
-        p = osnorm.run_text(list(args), cwd=str(cwd) if cwd else None, errors="replace")
+        p = osnorm.run_text(list(args), cwd=str(cwd) if cwd else None,
+                            errors="replace", timeout=timeout)
     except (OSError, subprocess.SubprocessError) as e:
         return 127, f"{type(e).__name__}: {e}"
     return p.returncode, (p.stdout or p.stderr or "").strip()
@@ -232,7 +236,10 @@ def _gate_record(ws: Path) -> dict:
 # `VENV_INTERPRETERS` / `resolve_venv_dir`。认证是**只读、离线、幂等**的：
 # 零写盘（绝不调 ensure_workspace_id）、不跑 git fetch、不跑编码/索引扫描。
 INIT_SCHEMA_VERSION = 1
-INIT_CHECK_KEYS = ("bootstrap", "workspace_status", "python_runtime", "git", "readme")
+INIT_CHECK_KEYS_V1 = ("bootstrap", "workspace_status", "python_runtime", "git", "readme")
+INIT_CHECK_KEYS_V2 = ("bootstrap", "workspace_status", "toolchain", "git", "readme")
+INIT_CONTRACT_CHECK_KEYS = {1: INIT_CHECK_KEYS_V1, 2: INIT_CHECK_KEYS_V2}
+INIT_CHECK_KEYS = INIT_CHECK_KEYS_V1
 INIT_EXIT_CODES = {"initialized": 0, "uninitialized": 3, "error": 1}
 README_STATES = {"undecided", "generated-auto", "generated-provided", "declined"}
 README_MODE_BY_STATUS = {"generated-auto": "auto", "generated-provided": "provided",
@@ -294,6 +301,14 @@ NEXT_ACTIONS = {
         "skill": "workspace-init",
         "command": "python3 scripts/workspace_preflight.py --record-readme auto|provided|declined",
         "reason": "建仓后必须询问用户是否重构 README，再记录用户选择的方式",
+    },
+    "resolve_required_tool": {
+        "for": "toolchain",
+        "ask_user": True,
+        "skill": "",
+        "command": "",
+        "status_only": True,
+        "reason": "确认所缺的必需工具及本机安装或绑定方式",
     },
 }
 NEXT_ACTION_IDS = frozenset(NEXT_ACTIONS)
@@ -404,7 +419,7 @@ def _load_bootstrap_checked(ws: Path, *, require_schema: bool = True) -> tuple[d
 
 def _probe_python(exe: Path) -> dict:
     """实跑解释器并取版本 + `>=3.10` 标志；只查文件存在是不够的（B.3）。"""
-    rc, out = sh(str(exe), "-c", _VERSION_PROBE)
+    rc, out = sh(str(exe), "-B", "-I", "-S", "-c", _VERSION_PROBE, timeout=5)
     text = (out or "").strip()
     version = None
     min_310 = False
@@ -551,65 +566,82 @@ def _finish_certification(ws: Path, checks: dict, missing: list[str],
     }
 
 
-def check_initialized(ws: Path) -> dict:
-    """五项合取认证：bootstrap / workspace_status / python_runtime / git / readme。
+def _project_runtime_fields(result: dict, source: str, target: str) -> None:
+    """Translate only the protocol namespace in a field reference."""
+    def project(key: str) -> str:
+        prefix, dot, suffix = key.partition(".")
+        return target + dot + suffix if prefix == source else key
 
-    只读：不创建 `.local`、不补 `workspace_id`、不改 `workspace_status`。
-    任何自相矛盾/不可读/伪造输入一律 `state=error`（13 类 fail-closed）。
-    """
-    ws = Path(ws).expanduser().resolve()
-    checks = {k: _init_check() for k in INIT_CHECK_KEYS}
-    missing: list[str] = []
-    grandfathered: list[str] = []
-    errors: list[dict] = []
-    warnings: list[str] = []
-    next_actions: list[dict] = []
-    template_origin = False
+    result["missing"] = [project(key) for key in result["missing"]]
+    for error in result["errors"]:
+        error["field"] = project(error["field"])
+    for action in result["next_actions"]:
+        action["for"] = project(action["for"])
 
-    def err(code: str, field: str, detail: str) -> None:
-        errors.append({"code": code, "field": field, "detail": detail})
 
-    def miss(key: str, action: dict | None = None) -> None:
-        if key not in missing:
-            missing.append(key)
-        if action is not None:
-            next_actions.append(action)
+def _contract_output(result: dict, contract: int, inspection=None) -> dict:
+    if contract == 1:
+        _project_runtime_fields(result, "toolchain", "python_runtime")
+        return result
 
-    boot, boot_err = _load_bootstrap_checked(ws)
-    if boot_err is not None:
-        err(boot_err["code"], "bootstrap", boot_err["detail"])
-        checks["bootstrap"].update(status="error", source=".workspace/bootstrap.json",
-                                   detail=boot_err["detail"])
-        for key in INIT_CHECK_KEYS[1:]:
-            checks[key].update(status="n/a", detail="bootstrap 不可用，未继续判定")
-        return _finish_certification(ws, checks, missing, grandfathered, errors,
-                                     warnings, next_actions)
-    checks["bootstrap"].update(
-        status="ok", source=".workspace/bootstrap.json",
-        recorded={"schema_version": boot.get("schema_version")},
-        actual={"readable": True, "valid_json": True},
-    )
-
-    # ---- 1) workspace_status -------------------------------------------------
-    ws_status = boot.get("workspace_status")
-    if not isinstance(ws_status, str) or ws_status not in ("template", "active"):
-        err("E_WORKSPACE_STATUS_INVALID", "workspace_status",
-            f"workspace_status 非法（只允许 template|active）：{ws_status!r}")
-        checks["workspace_status"].update(status="error",
-                                          source="bootstrap.workspace_status",
-                                          recorded=ws_status,
-                                          detail="非法/缺失的 workspace_status")
-    elif ws_status == "template":
-        checks["workspace_status"].update(status="uninitialized",
-                                          source="bootstrap.workspace_status",
-                                          recorded="template", actual="template",
-                                          detail="尚未完成初始化")
-        miss("workspace_status", _action("activate_workspace"))
+    checks = result["checks"]
+    python = checks.pop("python_runtime")
+    checks["toolchain"] = python
+    if inspection is None:
+        # Error serialization stays available even in a partial distribution.
+        capabilities = {
+            "python-runtime": {"status": "unknown", "reason": "toolchain not assessed"},
+            "git-cli": {"status": "unknown", "reason": "toolchain not assessed"},
+            "mcp-session": {"status": "unknown", "reason": "toolchain not assessed"},
+            "host-runner": {"status": "available", "reason": "Python certification process is running"},
+            "mechanical-certification": {"status": "unavailable", "reason": "certification did not complete"},
+            "gate": {"status": "unknown", "reason": "requires separate harness evidence"},
+            "hooks": {"status": "unknown", "reason": "requires separate harness hook evidence"},
+        }
+        scope, profile = "host-runner-only", None
     else:
-        checks["workspace_status"].update(status="ok", source="bootstrap.workspace_status",
-                                          recorded="active", actual="active")
+        capabilities, scope, profile = inspection.capabilities, inspection.scope, inspection.profile
 
-    # ---- 2) python_runtime ---------------------------------------------------
+    if inspection is not None and inspection.check is not None:
+        checks["toolchain"] = inspection.check
+    elif inspection is not None and checks["bootstrap"]["status"] == "ok":
+        recorded = python.get("recorded") or {}
+        if python["status"] == "ok":
+            profile = "legacy"
+            offline = recorded.get("mode") == "mcp"
+            capabilities["python-runtime"] = {
+                "status": "unknown" if offline else "available",
+                "reason": "MCP session unverified" if offline else "D7 local Python probe passed",
+            }
+            if not offline:
+                scope = "local"
+            result["warnings"].append("legacy_toolchain_compatibility")
+        elif python["status"] != "n/a":
+            capabilities["python-runtime"] = {
+                "status": "unavailable", "reason": "D7 runtime unavailable",
+            }
+        checks["toolchain"] = {
+            "status": python["status"], "source": python.get("source", ""),
+            "recorded": {"profile": profile}, "actual": {"tools": []},
+            "detail": "D7 compatibility assessment",
+        }
+    result["checks"] = {key: checks[key] for key in INIT_CHECK_KEYS_V2}
+    result.update(schema_version=2, profile=profile, capabilities=capabilities,
+                  verification_scope=scope, gate="separate_check_required")
+    _project_runtime_fields(result, "python_runtime", "toolchain")
+
+    # Display prose can mention the retired wire label. Preserve paths,
+    # recorded data, tool identifiers, and all other structured values.
+    result["warnings"] = [warning.replace("python_runtime", "toolchain")
+                          for warning in result["warnings"]]
+    for row in (*result["checks"].values(), *result["errors"]):
+        row["detail"] = row["detail"].replace("python_runtime", "toolchain")
+    return result
+
+
+def _check_python_binding(ws, boot, check, err, miss, warnings, grandfathered,
+                          *, probe_runtime=True):
+    """D7 binding evidence, also used by the D9 Python adapter."""
     wid = boot.get("workspace_id")
     wid_present = "workspace_id" in boot
     if wid_present and not (isinstance(wid, str) and
@@ -617,14 +649,14 @@ def check_initialized(ws: Path) -> dict:
                                          r"[0-9a-f]{4}-[0-9a-f]{12}", wid, re.I)):
         err("E_WORKSPACE_ID_INVALID", "python_runtime",
             f"workspace_id 非法 UUID：{wid!r}")
-        checks["python_runtime"].update(status="error", recorded=wid,
+        check.update(status="error", recorded=wid,
                                         detail="workspace_id 非法，本机上下文无法定位")
         wid = None
     if wid is None and _local_binding_present(ws):
         # 仅“运行时绑定区”有内容才算有状态；`.local/migrations` 归档区不参与身份判定
         err("E_WORKSPACE_ID_INVALID", "python_runtime",
             "存在 .workspace/.local/v1 运行时绑定状态但 bootstrap 缺合法 workspace_id")
-        checks["python_runtime"].update(status="error",
+        check.update(status="error",
                                         actual={"local_v1": ".workspace/.local/v1"},
                                         detail="本机绑定状态存在但缺 workspace_id")
     carrier = _classify_local_carrier(ws)
@@ -632,7 +664,7 @@ def check_initialized(ws: Path) -> dict:
     if local_root_invalid:
         err("E_LOCAL_STATE_ROOT_INVALID", "python_runtime",
             f"{carrier.get('detail')}（禁止折成无绑定/回退旧 bootstrap.python）")
-        checks["python_runtime"].update(
+        check.update(
             status="error", source="local-state",
             actual={"carrier": carrier["status"],
                     "detail": carrier.get("detail")},
@@ -668,14 +700,14 @@ def check_initialized(ws: Path) -> dict:
     elif local_status == "IDENTITY_UNAVAILABLE":
         err("E_IDENTITY_UNAVAILABLE", "python_runtime",
             "本机机器身份不可解析（machine-id/MachineGuid/本机种子均不可得）")
-        checks["python_runtime"].update(status="error", source="local-state",
+        check.update(status="error", source="local-state",
                                         actual={"local_status": "IDENTITY_UNAVAILABLE"},
                                         detail="身份不可解析，禁止回退旧 bootstrap.python")
     elif local_status == "CORRUPT" or local_reason == "root-mismatch":
         err("E_LOCAL_RUNTIME_CORRUPT", "python_runtime",
             f"本机 runtime.json 损坏或 root_binding 失配（{local_reason}）："
             "禁止回退 bootstrap.python 洗白")
-        checks["python_runtime"].update(
+        check.update(
             status="error", source="local-state",
             actual={"local_status": local_status, "reason": local_reason},
             detail="corrupt-runtime-json-no-legacy-fallback")
@@ -691,19 +723,19 @@ def check_initialized(ws: Path) -> dict:
             if venvs:
                 err("E_MCP_VENV_CONFLICT", "python_runtime",
                     f"mode=mcp 却存在本地 venv 目录：{venvs}")
-                checks["python_runtime"].update(
+                check.update(
                     status="error", source="local-state",
                     recorded={"mode": mode}, actual={"venvs": venvs},
                     detail="MCP 模式不得同时建本地 venv")
             elif meta_missing:
                 err("E_MCP_METADATA_MISSING", "python_runtime",
                     f"mode=mcp 缺元数据：{meta_missing}")
-                checks["python_runtime"].update(
+                check.update(
                     status="error", source="local-state",
                     recorded={"mode": mode}, actual={"runtime": runtime},
                     detail="MCP 模式必须登记 mcp_server/mcp_tool")
             else:
-                checks["python_runtime"].update(
+                check.update(
                     status="ok", source="local-state",
                     recorded={"mode": mode, "runtime": runtime},
                     actual={"layout": "n/a", "mcp_server": runtime.get("mcp_server"),
@@ -715,7 +747,7 @@ def check_initialized(ws: Path) -> dict:
             if problem is not None:
                 err("E_RUNTIME_IDENTIFIER_INVALID", "python_runtime",
                     f"venv_relpath 非法（{problem}）：{rel!r}")
-                checks["python_runtime"].update(
+                check.update(
                     status="error", source="local-state",
                     recorded={"mode": mode, "venv_relpath": rel},
                     detail="venv 相对路径越界或缺失")
@@ -727,25 +759,25 @@ def check_initialized(ws: Path) -> dict:
                         # 空/半截 venv 目录：不是“跨机未建目录”，按损坏 fail-closed
                         err("E_VENV_BROKEN", "python_runtime",
                             f"登记的 venv 目录存在但找不到解释器：{rel}")
-                        checks["python_runtime"].update(
+                        check.update(
                             status="error", source="local-state",
                             recorded={"mode": mode, "identifier": rel},
                             actual={"venv": rel, "layout": "none",
                                     "interpreter": None},
                             detail="venv 目录存在但解释器缺失")
                     else:
-                        checks["python_runtime"].update(
+                        check.update(
                             status="uninitialized", source="local-state",
                             recorded={"mode": mode, "identifier": rel},
                             actual={"venv": rel, "layout": "none"},
                             detail="登记的 venv 目录/解释器不存在")
                         miss("python_runtime.venv", _action("rebuild_venv"))
-                else:
+                elif probe_runtime:
                     probe = _probe_python(exe)
                     if probe["rc"] != 0:
                         err("E_VENV_BROKEN", "python_runtime",
                             f"解释器存在但执行失败（rc={probe['rc']}）：{_rel_text(ws, exe)}")
-                        checks["python_runtime"].update(
+                        check.update(
                             status="error", source="local-state",
                             recorded={"mode": mode, "identifier": rel},
                             actual={"interpreter": _rel_text(ws, exe),
@@ -754,14 +786,14 @@ def check_initialized(ws: Path) -> dict:
                     elif not probe["min_310"]:
                         err("E_PYTHON_TOO_OLD", "python_runtime",
                             f"解释器版本 <3.10：{probe['version']}")
-                        checks["python_runtime"].update(
+                        check.update(
                             status="error", source="local-state",
                             recorded={"mode": mode, "identifier": rel},
                             actual={"interpreter": _rel_text(ws, exe),
                                     "version": probe["version"], "min_310": False},
                             detail="Python 版本低于 3.10")
                     else:
-                        checks["python_runtime"].update(
+                        check.update(
                             status="ok", source="local-state",
                             recorded={"mode": mode, "identifier": rel,
                                       "version": data.get("version")},
@@ -770,11 +802,13 @@ def check_initialized(ws: Path) -> dict:
                                     "version": probe["version"], "min_310": True})
                         if isinstance(boot.get("python"), dict):
                             warnings.append("legacy_bootstrap_python_present")
+    elif not probe_runtime:
+        pass
     elif (local_status in ("UNBOUND", "no-local-state")
           and local_reason != "root-mismatch"
           and _local_binding_present(ws)):
         # 他机已有实质 .local/v1 绑定、本机 UNBOUND：旧 python 不得把本机洗成 initialized
-        checks["python_runtime"].update(
+        check.update(
             status="uninitialized", source="local-state",
             recorded={"local_status": local_status, "reason": local_reason},
             actual={"foreign_binding": True},
@@ -789,7 +823,7 @@ def check_initialized(ws: Path) -> dict:
         if legacy_section_invalid:
             err("E_PYTHON_SECTION_INVALID", "python_runtime",
                 f"bootstrap.python 必须是对象或 null：{type(legacy).__name__}")
-            checks["python_runtime"].update(
+            check.update(
                 status="error", source="bootstrap(legacy)",
                 recorded={"python_type": type(legacy).__name__},
                 detail="bootstrap.python 结构非法")
@@ -800,7 +834,7 @@ def check_initialized(ws: Path) -> dict:
             if problem is not None:
                 err("E_RUNTIME_IDENTIFIER_INVALID", "python_runtime",
                     f"bootstrap.python.runtime.identifier 非法（{problem}）")
-                checks["python_runtime"].update(
+                check.update(
                     status="error", source="bootstrap(legacy)",
                     recorded={"mode": legacy_mode, "identifier": ident_text},
                     detail="旧运行时标识不是工作区相对路径")
@@ -811,14 +845,14 @@ def check_initialized(ws: Path) -> dict:
                     if venv_dir.is_dir():
                         err("E_VENV_BROKEN", "python_runtime",
                             f"旧记录的 venv 目录存在但找不到解释器：{ident_text}")
-                        checks["python_runtime"].update(
+                        check.update(
                             status="error", source="bootstrap(legacy)",
                             recorded={"mode": mode, "identifier": ident_text},
                             actual={"venv": ident_text, "layout": "none",
                                     "interpreter": None},
                             detail="旧 venv 目录存在但解释器缺失")
                     else:
-                        checks["python_runtime"].update(
+                        check.update(
                             status="uninitialized", source="bootstrap(legacy)",
                             recorded={"mode": mode, "identifier": ident_text},
                             actual={"venv": ident_text, "layout": "none"},
@@ -829,7 +863,7 @@ def check_initialized(ws: Path) -> dict:
                     if probe["rc"] != 0:
                         err("E_VENV_BROKEN", "python_runtime",
                             f"旧解释器存在但执行失败（rc={probe['rc']}）")
-                        checks["python_runtime"].update(
+                        check.update(
                             status="error", source="bootstrap(legacy)",
                             recorded={"mode": mode, "identifier": ident_text},
                             actual={"interpreter": _rel_text(ws, exe),
@@ -838,14 +872,14 @@ def check_initialized(ws: Path) -> dict:
                     elif not probe["min_310"]:
                         err("E_PYTHON_TOO_OLD", "python_runtime",
                             f"旧解释器版本 <3.10：{probe['version']}")
-                        checks["python_runtime"].update(
+                        check.update(
                             status="error", source="bootstrap(legacy)",
                             recorded={"mode": mode, "identifier": ident_text},
                             actual={"interpreter": _rel_text(ws, exe),
                                     "version": probe["version"], "min_310": False},
                             detail="legacy Python < 3.10")
                     else:
-                        checks["python_runtime"].update(
+                        check.update(
                             status="ok", source="bootstrap(legacy)",
                             recorded={"mode": mode, "identifier": ident_text,
                                       "version": legacy.get("version")},
@@ -860,7 +894,7 @@ def check_initialized(ws: Path) -> dict:
             if venvs:
                 err("E_MCP_VENV_CONFLICT", "python_runtime",
                     f"bootstrap.python.mode=mcp 却存在本地 venv：{venvs}")
-                checks["python_runtime"].update(
+                check.update(
                     status="error", source="bootstrap(legacy)",
                     recorded={"mode": "mcp"}, actual={"venvs": venvs},
                     detail="MCP 模式不得同时建本地 venv")
@@ -872,19 +906,19 @@ def check_initialized(ws: Path) -> dict:
                 if meta_missing:
                     err("E_MCP_METADATA_MISSING", "python_runtime",
                         f"bootstrap.python.mode=mcp 缺元数据：{meta_missing}")
-                    checks["python_runtime"].update(
+                    check.update(
                         status="error", source="bootstrap(legacy)",
                         recorded={"mode": "mcp"}, actual={"runtime": runtime},
                         detail="MCP 模式必须登记 mcp_server/mcp_tool")
                 else:
-                    checks["python_runtime"].update(
+                    check.update(
                         status="uninitialized", source="bootstrap(legacy)",
                         recorded={"mode": "mcp", "runtime": runtime},
                         actual={"local_binding": False},
                         detail="旧 MCP 记录尚未下沉到本机 runtime.json")
                     miss("python_runtime.local_binding", _action("runtime_migration_pending"))
         elif legacy_mode in (None, "unconfigured"):
-            checks["python_runtime"].update(
+            check.update(
                 status="uninitialized", source="bootstrap(legacy)" if legacy is not None
                 else "none", recorded={"mode": legacy_mode},
                 actual={"configured": False},
@@ -893,15 +927,144 @@ def check_initialized(ws: Path) -> dict:
         else:
             err("E_PYTHON_MODE_INVALID", "python_runtime",
                 f"bootstrap.python.mode 非法：{legacy_mode!r}")
-            checks["python_runtime"].update(
+            check.update(
                 status="error", source="bootstrap(legacy)",
                 recorded={"mode": legacy_mode}, detail="非法运行时模式")
     else:
         err("E_LOCAL_RUNTIME_CORRUPT", "python_runtime",
             f"本机状态不可用：{local_status}/{local_reason}")
-        checks["python_runtime"].update(status="error", source="local-state",
+        check.update(status="error", source="local-state",
                                         actual={"local_status": local_status,
                                                 "reason": local_reason})
+
+    return local_status
+
+
+def check_initialized(ws: Path, contract: int = 1) -> dict:
+    """五项合取认证：bootstrap / workspace_status / python_runtime / git / readme。
+
+    只读：不创建 `.local`、不补 `workspace_id`、不改 `workspace_status`。
+    任何自相矛盾/不可读/伪造输入一律 `state=error`（13 类 fail-closed）。
+    """
+    ws = Path(ws).expanduser().resolve()
+    checks = {k: _init_check() for k in INIT_CHECK_KEYS}
+    missing: list[str] = []
+    grandfathered: list[str] = []
+    errors: list[dict] = []
+    warnings: list[str] = []
+    next_actions: list[dict] = []
+    template_origin = False
+
+    def err(code: str, field: str, detail: str) -> None:
+        errors.append({"code": code, "field": field, "detail": detail})
+
+    def miss(key: str, action: dict | None = None) -> None:
+        if key not in missing:
+            missing.append(key)
+        if action is not None:
+            next_actions.append(action)
+
+    toolchain_result = None
+    requires_v2 = False
+
+    def finish():
+        if requires_v2 and not errors:
+            err("E_CONTRACT_UPGRADE_REQUIRED", "python_runtime",
+                "声明采用 D9 工具链，请使用 --contract=2")
+            missing.clear()
+            warnings.clear()
+        actions = next_actions
+        if toolchain_result is not None and toolchain_result.declared:
+            actions = [action for action in actions if action["id"] != "activate_workspace"]
+        result = _finish_certification(ws, checks, missing, grandfathered, errors,
+                                       warnings, actions, template_origin)
+        return _contract_output(result, contract, toolchain_result)
+
+    boot, boot_err = _load_bootstrap_checked(ws)
+    if boot_err is not None:
+        err(boot_err["code"], "bootstrap", boot_err["detail"])
+        checks["bootstrap"].update(status="error", source=".workspace/bootstrap.json",
+                                   detail=boot_err["detail"])
+        for key in INIT_CHECK_KEYS[1:]:
+            checks[key].update(status="n/a", detail="bootstrap 不可用，未继续判定")
+        return finish()
+    checks["bootstrap"].update(
+        status="ok", source=".workspace/bootstrap.json",
+        recorded={"schema_version": boot.get("schema_version")},
+        actual={"readable": True, "valid_json": True},
+    )
+
+    # ---- 1) workspace_status -------------------------------------------------
+    ws_status = boot.get("workspace_status")
+    if not isinstance(ws_status, str) or ws_status not in ("template", "active"):
+        err("E_WORKSPACE_STATUS_INVALID", "workspace_status",
+            f"workspace_status 非法（只允许 template|active）：{ws_status!r}")
+        checks["workspace_status"].update(status="error",
+                                          source="bootstrap.workspace_status",
+                                          recorded=ws_status,
+                                          detail="非法/缺失的 workspace_status")
+    elif ws_status == "template":
+        checks["workspace_status"].update(status="uninitialized",
+                                          source="bootstrap.workspace_status",
+                                          recorded="template", actual="template",
+                                          detail="尚未完成初始化")
+        miss("workspace_status", _action("activate_workspace"))
+    else:
+        checks["workspace_status"].update(status="ok", source="bootstrap.workspace_status",
+                                          recorded="active", actual="active")
+
+    # ---- 2) toolchain / D7 Python binding -------------------------------------
+    local_status = None
+    if (contract == 2 or "toolchain_contract" in boot or "toolchain_manifest_sha256" in boot
+            or os.path.lexists(ws / ".workspace/toolchains.json")):
+        try:
+            import toolchain
+        except ImportError:
+            detail = "工具链认证模块缺失或无法加载，请核对模板分发文件"
+            err("E_TOOLCHAIN_MODULE_MISSING", "toolchain", detail)
+            checks["python_runtime"].update(status="error", source="scripts/toolchain.py", detail=detail)
+            return finish()
+
+        python_check = _init_check()
+
+        def python_evidence(probe_runtime):
+            nonlocal local_status
+            python_errors = []
+            local_status = _check_python_binding(
+                ws, boot, python_check,
+                lambda code, _field, _detail: python_errors.append(
+                    {"code": code, "field": "toolchain", "detail": "本机运行时或工作区身份记录无效"}),
+                lambda *_: None, [], [], probe_runtime=probe_runtime)
+            # Invalid binding metadata is a configuration error at either level.
+            structural_errors = [
+                item for item in python_errors
+                if not probe_runtime or item["code"] not in {"E_VENV_BROKEN", "E_PYTHON_TOO_OLD"}
+            ]
+            return python_check, structural_errors
+
+        toolchain_result = toolchain.inspect(ws, boot, python_evidence)
+        warnings.extend(toolchain_result.warnings)
+        # Probe failures describe valid D9 tools. v1 can expose declaration
+        # and binding errors, but cannot represent those tools or their health.
+        requires_v2 = (contract == 1 and toolchain_result.declared
+                       and not toolchain_result.v1_expressible
+                       and all(error["code"] == "E_TOOLCHAIN_PROBE_FAILED"
+                               for error in toolchain_result.errors))
+        if requires_v2:
+            checks["python_runtime"] = _init_check(status="error", source=toolchain.MANIFEST)
+        elif contract == 1 and toolchain_result.v1_expressible:
+            # Project the evidence already obtained for the verified declaration.
+            checks["python_runtime"].update(python_check)
+        elif toolchain_result.check is not None:
+            checks["python_runtime"].update(toolchain_result.check)
+            errors.extend(toolchain_result.errors)
+            for key in toolchain_result.missing:
+                action = _action("resolve_required_tool")
+                action["for"] = key
+                miss(key, action)
+    if toolchain_result is None or toolchain_result.check is None:
+        local_status = _check_python_binding(
+            ws, boot, checks["python_runtime"], err, miss, warnings, grandfathered)
 
     # ---- 3) git --------------------------------------------------------------
     git_sec = boot.get("git")
@@ -945,9 +1108,7 @@ def check_initialized(ws: Path) -> dict:
             if not top_valid:
                 _git_top_error(err, checks, top_ok, top, dotgit,
                                decision_source=decision_source)
-                return _finish_certification(
-                    ws, checks, missing, grandfathered, errors, warnings,
-                    next_actions, template_origin)
+                return finish()
             test_copy = (decision_source == "test-copy:sandbox_provision"
                          and _is_local_dir_origin(origin)
                          and local_status == "BOUND")
@@ -1075,8 +1236,7 @@ def check_initialized(ws: Path) -> dict:
     if isinstance(boot.get("template"), dict):
         pass
 
-    return _finish_certification(ws, checks, missing, grandfathered, errors,
-                                 warnings, next_actions, template_origin)
+    return finish()
 
 
 def _probe_dir(path: Path) -> tuple[str, str]:
@@ -1167,8 +1327,7 @@ def _print_certification(result: dict, as_json: bool) -> None:
         return
     osnorm.emit_stdout(f'state: {result["state"]}  initialized: {result["initialized"]}  '
                        f'exit_code: {result["exit_code"]}\n')
-    for key in INIT_CHECK_KEYS:
-        row = result["checks"][key]
+    for key, row in result["checks"].items():
         osnorm.emit_stdout(f'  {key:16s} {row["status"]:14s} {row.get("detail", "")}\n')
     if result["missing"]:
         osnorm.emit_stdout("missing: " + ", ".join(result["missing"]) + "\n")
@@ -2062,6 +2221,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workspace", default=".")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--contract", type=int, choices=(1, 2), default=None)
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--check-initialized", action="store_true",
                       help="只读认证：五项判据；exit 0=已初始化 / 3=未初始化 / 1=认证失败 / 2=用法错误")
@@ -2092,10 +2252,14 @@ def main(argv: list[str]) -> int:
     if a.rollback and not a.migrate_init:
         ap.error("--rollback 只用于 --migrate-init")
 
+    if a.contract is not None and not (a.check_initialized or a.require_initialized):
+        ap.error("--contract 只用于初始化认证")
+    contract = a.contract or 1
+
     # D7.1 早退模式：在旧 preflight 的 workspace 检查之前分派，认证器自己产结构化错误。
     if a.check_initialized or a.require_initialized:
         try:
-            result = check_initialized(ws)
+            result = check_initialized(ws, contract)
         except BaseException as exc:              # noqa: BLE001 - 最外层 fail-closed
             if isinstance(exc, SystemExit):
                 raise
@@ -2106,10 +2270,12 @@ def main(argv: list[str]) -> int:
                            for k in INIT_CHECK_KEYS},
                 "missing": [], "grandfathered": [],
                 "errors": [{"code": "E_INTERNAL_ERROR", "field": "internal",
-                            "detail": f"{type(exc).__name__}: {exc}"}],
+                            "detail": (f"{type(exc).__name__}: {exc}" if contract == 1
+                                       else "认证内部错误")}],
                 "warnings": [], "next_actions": [],
                 "obligations_remaining": list(OBLIGATIONS_REMAINING),
             }
+            result = _contract_output(result, contract)
         _print_certification(result, bool(a.json))
         if a.require_initialized:
             return 0 if result["initialized"] else 1

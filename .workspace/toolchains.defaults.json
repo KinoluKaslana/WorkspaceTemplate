@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "seed_revision": "d9-p1",
+  "tools": [
+    {
+      "id": "python",
+      "category": "template",
+      "level": "optional",
+      "kind": "local",
+      "adapter": "python",
+      "verify": "python-version",
+      "provides": [
+        "python-runtime"
+      ],
+      "version_constraint": ">=3.10",
+      "fallback": "按 AGENT_RULES.md §0 报告 Python 能力缺失并继续可用的工作"
+    }
+  ],
+  "seed_digest": "sha256:440b41f6e66ba249ffd8759b0a219140dffc83df4b6fbff7d62c9de6575cbe78"
+}

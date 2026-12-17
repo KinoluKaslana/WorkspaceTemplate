@@ -40,13 +40,9 @@ import osnorm  # noqa: E402 - 依赖上面的 sys.path 注入
 
 osnorm.configure_stdio()
 
-try:
-    from repo_identity import classify as classify_repo
-    from repo_identity import repair as repair_repo
-except ImportError:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from repo_identity import classify as classify_repo
-    from repo_identity import repair as repair_repo
+from repo_identity import has_canonical_template_role as _canonical_template_lock
+from repo_identity import may_activate_workspace as _may_activate_workspace
+from repo_identity import repair as _repo_identity  # noqa: F401 - 兼容既有调用者
 
 INSTALL_HINT = """uv 未安装。三种安装方式（任选其一，均由用户执行）：
   curl -LsSf https://astral.sh/uv/install.sh | sh      # 官方脚本（默认装到 ~/.local/bin）
@@ -121,108 +117,6 @@ def persist_mode(ws: Path, mode: str, venv_name: str | None, version: str | None
     if res.get("status") != "BOUND":
         return {"error": "bind-failed", "detail": res}
     return {"status": "BOUND", "context_id": res.get("context_id")}
-
-
-def _repo_identity(value: str, base: str | os.PathLike[str] | None = None) -> str | None:
-    """兼容旧调用点；实现唯一位于 repo_identity.repair。"""
-    return repair_repo(value, base=base)
-
-
-def _has_dotgit(ws: Path) -> bool:
-    """当前工作区自身是否有 `.git` 实体（目录 / worktree gitfile / 软链）。"""
-    dot = Path(ws) / ".git"
-    return dot.exists() or dot.is_symlink()
-
-
-def _git_toplevel(ws: Path) -> tuple[bool, str]:
-    rc, out = run(["git", "-C", str(ws), "rev-parse", "--show-toplevel"])
-    return (rc == 0 and bool(out.strip())), out.strip()
-
-
-def _canonical_template_lock(ws: Path) -> bool:
-    """本机硬件互锁：维护者在模板正主 clone 里写 `workspace.role=canonical-template`。
-
-    该键是 `git config --local`，`clone --no-local` 与远端 clone 都不复制，因此不会
-    随分发扩散；命中即硬拒绝任何激活/改 git 决策，物理杜绝在正主目录误初始化。
-    无自身 `.git` 时直接 False：不读父仓的 `--local` 配置。
-    """
-    if not _has_dotgit(ws):
-        return False
-    rc, role = run(["git", "-C", str(ws), "config", "--local", "--get", "workspace.role"])
-    return rc == 0 and role.strip() == "canonical-template"
-
-
-def _may_activate_workspace(ws: Path, boot: dict) -> tuple[bool | None, str | None]:
-    """证明「当前工作区不是模板正主」后才允许翻转 `workspace_status=active`。
-
-    D7.1（C/M3/C5）：只按当前工作区**自身** `.git` 实体判定，不再用
-    `rev-parse --is-inside-work-tree` 向上爬父仓：
-      - 无自身 `.git`：仅已登记 `git.status=declined` 允许（纯文件工作区合法终态）；
-      - 有自身 `.git`：`--show-toplevel` 必须等于工作区根，origin/role 一律 `--local`；
-      - 模板 origin 先按维护者边界拒绝（保持 template）；
-      - `git.status=unconfigured/declined` 的派生仓/实体冲突拒绝激活，不能走 origin 快路；
-      - 纯本地仓（无 origin）且 `git.status=initialized` 允许。
-    `git.status` 缺失是旧工作区兼容态：仍按 origin 判定（派生可激活，无 origin 拒绝）。
-    """
-    source_value = str((boot.get("template") or {}).get("source_repo") or "")
-    source = _repo_identity(source_value, base=ws)
-    if not source:
-        return None, "缺 template.source_repo，无法排除模板正主；已 fail-closed 保留状态"
-    if "git" not in boot or boot.get("git") is None:
-        return None, ("bootstrap.git 缺失或为 null：Git 段形状不可证明；"
-                       "已 fail-closed 保留状态（旧对象缺 status 才兼容）")
-    git_raw = boot.get("git")
-    if not isinstance(git_raw, dict):
-        return None, (f"bootstrap.git 结构非法（必须是对象）："
-                       f"{type(git_raw).__name__}；已 fail-closed 保留状态")
-    git_sec = git_raw
-    git_status = git_sec.get("status")
-    if git_status not in (None, "unconfigured", "declined", "initialized"):
-        return None, (f"git.status 非法（只允许 initialized|declined|unconfigured）："
-                       f"{git_status!r}；已 fail-closed 保留状态")
-    if not _has_dotgit(ws):
-        if git_status == "declined":
-            return True, None
-        return None, ("当前工作区没有自身 .git，只有 git.status=declined 的纯文件工作区"
-                       "可激活；已 fail-closed 保留状态。若需建仓：在工作区根执行 "
-                       "`git init` 与 `git remote add origin <派生仓地址>`，然后重跑。"
-                       "不要把父目录的 Git 仓当作本工作区身份")
-    top_ok, top = _git_toplevel(ws)
-    if not top_ok:
-        return None, ("当前工作区 .git 不完整/不可读（git rev-parse --show-toplevel 失败）；"
-                       "已 fail-closed 保留状态。请修复/重建本工作区 `.git`")
-    if os.path.realpath(top) != os.path.realpath(str(ws)):
-        return None, (f"当前工作区 .git 指向他处（toplevel={top!r}）；已 fail-closed 保留状态。"
-                       "请删除错误 `.git` 或按 git-init 重建本工作区仓库")
-    rc, origin = run(["git", "-C", str(ws), "config", "--local", "--get",
-                      "remote.origin.url"])
-    if rc == 1 and not origin:
-        if git_status == "initialized":
-            # 纯本地仓（无 origin）同样有决策记录，且不可能指向模板正主
-            return True, None
-        return None, ("git 工作树没有 remote.origin.url，无法证明已脱离模板正主；"
-                       "已 fail-closed 保留状态。请执行 "
-                       "`git remote add origin <你的派生仓地址>`，然后原样重跑当前 "
-                       "`pyenv_init.py ... --apply` 命令")
-    if rc != 0:
-        return None, "无法读取 remote.origin.url；已 fail-closed 保留状态"
-    kind = classify_repo(origin, source_value, base=ws)
-    if kind is None:
-        return None, ("remote.origin.url 无法归一化；已 fail-closed 保留状态。"
-                       "合法本地路径会作为派生身份；否则请执行 "
-                       "`git remote set-url origin <你的派生仓地址>`，然后原样重跑当前 "
-                       "`pyenv_init.py ... --apply` 命令")
-    if kind == "template":
-        return False, ("检测到模板正主（origin == template.source_repo）；"
-                       "已保留 workspace_status=template。请执行 "
-                       "`git remote set-url origin <你的派生仓地址>`，然后原样重跑当前 "
-                       "`pyenv_init.py ... --apply` 命令；"
-                       "必须把 origin 改为派生仓，才能证明不会直接接管模板正主")
-    if git_status in ("unconfigured", "declined"):
-        return None, (f"当前工作区有自身 .git 且 origin 为派生仓，但 git.status="
-                       f"{git_status} 未决/实体冲突；派生 origin 不能替代 Git 决策，"
-                       "已 fail-closed 保留状态")
-    return True, None
 
 
 def _mark_active(boot_p: Path, activate: bool, hint: str | None) -> dict:

@@ -1,6 +1,6 @@
 <!-- gen:policy-facts:begin -->
 <!-- doc-fact:tools-md-heading -->
-# 工具（scripts/，33 个）
+# 工具（scripts/，34 个）
 <!-- gen:policy-facts:end -->
 
 > 实现说明，不构成政策。所有脚本只依赖标准库，要求 Python ≥ 3.10。**`--json` 语义各脚本不同**：`verify_rules.py` 的 `--json` 是**输出文件路径**，`skill_audit.py`/`workspace_preflight.py`/`docs_*.py`/`template_sync.py`/`pyenv_init.py` 的 `--json` 是「打印 JSON 到 stdout」，`check_all.py --json` 同样是「stdout 只放 JSON，人读进度走 stderr」，`mark_rules.py` 无此参数——以各条示例与 `--help` 为准。
@@ -24,9 +24,10 @@
 | `docs_hit_report.py` | 判据集命中报告（`tests/docs_probe.json`） | `--min 9 --top 2 --json` | 0 达标 / 1 未达标 / 2 stale |
 | `docs_alias_audit.py` | 别名审计：死指针/指纹漂移/来源合规/留一验证 | `[--strict] [--restore] [--json]` | 0 / 1 |
 | `template_sync.py` | 按 ref 同步模板层：dry-run / apply / prune / rollback；**写盘与校验都是事务性的**（失败自动回滚，`--keep-on-fail` 保留现场） | `--workspace . --ref alpha [--apply --prune --verify --json]`；`--rollback <备份目录>`；`--keep-on-fail` | 0 / 1 前置失败 / 2 校验失败（已回滚）/ 3 写盘或校验器异常（已回滚）/ 4 回滚失败（需按 MANIFEST 手工恢复） |
-| `workspace_preflight.py` | 跨设备预检：逐项「登记 vs 本机实际」（条目以 `--json` 的 `items` 为准）；`--layout-only` 只读诊断 venv 布局；`--check-initialized` / `--require-initialized` 五项合取认证；`--record-git` 机械入口；`--migrate-init` 迁移引擎（默认 dry-run，显式 apply/rollback） | `[--workspace .] [--json] [--strict] [--harness …] [--layout-only] [--check-initialized\|--require-initialized] [--record-git initialized\|declined] [--migrate-init [--apply\|--rollback UTC]]` | 普通预检 0/1；认证 0 已初始化 / 3 未初始化 / 1 认证失败 / 2 用法；`--layout-only`：0 找到解释器 / 0 mcp（`layout=n/a`，不探测）/ 1 本机 runtime 损坏或 root-mismatch / 3 没有、未配置或缺 identifier；迁移 dry-run 0，apply 0/1/130，rollback 0/1/2 |
+| `workspace_preflight.py` | 跨设备预检：逐项「登记 vs 本机实际」（条目以 `--json` 的 `items` 为准）；`--layout-only` 只读诊断 venv 布局；`--check-initialized` / `--require-initialized` 五项合取认证（`--contract=1` 默认 v1 旧五键 / `--contract=2` 显式 v2 `checks.toolchain`）；`--record-git` 机械入口；`--migrate-init` 迁移引擎（默认 dry-run，显式 apply/rollback） | `[--workspace .] [--json] [--strict] [--harness …] [--layout-only] [--check-initialized\|--require-initialized] [--contract 1\|2] [--record-git initialized\|declined] [--migrate-init [--apply\|--rollback UTC]]` | 普通预检 0/1；认证 0 已初始化 / 3 未初始化 / 1 认证失败 / 2 用法；`--layout-only`：0 找到解释器 / 0 mcp（`layout=n/a`，不探测）/ 1 本机 runtime 损坏或 root-mismatch / 3 没有、未配置或缺 identifier；迁移 dry-run 0，apply 0/1/130，rollback 0/1/2 |
+| `toolchain.py` | 两级工具链只读深模块（库）：模板种子/实例 schema 校验、受信 Adapter/probe/能力目录单一来源、覆盖解析、`checks.toolchain`、失败分类、`warnings`/`fallback` 暴露、v1 投影判据；无公开写入/迁移/安装路径 | 由 `workspace_preflight.py --check-initialized --contract=2` 调用；详见 §5.1 D9 P1 工具链只读认证 | 库（无写入副作用）；错误通过结构化 `errors[]` 返回 |
 | `pyenv_init.py` | Python 运行时初始化：uv / 手动 venv / MCP | `--mode uv\|venv\|mcp [--apply] [--json]` | 0 / 1 / 2 参数 / 3 需装 uv / 4 校验失败 / 5 已配置拒绝 |
-| `repo_identity.py` | 仓库身份三段纯函数流水线：编码规范化 → 路径格式转换 → 白名单判定 | `from repo_identity import normalize_encoding, convert_format, repair, classify` | 库：非法或不可证明输入返回 `None` |
+| `repo_identity.py` | 仓库身份三段纯函数流水线：编码规范化 → 路径格式转换 → 白名单判定；另提供只读共享激活资格判据 `may_activate_workspace` / `has_canonical_template_role` | `from repo_identity import normalize_encoding, convert_format, repair, classify, may_activate_workspace, has_canonical_template_role` | 库：非法或不可证明输入返回 `None`（激活资格返回 `(True/False/None, reason)`）；只读 |
 | `gate_status.py` | harness 接线自检：各客户端有没有**运行期** gate 证据 | `[--require cc,codex,hermes,dsh] [--ttl-minutes N] [--json]` | 0 有证据 / 1 `--require` 缺证据 |
 | `gate_profile.py` | gate-profile 自更新 helper：诊断脱敏 fixture、生成/校验本地 profile（extends 内置）、离线复现旧失败→新读证、调用 gate_status；只原子写工作区 `gate.clients/<id>.json`，stdout JSON 不含正文 | `diagnose/generate/validate/offline/gate-status --workspace . --fixture <json>` | 0 通过 / 1 失败或需产品任务包 |
 | `local_state.py` | 本机状态按 context 分片（库，无 CLI）：`read_state` / `read_status` / `bind` / `resolve_identity` / `detect_platform_info` | `import local_state` | 库：不变量失败抛 `ValueError`/`TypeError`；判读结果在返回字典的 `status`/`reason` |
@@ -136,11 +137,11 @@ D7.1（R2）新增的早退模式：**只读、离线、幂等**——不建 `.l
 
 | 模式 | 作用 | 退出码 |
 |---|---|---|
-| `--check-initialized [--json]` | 五项合取认证；`state` ∈ `initialized\|uninitialized\|error` | 0 / 3 / 1 / 2 |
+| `--check-initialized [--contract=1\|2] [--json]` | 五项合取认证；`state` ∈ `initialized\|uninitialized\|error` | 0 / 3 / 1 / 2 |
 | `--require-initialized [--json]` | CI 二值别名：仅 `initialized=true` 返 0 | 0 / 1 / 2 |
 | `--record-git initialized\|declined` | 机械写 `bootstrap.git`（含 `remote`/`initialized_at` 或 `decision_source`） | 0 / 1 / 2 |
 
-五项判据（`initialized` 是派生布尔，永不落盘）：`bootstrap`（文件合法 + `schema_version` 精确整数 1）、
+v1 默认五项判据（`initialized` 是派生布尔，永不落盘）：`bootstrap`（文件合法 + `schema_version` 精确整数 1）、
 `workspace_status=active`、`python_runtime`（本机 BOUND 或受限物理 venv grandfather，解释器实跑
 `rc==0` 且 `>=3.10`）、`git`（决策与磁盘一致）、`readme`（仅 `git=initialized` 时必决）。
 `checks{}/missing[]/errors[]/warnings[]/next_actions[]` 之外，JSON 还带 `schema_version`、
@@ -153,7 +154,91 @@ R3 政策定义。R2 未提供迁移 CLI；R4 已提供 `--migrate-init` 引擎�
 `runtime_migration_pending`（`status_only=true`、`command=""`），不生成可执行迁移命令。
 id 的单一注册表与扩展契约见 [`docs/next-actions.md`](next-actions.md)。
 
-13 类 fail-closed（一律 `state=error`、`initialized=false`、`next_actions=[]`）：bootstrap
+### D9 P1 工具链只读认证
+
+显式 `--contract=2` 返回 `schema_version:2`，五项检查中的运行时键为
+`checks.toolchain`。该行包括 `status`、`source`、选择档与有效工具探针摘要。
+`profile` 为 `default`、`degraded`、派生的 `legacy`，或尚未确定时的 `null`。
+`verification_scope` 为 `local`（已取得本机工具探针证据）或
+`host-runner-only`（执行了认证器、未取得本机工具探针证据）。
+`capabilities` 的每项给出 `status`（`available|unavailable|unknown`）与 `reason`。
+`gate:"separate_check_required"` 独立于初始化状态；gate 能力在认证输出中为
+`unknown`，运行期证据由 `gate_status.py` 核验。`--require-initialized --json`
+仍报合同内的三态与 `exit_code`，进程退出码按 CI 语义收敛到 0 或 1。
+
+- 模板种子 `.workspace/toolchains.defaults.json` 分发可选 Python 建议。种子摘要为按键排序、
+  无额外空白的 UTF-8 JSON SHA-256（排除 `seed_digest` 字段），由认证模块固定的模板摘要核验。
+  实例模板快照逐字段匹配种子。
+- 实例声明 `.workspace/toolchains.json` 顶层为 `schema_version: 1`（精确整数）、`profile`
+  （`default`/`degraded`，拒绝 `legacy`）、`selection`、`tools[]`。`selection` 至少含 `source`、
+  `decided_at`、`decision_source`；`degraded` 由工作区显式选择记录证明并缩减/排除模板建议。
+  `tools[]` 每项必填 `id`、`category`（`template`/`workspace`）、唯一等级字段 `level`
+  （`required`/`optional`，拒绝布尔 `required`）、`kind`（`local`/`mcp`）、`adapter`（受信注册 id）、
+  `provides`（能力目录内的数组）；`category=template` 只接受 `level=optional` 且与种子一致，
+  实例新增模板条目不接受。可选工具要求非空 `fallback`；`version_constraint` 使用单比较器
+  `>=`、`>`、`<=`、`<` 或 `==`；`install`/`configure` 只是指针，`command`/`args`/shell 元字符
+  被拒绝且永不自动执行；`env_refs` 只引用变量名；`local` 拒绝 MCP 连接字段，`mcp` 要求
+  `server`/`transport`/`host_config_ref` 且拒绝 `command`/`args`/`url`。绝对路径、`..`、明文秘密、
+  控制字符、重复字段、未知字段/Adapter/probe/能力一律结构错误。
+- 默认档合并模板建议与工作区工具；`tools=[]` 合法（有效链仍含模板可选 Python）。降级档使用显式
+  工作区选择，只保留其明列的模板快照和工作区工具，显式空链/非 Python 链在此档出现。
+  `excluded_template_tools` 可省略，降级档中省略的模板快照等效于排除该模板建议，空工具表排除全部建议。
+  工作区同 id 或同功能（Adapter/能力键）项覆盖模板；同层重复 id、两个工作区提供者争同一能力、
+  id 覆盖目标与功能键覆盖目标不一致 = 结构错误；被覆盖项缺失或失败不静默回退模板项。
+  覆盖项沿用模板 Adapter 和探针，保留模板能力。它的版本比较器与平台列表限定在模板范围内。
+  模板已有约束而覆盖项省略或放宽时，认证报告 `E_TOOLCHAIN_OVERRIDE`（rc 1、空待办）。
+  可选工具的缺失或失败产生 warning，含工具 id、原因及 `fallback`；必需工具缺失产生对应
+  `toolchain.<id>` 待办与 `resolve_required_tool`（`status_only=true`、空命令），探针失败或
+  版本不符产生错误（`next_actions=[]`）。
+- `scripts/toolchain.py` 的 `CAPABILITIES` 与 `ADAPTERS` 是能力、Adapter 与探针注册表单一来源，
+  每个 Adapter 绑定自己的 kind/probe/可声明能力。Python 复用 D7 本机绑定与解释器实跑，Git 执行
+  固定的 `git --version`，MCP 仅验证离线描述；`platforms` 按当前平台过滤。无有效 Python
+  提供者时，本机 BOUND 载体仍检查结构、MCP 与 venv 冲突和部分 venv 布局，解释器探针跳过。
+  版本条件同时用于
+  Python 与本地探针结果。MCP 会话能力为 `unknown`，依赖该能力的动作仍需核验当前会话。
+  能力目录为 `python-runtime`、`git-cli`、`mcp-session` 及治理保留的 `host-runner`、`gate`、
+  `hooks`、`mechanical-certification`（保留能力不接受工具 `provides` 声明，只由宿主/运行期事实
+  注入；`host-runner`/`mechanical-certification` 为 `available`，`gate`/`hooks` 为 `unknown`，
+  `gate:"separate_check_required"` 仍由 §15 独立核验）。
+  认证在工具链判定前中止时，v2 仍返回七项能力，三项工具能力为 `unknown`，
+  `mechanical-certification` 为 `unavailable`，宿主执行与独立 gate 的报告照常保留。
+- 采纳标识 `bootstrap.toolchain_contract:1` 与有效清单成对核验。若同时记录
+  `toolchain_manifest_sha256`，摘要采用同一种规范 JSON 编码。缺任一载体、清单无标识（半提交）、
+  摘要不符或旧 Python 权威并存时返回错误。P1 只读，真实实例采纳与激活写入口留待后续阶段。
+  无标识且无清单的 D7 实例继续复用原判据，可运行旧 venv 享受既有兼容；失败矩阵按模板级 optional
+  （缺失/失败仅 warning + 能力不可用）、工作区 required（缺失 uninitialized/3，探针失败/版本不符
+  error/1）、optional（warning + fallback）、坏声明/冲突/路径/秘密（error/1）区分。
+  共享只读激活资格判据由 `repo_identity.may_activate_workspace` 提供，`pyenv_init.py` 与隔离夹具
+  共用，核验 git 决策、脱离模板正主、纯本地仓与 `workspace.role=canonical-template` 互锁且不写盘。
+- v1 兼容窗口为 W0 默认 v1、显式 v2。默认档仅模板 Python 可用且无工作区工具/降级时，v1 无损投影
+  复用同一次探针并保留人工记录待核验告警。合法声明若需要 v2 才能表达（包括必需工作区工具缺失、
+  探针失败或版本不符），v1 返回旧五键、`E_CONTRACT_UPGRADE_REQUIRED`、rc 1 和空待办，并清空
+  `warnings`；v2 保留工具诊断。坏声明、身份或载体等结构错误优先报告真实错误码。
+  v2 检查人工记录并按需告警。旧 D7 无声明的 v1 沿用 D7 路径，跳过人工记录。
+  已采纳实例在两版均只报告激活状态。
+  E14 保存原十条 v1 `certified_by` 映射，并以 `certified_by_v2` 指向 `toolchain`。W1 切换默认依赖
+  消费者转换表、回归、回滚样本及用户批准；W2 需独立批准退役 v1 键和旧映射。
+- v2 的协议字段、引用前缀、错误字段与显示诊断标签统一使用 `toolchain`。工具 ID 中出现旧标识
+  `python_runtime` 时返回 `E_TOOLCHAIN_RESERVED_IDENTIFIER`，诊断省略原值。工作区路径与不透明
+  结构化用户值按原值返回。P1 按需映射旧协议引用；显式替换和路径改名留给 P2/P3 的迁移与工具链 skill。
+  可回显的工具标识与说明使用同一套秘密形态校验。该校验识别字段开头或分隔符后的已知秘密形态，
+  对直接接在 ASCII 字母或数字后的形态可能无法识别。声明只填写秘密引用。
+- 导入 `scripts/toolchain.py` 时遇到 `ImportError`（包括模块缺失），v2 和需要 D9 判据的 v1 返回
+  `E_TOOLCHAIN_MODULE_MISSING`（rc 1、空待办）。语法损坏落入 `E_INTERNAL_ERROR`。v2 在错误分支
+  保留五键、宿主运行事实和独立 gate 提示。
+  未采纳 D9 的 v1 继续执行既有 D7 路径。v2 的 D7 兼容行使用
+  `recorded.profile`、`actual.tools=[]` 与 `detail:"D7 compatibility assessment"`。
+
+宿主执行器无法启动时，宿主调用失败，Python CLI 无 JSON 或自身退出码。可信调用层按
+`state=uncontrolled`、`initialized=false`、`verification_scope=none`、
+`checks.toolchain.status=not_checked` 与 `next_actions=[]` 报告，治理能力标为不可用或未知。
+`.workspace/manual-selections.json` 是留待 P2 的非权威人工记录载体，机械认证独立核验声明、
+本机绑定和探针。人工记录使用 `verification:"manual"`，恢复执行器后重新核验；P1 只读读者仅告警
+`manual_toolchain_record_present:pending_reverify` / `manual_toolchain_record_invalid:pending_reverify`。
+读取范围为工作区内不超过 64 KiB 的普通文件，软链接和特殊载体跳过读取。人工记录对
+`checks.toolchain`、认证状态和待办均无影响。
+
+既有 D7 Python 认证的 13 类 fail-closed（一律 `state=error`、`initialized=false`、`next_actions=[]`）：bootstrap
 缺失/软链/不可读、UTF-8 或 JSON 损坏/顶层非对象、`schema_version` 缺失/布尔/非 1、
 `workspace_status` 非法、`workspace_id` 非法 UUID、本机身份不可解析、`.local` 为
 `CORRUPT`/`root-mismatch`（认证器不读 `bootstrap.python` 作为回退）、venv 相对路径越界、解释器
@@ -179,7 +264,7 @@ python3 scripts/workspace_preflight.py --workspace . --migrate-init --apply --js
 python3 scripts/workspace_preflight.py --workspace . --migrate-init --rollback <UTC> --json
 ```
 
-- dry-run 只输出 `pending`（旧 `bootstrap.python` / `bootstrap.gate` / §0.4 注记）；
+- dry-run 只输出 `pending`（旧 `bootstrap.python` / `bootstrap.gate` / 旧版 README 节号注记）；
 - `--apply` 显式执行，manifest schema 2 原子发布是提交点；提交前失败/取消补偿，
   提交后保留完整可回滚清单（`.workspace/.local/migrations/<UTC>/`）；
 - `--rollback` 先校验 `bootstrap.json.pre` 的 `pre_sha256`、当前 `post_sha256`、

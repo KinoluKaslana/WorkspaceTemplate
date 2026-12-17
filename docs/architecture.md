@@ -7,7 +7,7 @@
 <!-- doc-fact:arch-template-files -->
 <!-- doc-fact:arch-skills -->
 <!-- doc-fact:arch-scripts -->
-> 当前对应：政策 **3.9.2** · 插件 **1.9.0** · `TEMPLATE_FILES` **129** 项 · skills **12** 个 · scripts **33** 个 · 条款 **R1..R136**。
+> 当前对应：政策 **3.9.2** · 插件 **1.9.0** · `TEMPLATE_FILES` **132** 项 · skills **12** 个 · scripts **34** 个 · 条款 **R1..R136**。
 <!-- gen:policy-facts:end -->
 
 ## 1. 四层模型
@@ -131,3 +131,11 @@ Dev 工作区保存 `WORKLIST.json`。SEQUENCE.md、CHANGELOG_DEV.md 和 iterati
 ## Skill 登记边界
 
 `skills/`、`.workspace/skills/` 和 `.workspace/skills-local/` 各自有独立的 REGISTER 及机械锁。模板内部表与锁属于模板分发文件，用户级和工作区辅助表及锁属于实例。引擎为 `scripts/skill_audit.py`，借助 TOOLS 的环境事实和 bootstrap 的可读根声明验证外部清单。登记与获取流程由 [skill-registry](skills.md#三层登记和机械锁) 承载。
+
+
+## 工具链认证与宿主执行器
+
+`workspace_preflight.py` 汇总工作区状态、Git、README 与工具链证据，并按 v1 或 v2
+合同报告。`toolchain.py` 负责验证模板种子与工作区选择、解析提供者优先级，并返回能力、
+警告与失败分类。Python 绑定仍由 `local_state.py` 验证；工作区工具链可以缺少 Python，
+认证脚本由独立的宿主 Python 执行。gate 证据通过当前 harness 独立核验。
