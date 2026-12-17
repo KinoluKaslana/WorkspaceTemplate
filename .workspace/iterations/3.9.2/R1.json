@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "changes": "引入 scripts/toolchain.py 与 .workspace/toolchains.defaults.json：两级工具链（模板级可选 Python；工作区 required/optional+fallback；受信 Adapter python/git/mcp；probe/capability/seed 约束；覆盖不得放宽版本/平台/provides；保留标识拒绝；manual 非权威读取有界）。workspace_preflight.py 支持 v1/v2 合同、v2 checks.toolchain/capabilities/gate 独立、v1 无损投影与升级错误、无全局 token 改写（协议字段 toolchain、路径/不透明值保真）、缺模块结构化错误；repo_identity.py 共享激活资格判据；clause_lint/E14 双合同；AGENT_RULES §0.4 清理与 R2/R4/R5/R6/R8/R14/R45/R46/R47/R48/R66/R114/R116 更新；docs/next-actions/tools/architecture、skills 漂移与 policy_facts 扫描；tests/test_toolchain.py 39 tests 及回归。",
+      "conclusion": "最终 repair2 候选 commit 2384a1191470bfcd8c920c7bc4b2add990d34b95 / tree 8b2ef91cf8f1dc9ca53a3041494f0c67bcf1af60 / patch SHA 0217e1f0bdf3e4bf7cac06617aa3f72a29cda3c87638d08ab03db83217e24183；reviewer-1/reviewer-3 独立重签 pass-with-notes、must-fix 0（reviewer-2 已取消不补席）；AGGREGATION-R1-P1-repair2 零票确认；用户放行并授权 commit/dev 入账/push。",
+      "context": "Product repo /home/kinolu/Github/WorkspaceTemplate dev; TemplateDev workspace /home/kinolu/Workspaces/TemplateDev; task dir d9-design-261216; P1-CONTRACT.md (SHA 9a3c91f7…), USER-DECISIONS.md (SHA 7992067b…); reviewer-2 canceled for this round; no real instance writes.",
+      "date": "2026-12-17",
+      "evidence": [
+        "product candidate commit 2384a1191470bfcd8c920c7bc4b2add990d34b95 / tree 8b2ef91cf8f1dc9ca53a3041494f0c67bcf1af60; base e87c86d78daec44267c8e16c69e11aadfb3ab1c6",
+        "R1-CANDIDATE-repair2.patch SHA-256 0217e1f0bdf3e4bf7cac06617aa3f72a29cda3c87638d08ab03db83217e24183 (22 files +1968/-277; repair2 delta 5 files +151/-38)",
+        "tests.test_toolchain 39 OK; target 16 modules 434 tests OK (skipped=1); named-branch check_all --full 15/15 (tests 1085, skipped 1; hooks 193); check_all --check 13/13",
+        "clause_lint 136/0/0; policy_facts --check ok; verify_rules clean; skill_audit --strict 12/0; docs_index ok; encoding_guard 138 files",
+        "REVIEW-R1-repair2-reviewer-1.md (SHA a69652c1ec27b6cc0da6c566783873d70b36d226899b2969de234a8b502fad90) pass-with-notes/0; REVIEW-R1-repair2-reviewer-3.md (SHA 8d1ba434b82e2a6710c7948a10d6f63557e6705d0468bc3555cdc6be385e6680) pass-with-notes/0",
+        "AGGREGATION-R1-P1-repair2.md (SHA 2521967828f5964426edfdaeec657a709128741aebb56b20e7826cde018e0fad); user 2026-12-17 final release authorization"
+      ],
+      "falsification": "两轮强监管复核共 7 项 must-fix 全部修复并独立复跑：MF-01 v1 无损路由/单次探针、MF-02 v2 ID/待办/路径保真、MF-03 manual FIFO/特殊载体有界、MF-04 缺 toolchain.py 结构化错误、MF-05 秘密形态拒绝不回显、MF-06 覆盖 version/platforms/provides 约束、MF-07 v1 合法 D9 required 探针失败返回 E_CONTRACT_UPGRADE_REQUIRED 旧五键/空待办（坏声明/身份/载体真实码优先）。旧 MF-01…MF-06/N-1…N-5 无回归；repair2 仅 5 文件 +151/−38。",
+      "it": 1,
+      "remaining": "P1 仍为只读；P2/P3 待后续轮次（真实实例写入/采纳/激活、迁移 apply、人工选择记录写入/回滚、coach、四 harness 活体、skills C1/C2、migration/toolchain 替换升级 skill）；N-6/N-7 延后 P2；NB4 token 边界已文档化；Windows/macOS、真实 MCP、无宿主/无 Python 整机、真实迁移/回滚/外部消费者库存未验证。",
+      "title": "D9 P1 只读工具链合同与认证（base→repair1→repair2，两席重签通过）",
+      "trigger": "用户批准 D9 设计裁决与 P1（R1@3.9.2，两修复席独立候选、强监管、两席复核+汇总）；随后两轮复核分别发现 must-fix 后继续 repair1/repair2。"
+    }
+  ],
+  "context": "R1@3.9.2 / dev 1.3.9.2（D9 P1）：只读工具链合同、v1/v2 认证契约、共享只读激活资格判据与政策/漂移清理；TemplateDev d9-design-261216；base e87c86d；两席复核（reviewer-2 已取消不补席）；用户 2026-12-17 放行 commit/dev 入账/push。",
+  "epoch": "3.9.2",
+  "round": 1,
+  "schema_version": 1
+}
