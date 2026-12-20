@@ -25,7 +25,7 @@ epochs: 6
 
 ## 1. 已落地（landed）
 
-rounds: 24
+rounds: 26
 
 | epoch | round | status | version | dev_seq | policy_version | scope | worklist_refs | depends_on | criteria | risk | commit | review | note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -55,6 +55,82 @@ rounds: 24
 | 3.9.2 | 1 | landed | 1.3.9.2 | 1 | 3.9.2 | D9 P1（R1@3.9.2）只读工具链契约与认证：两级工具链模型（模板级全部可选；工作区 required/optional+fallback；受信 Adapter/probe/能力绑定；覆盖不得放宽模板约束；保留标识拒绝）；vendor v1/v2 合同（v2 checks.toolchain/capabilities/无协议 python_runtime；v1 无损投影与 E_CONTRACT_UPGRADE_REQUIRED）；共享只读激活资格判据；manual 非权威只读告警/有界读取；docs/AGENT_RULES/clause_lint/E14/policy_facts/skill 漂移清理。P1 只读；不写真实实例、不迁移、不激活、不实现人工记录写入协议/coach/四 harness E2E/C1-C2。 | ["D9"] | [] | D9 P1-CONTRACT 与 USER-DECISIONS（含 2026-12-17 NB2 口径 A）逐项满足；MF-01…MF-07 全部清零；两席 reviewer-1/reviewer-3 对最终 repair2 候选独立重签 pass-with-notes、must-fix 0（reviewer-2 已取消不补席）；tests.test_toolchain 39 tests、16 模块定向 434 tests（skip 1）、命名分支 check_all --full 15/15（1085 tests + 193 hooks）、check_all --check 13/13 与静态门禁通过；候选树/补丁/证据指纹一致；旧 MF/N 无回归；NB1–NB4 与 reviewer-1 备注收口，N-6/N-7 延后 P2，unknown 如实保留。 | 两级工具链语义/旧 v1 消费者兼容边界复杂；受信 Adapter/能力绑定与覆盖约束易被绕过；manual 记录/秘密回显/缺模块 ImportError 等安全失败路径；契约文字与路径保真口径冲突（NB2 已由用户确认修订）；Windows/macOS/真实 MCP/真实无宿主环境/迁移回滚本轮未验证；历史平台/消费者库存未知。 | 2384a1191470bfcd8c920c7bc4b2add990d34b95 | {"kind": "seats", "notes": "reviewer-1(SOL) 与 reviewer-3(dsh/flash) 对 repair2 候选独立重签 pass-with-notes，must-fix 0；reviewer-2(PRO) 已按用户取消不补席，未参与本轮。两席报告：REVIEW-R1-repair2-reviewer-1.md / REVIEW-R1-repair2-reviewer-3.md；汇总：AGGREGATION-R1-P1-repair2.md；用户 2026-12-17 放行并授权 commit/dev 入账/push。", "verdict": "pass-with-notes", "verified_at": "2026-12-17", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 2026-12-16 用户确认 D9 设计裁决与 P1 只读范围；P1 经 base→repair1→repair2 三轮候选，最终候选 commit 2384a1191470bfcd8c920c7bc4b2add990d34b95 / tree 8b2ef91cf8f1dc9ca53a3041494f0c67bcf1af60 / patch SHA 0217e1f0bdf3e4bf7cac06617aa3f72a29cda3c87638d08ab03db83217e24183；2026-12-17 两席 pass-with-notes/0 与 AGGREGATION-R1-P1-repair2，用户最终放行 P1 并授权本地 commit + dev 入账 + push；NB2 口径 A、NB4 已文档边界接受、N-6/N-7 延后 P2。 |
 
 ## 2. 计划（planned）
+
+### R2@3.9.2 · `2.3.9.2`
+
+- **epoch** `"3.9.2"`
+
+- **round** `2`
+
+- **status** `"planned"`
+
+- **version** `"2.3.9.2"`
+
+- **dev_seq** `2`
+
+- **policy_version** `"3.9.2"`
+
+**scope**
+
+D9 P2a（R2@3.9.2）写入口/采纳/激活/迁移/manual/N-6/N-7/政策文档：toolchain_write.py、toolchain_migrate.py、toolchain.py 共享只读 API、共享写事务/锁/前像回滚/模板保护、declare/adopt/activate、迁移双入口与前置真值表、manual writer 生命周期、N-6/N-7 版本与政策/文档/登记同步；P2b/P3 不做。
+
+- **worklist_refs** `["D9"]`
+
+- **depends_on** `[1]`
+
+**criteria**
+
+P2-CONTRACT.md（冻结 P2-DESIGN v0.3）§0–§1 与 USER-DECISIONS/P1-CONTRACT 逐项满足；P2-TASKBOOK-REVIEW §5.1–§5.3/§5.5 与 P2-DESIGN-REVIEW A1–A7 全部闭环；两席 reviewer-1/reviewer-3 独立复核 pass-with-notes 或 pass 且 must-fix 0（reviewer-2 取消不补席）；P1 全回归、目标测试、clause_lint/policy_facts/verify_rules/skill_audit/docs_index/secret_scan/encoding_guard/check_all --check/--full 通过；候选指纹/补丁/证据一致；Windows/macOS/真实实例演练 unknown 如实声明。
+
+**risk**
+
+写事务/原子性/回滚与半提交、跨入口并发锁、模板/canonical-template 保护、迁移前置与旧 Python/gate 双写风险、manual 越权/秘密回显/特殊载体、P1 冻结语义与 v1/v2 合同回归、NB2/NB4 边界、政策/文档/TEMPLATE_FILES 漂移；Windows/macOS/真实实例未验证。
+
+- **commit** `null`
+
+- **review** `null`
+
+**note**
+
+2026-12-20 用户确认冻结 P2-DESIGN v0.3 并落 P2-CONTRACT/TASK-P2a/P2b 与 SEQUENCE R2/R3 planned；P2a 强监管两修复席独立候选→汇总席 REVIEW-PLAN→两席复核→AGGREGATION→用户放行；基线产品 dev 3589efb；未放行不 commit/入账/push；D9 仍 planned。
+
+### R3@3.9.2 · `3.3.9.2`
+
+- **epoch** `"3.9.2"`
+
+- **round** `3`
+
+- **status** `"planned"`
+
+- **version** `"3.3.9.2"`
+
+- **dev_seq** `3`
+
+- **policy_version** `"3.9.2"`
+
+**scope**
+
+D9 P2b（R3@3.9.2）coach 配置优先级与 opt-in plumbing：init_coach.py 共享 enable 解析（env/gate.custom/default 真值表）、Hermes 读取 gate.custom 并移除提前 env 短路、dsh plugin.js JS 等价真值表、四 harness 配置矩阵/失败回退/Hermes 独立测试、R106 与 hooks 文档同步；默认保持关闭；P3 活体/性能/默认开启不做。
+
+- **worklist_refs** `["D9"]`
+
+- **depends_on** `[2]`
+
+**criteria**
+
+P2-CONTRACT Part 2 §2.1–§2.5 与 §1 冻结值 #7/#8 逐项满足；P2-TASKBOOK-REVIEW §5.4 与 P2-DESIGN-REVIEW B1–B4 全部闭环；默认 opt-in/false 且四 harness 零认证子进程/零状态写/零注入；配置-only opt-in 生效；仅 uninitialized/error 投递、initialized 零注入；未翻默认、未声称四 harness L1/L2 通过；两席 reviewer-1/reviewer-3 pass-with-notes 或 pass 且 must-fix 0；静态门禁与 check_all 通过。
+
+**risk**
+
+env/config/默认真值表跨 Python/JS/Hermes 实现漂移、Hermes/dsh 提前短路/配置读取路径、默认关闭仍 spawn 认证子进程或写状态、配置坏/不可读 fail-safe、文本泄露路径/秘密、P2a 基线漂移、P3 目标误当 P2b 实现；四 harness L1/L2/Windows/macOS 未验证。
+
+- **commit** `null`
+
+- **review** `null`
+
+**note**
+
+P2b 基线为 P2a 放行入账后的 dev 提交（不是固定 3589efb）；P2b 开启前需 P2a 已放行/入账；P3 轮次/版本另行裁决；强监管流程同 P2a；未放行不 commit/入账/push；D9 仍 planned。
 
 ## 4. 机械校验判据
 
