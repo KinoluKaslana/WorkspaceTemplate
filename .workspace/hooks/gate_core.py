@@ -1397,7 +1397,10 @@ def reconcile_session_reads(owner: str, client: str, session_id: str, trigger: s
             records.append(record)
             state["reconciliations"] = records[-20:]
             save_state(ws, client, session_id, state)
-            if revoked:
+            if revoked and client == "codex" and trigger == "PreToolUse":
+                # 对账早于载荷校验，也可能由核验命令触发。仅记诊断，接线由分派完成后单独记录。
+                log(ws, f"lifecycle_reconciliation harness=codex trigger=PreToolUse revoked_count={len(revoked)}")
+            elif revoked:
                 log(ws, f"lifecycle_reconciliation client={client} session={session_id} "
                         f"trigger={trigger} revoked={revoked}")
 

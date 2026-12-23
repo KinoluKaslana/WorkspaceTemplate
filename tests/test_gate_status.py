@@ -120,6 +120,332 @@ class ScopeParity(unittest.TestCase):
         self.assertNotEqual(self.core.state_dir(str(ws)), ws / ".workspace" / ".hook-state")
 
 
+class CodexActivity(unittest.TestCase):
+    """真实 hook 与 CLI，同一临时工作区；只移动夹具日志的时间。"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="codex-ttl-")
+        self.addCleanup(tmp.cleanup)
+        self.ws = Path(tmp.name).resolve()
+        for folder in ("scripts", ".workspace/hooks"):
+            shutil.copytree(ROOT / folder, self.ws / folder, ignore=shutil.ignore_patterns("__pycache__"))
+        osnorm.write_text(self.ws / ".workspace/bootstrap.json", '{"workspace_status":"active"}')
+        osnorm.write_text(self.ws / "AGENT_RULES.md", "fixture\n")
+        self.env = {"WORKSPACE_CONTEXT_SEED": "ttl-test", "GATE_CLIENT": "codex",
+                    "HOME": str(self.ws), "HERMES_HOME": str(self.ws)}
+        self.event("session_start", hook_event_name="SessionStart")
+        self.log, = self.ws.glob(".workspace/.hook-state/*/gate.log")
+
+    def event(self, event="pre_bash", **fields):
+        data = dict(cwd=str(self.ws), session_id="demo")
+        if event == "pre_bash":
+            data.update(hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": "pwd"})
+        data.update(fields)
+        p = osnorm.run_text([sys.executable, "-B", ".workspace/hooks/hook.py", event],
+                            cwd=self.ws, env=self.env, input=json.dumps(data), timeout=20)
+        self.assertEqual((p.returncode, p.stderr), (0, ""))
+        return json.loads(p.stdout or "{}")
+
+    def status(self, **env):
+        p = run(self.ws, "--require", "codex", "--ttl-minutes", "30", "--json",
+                env={**self.env, **env})
+        self.assertEqual(p.returncode, int(not json.loads(p.stdout)["clients"]["codex"]["active"]))
+        return p.returncode
+
+    def advance(self, minutes):
+        fmt = "%Y-%m-%d %H:%M:%S"
+        lines = []
+        for line in osnorm.read_text(self.log).splitlines():
+            ts = time.mktime(time.strptime(line[:19], fmt)) - minutes * 60
+            lines.append(time.strftime(fmt, time.localtime(ts)) + line[19:])
+        osnorm.write_text(self.log, "\n".join(lines) + "\n", newline="lf")
+
+    def test_idle_resume_expire(self):
+        codes = [self.status()]
+        self.advance(31)
+        codes.append(self.status())
+        self.event()
+        state = json.loads(osnorm.read_text(self.log.with_name("codex-demo.json")))
+        last = state["reconciliations"][-1]
+        self.assertEqual((last["trigger"], last["revoked"]), ("PreToolUse", []))
+        codes.append(self.status())
+        self.assertEqual(codes, [0, 1, 0])
+        self.advance(31)
+        self.assertEqual(self.status(), 1)
+
+    def test_continuous_reads(self):
+        for _ in range(3):
+            self.advance(16)
+            self.assertEqual(self.status(), 0)
+            self.event()
+
+    def test_probe_cannot_refresh(self):
+        self.advance(31)
+        before = self.log.read_bytes()
+        for command in (
+            "python -B scripts/gate_status.py --require codex --ttl-minutes 30",
+            """/bin/bash -lc 'env X=1 "$PY" "scripts/gate_status.py" --json'""",
+            "cd scripts && python -m gate_status --require codex",
+            "python scripts/gate_profile.py gate-status --harness codex",
+            "python scripts/workspace_preflight.py --harness codex",
+            'env python "$CHECK" --require codex --ttl-minutes 30',
+            'python "$CHECK" --require=codex',
+            r'& "C:\Python\python.exe" ".\scripts\GATE_STATUS.PY" --json',
+        ):
+            self.event(tool_input={"command": command})
+            self.assertEqual(self.status(), 1, command)
+            self.assertEqual(self.log.read_bytes(), before)
+
+    @unittest.skipIf(os.name == "nt", "Windows Bash read evidence is disabled")
+    def test_probe_mentions_after_full_read(self):
+        state = self.read_rules()
+        reads = json.loads(osnorm.read_text(state))["reads"]
+        probe = "python3 scripts/gate_status.py --require codex --ttl-minutes 30 --json"
+        ordinary = (
+            "cat scripts/gate_status.py",
+            "cat tests/test_gate_status.py",
+            '/usr/bin/cat "scripts/gate_status.py"',
+            "head -n 8 scripts/gate_status.py",
+            "tail -n 5 scripts/gate_status.py",
+            "wc -l scripts/gate_status.py",
+            "nl -ba scripts/gate_status.py",
+            "rg -n gate_status scripts/gate_status.py",
+            "grep -n gate_status tests/test_gate_status.py",
+            '/bin/bash -lc "cat scripts/gate_status.py"',
+            """/usr/bin/zsh -lc 'rg -n "gate_status" scripts'""",
+            "sh -c 'grep -F -- --ttl-minutes scripts/gate_status.py'",
+            "rg -n 'gate_status' scripts",
+            "grep -F -- --ttl-minutes scripts/gate_status.py",
+            "sh -c 'cat scripts/gate_status.py'",
+            "sed -n '1,5p' scripts/gate_status.py",
+            "sed -n '10p' tests/test_gate_status.py",
+            "git grep -n gate_status -- scripts",
+            "git grep -F 'gate_status' -- tests/test_gate_status.py",
+            "ls scripts/gate_status.py",
+            "ls -l scripts/gate_status.py",
+            "rg -n -C 2 gate_status scripts",
+            "rg -C2 gate_status tests/test_gate_status.py",
+            "rg --context 2 gate_status scripts",
+            "rg --files | grep gate_status",
+            "wc -l scripts/gate_status.py | cat",
+            "cat scripts/gate_status.py | head -n 3",
+            "cat scripts/gate_status.py | grep -n codex | head -n 3",
+            '/bin/sh -c "rg --files | grep gate_status"',
+            """bash -lc 'git grep -n "gate_status|codex" | sed -n "2,7p"'""",
+            "ls scripts/gate_status.py|sh -c 'cat | head -n 1'",
+            "rg --context=3 'gate_status|workspace_preflight' scripts",
+            # 常用读取及管道各段的选项。
+            "sh -lc \"grep -n 'gate_status' scripts/gate_status.py | head -n 2\"",
+            "bash -c 'cat scripts/gate_status.py | grep -F \"gate_status\" | head -n 1'",
+            "sh -c 'git grep -F \"gate_status\" -- tests/test_gate_status.py'",
+            "cat -n scripts/gate_status.py",
+            "ls -la scripts/gate_status.py",
+            "grep -n -C 3 gate_status scripts/gate_status.py",
+            "grep -n -C 2 gate_status scripts/gate_status.py",
+            "grep -e gate_status scripts/gate_status.py",
+            "grep -E -o \"gate_status|codex\" scripts/gate_status.py",
+            "grep --ignore-case gate_status scripts/gate_status.py",
+            "head --lines=5 scripts/gate_status.py",
+            "tail --lines 5 scripts/gate_status.py",
+            "wc --lines scripts/gate_status.py",
+            "cat --number scripts/gate_status.py",
+            "rg -ne gate_status scripts",
+            "ls -lah scripts/gate_status.py",
+            "ls --color=never scripts/gate_status.py",
+            "git grep -i gate_status -- scripts",
+            "git grep -E \"codex|gate_status\" -- scripts",
+            "git grep -l gate_status -- scripts | wc -l",
+            "cat scripts/gate_status.py | sed -n \"1,5p\"",
+            "sed -n \"2p\" scripts/gate_status.py tests/test_gate_status.py",
+            "rg --files | grep -i gate_status | head -n 1",
+            "rg -C 1 gate_status scripts | sed -n \"1,2p\"",
+            "head -5 scripts/gate_status.py",
+            "tail -n +2 scripts/gate_status.py",
+            "head --lines=-3 scripts/gate_status.py",
+            "tail -c+4 scripts/gate_status.py",
+            "grep --color=never gate_status scripts/gate_status.py",
+            "rg -g '*.py' -e gate_status scripts",
+            "rg -nC2 gate_status scripts",
+            "git grep -in gate_status -- scripts",
+        )
+        uncertain_or_probe = (
+            probe, "python3 -m scripts.gate_status --require codex --ttl-minutes 30 --json",
+            f'/bin/sh -c "{probe}"',
+            f"cat scripts/gate_status.py && {probe}",
+            f"cat scripts/gate_status.py | {probe}",
+            f"bash -lc 'cat scripts/gate_status.py; {probe}'",
+            f"grep gate_status README.md\n{probe}",
+            f"cat $({probe})", f"rg gate_status <({probe})",
+            f"rg --pre '{probe}' gate_status scripts",
+            "rg gate_status --pre=./run scripts",
+            "/tmp/cat scripts/gate_status.py", "$READER scripts/gate_status.py",
+            'cat "$DIR/gate_status.py"', "head -n $COUNT scripts/gate_status.py",
+            "/tmp/bash -lc 'cat scripts/gate_status.py'",
+            "cat scripts/gate_status.py && pwd",
+            "bash -lc 'rg --pre=python gate_status scripts'",
+            "rg --hostname-bin=./gate_status.py gate_status .",
+            f"{probe} | cat", f"ls scripts/gate_status.py && {probe}",
+            f"cat x | sh -c '{probe} | cat' | wc -l",
+            f'sh -c "cat scripts/gate_status.py && {probe}"',
+            'rg --pre "python3 scripts/gate_status.py" gate_status scripts',
+            'cat "$READ_PATH" scripts/gate_status.py',
+            'env python "$CHECK" --require codex --ttl-minutes 30',
+            f"cat scripts/gate_status.py; {probe}", f"cat scripts/gate_status.py\n{probe}",
+            "python3 scripts/workspace_preflight.py --harness codex",
+            "python -m scripts.gate_status --json",
+            "sed -i '1d' scripts/gate_status.py",
+            "sed -n '1,5p;w out' scripts/gate_status.py",
+            "sed -n '1e' scripts/gate_status.py",
+            "sed -nf rules.sed scripts/gate_status.py",
+            "sed -n '1p' scripts/gate_status.py -i",
+            "git -c x.y=z grep gate_status",
+            "git grep --open-files-in-pager gate_status",
+            "git grep --textconv gate_status",
+            "git grep -O gate_status",
+            "rg --pre tool gate_status scripts",
+            "rg --hostname-bin=tool gate_status scripts",
+            "rg --search-zip gate_status scripts",
+            "rg -C nope gate_status scripts",
+            "ls scripts/gate_status.py > out",
+            "cat scripts/gate_status.py | sh",
+            "cat scripts/gate_status.py || cat x",
+            "ls scripts/gate_status.py |",
+            "cat $DIR/gate_status.py",
+            "cat scripts/gate_status.py | /tmp/cat",
+            "ls scripts/gate_status.py | grep $(pwd)",
+            "sh -c 'cat scripts/gate_status.py; python3 scripts/gate_status.py'",
+            "cat scripts/gate_status.py | head --unknown",
+            "cat scripts/gate_status.py | | wc",
+            "sh -c 'cat scripts/gate_status.py | grep $PATTERN'",
+            """bash -lc 'ls scripts/gate_status.py | sh -c "python3 scripts/gate_status.py"'""",
+            "git grep gate_status | rg -C2 --pre=tool x",
+            # 未知选项、缺值及混合管道。
+            "sh -c \"sed -n '1,5p' scripts/gate_status.py | python3 scripts/gate_status.py --json\"",
+            "cat scripts/gate_status.py | python3 scripts/gate_status.py --require codex --json | cat",
+            "ls --unknown scripts/gate_status.py",
+            "cat --unknown scripts/gate_status.py",
+            "head --unknown scripts/gate_status.py",
+            "tail --unknown scripts/gate_status.py",
+            "wc --unknown scripts/gate_status.py",
+            "nl --unknown scripts/gate_status.py",
+            "grep --unknown gate_status scripts/gate_status.py",
+            "ls -Z scripts/gate_status.py",
+            "head -n nope scripts/gate_status.py",
+            "grep -C nope gate_status scripts/gate_status.py",
+            "ls --color=bad scripts/gate_status.py",
+            "grep --color=bad gate_status scripts",
+            "head -n +x scripts/gate_status.py",
+            "tail --lines=+ scripts/gate_status.py",
+            "tail -n --unknown scripts/gate_status.py",
+            "rg -ne gate_status --pre tool scripts",
+            "rg --glob --pre gate_status scripts",
+            "rg gate_status scripts -C",
+            "rg --context=bad gate_status scripts",
+            "git grep -iO gate_status",
+            "git grep --unknown gate_status",
+            "cat scripts/gate_status.py | sed -n '1p' -f script",
+            "ls scripts/gate_status.py | sed -n '1,2p;w out'",
+            "git grep gate_status | sed -n '1p' | python3 scripts/gate_status.py --json",
+            "grep --unknown gate_status | head -n 1",
+            "cat 'scripts/gate_status.py | wc -l",
+        )
+        for expected, commands in ((0, ordinary), (1, uncertain_or_probe)):
+            for command in commands:
+                with self.subTest(command=command):
+                    self.advance(31)
+                    self.assertEqual(self.status(), 1)
+                    before = self.log.read_bytes()
+                    self.assertEqual(self.event(tool_input={"command": command}), {})
+                    after = self.log.read_bytes()
+                    self.assertEqual(json.loads(osnorm.read_text(state))["reads"], reads)
+                    self.assertEqual((self.status(), after != before), (expected, expected == 0))
+                    self.assertEqual(self.log.read_bytes(), after)
+                    if expected == 0:
+                        self.assertTrue(after.startswith(before))
+                        self.assertRegex(after[len(before):], rb"^[-0-9: ]{19} pre_tool_use client=codex\n\Z")
+
+    def test_invalid_dispatch(self):
+        self.advance(31)
+        for bad in (
+            {"tool_name": "Read"}, {"hook_event_name": "PostToolUse"}, {"cwd": "."},
+            {"session_id": " "}, {"session_id": "bad\nsid"}, {"tool_input": None}, {"tool_input": {}},
+            {"tool_input": {"command": 42}}, {"tool_input": {"command": "  "}},
+            {"tool_input": {"command": "pwd\u0000"}}, {"agent_id": 1},
+            {"tool_input": {"command": "bash -lc '   '"}},
+        ):
+            self.event(**bad)
+        self.event("pre_write", hook_event_name="PreToolUse", tool_name="apply_patch",
+                   tool_input={"command": "bad patch"})
+        self.assertEqual(self.status(), 1)
+
+    def test_scope_and_legacy(self):
+        self.log.unlink()
+        self.assertEqual(self.status(), 1)
+        osnorm.write_text(self.log.with_name("gate.json"), '{"status":"configured","harness":["codex"]}')
+        self.assertEqual(self.status(), 1)
+        self.env["GATE_CLIENT"] = "cc"
+        self.event()
+        self.event("session_start", hook_event_name="SessionStart")
+        self.assertEqual(self.status(), 1)
+        self.env["GATE_CLIENT"] = "codex"
+        self.event(tool_input={"command": "echo sensitive-marker"})
+        self.assertEqual(self.status(), 0)
+        self.assertNotIn("sensitive-marker", osnorm.read_text(self.log))
+        self.assertEqual(self.status(WORKSPACE_CONTEXT_SEED="other-machine"), 1)
+        self.advance(-31)
+        self.assertEqual(self.status(), 1)
+        self.advance(31)
+        self.log.rename(self.log.parent.parent / "gate.log")
+        self.assertEqual(self.status(), 0)
+
+    def test_liveness_grants_no_permission(self):
+        self.advance(31)
+        self.event()
+        self.assertEqual(self.status(), 0)
+        self.advance(31)
+        for extra in ({}, {"agent_id": "child"}):
+            out = self.event("pre_write", hook_event_name="PreToolUse", tool_name="apply_patch",
+                             tool_input={"command": "*** Begin Patch\n*** Add File: x\n+y\n*** End Patch"},
+                             **extra)
+            self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(self.status(), 0)
+
+    def read_rules(self):
+        self.event("post_bash", hook_event_name="PostToolUse", tool_name="Bash",
+                   tool_input={"command": "cat AGENT_RULES.md"},
+                   tool_response={"exit_code": 0, "stdout": "fixture\n"})
+        state = self.log.with_name("codex-demo.json")
+        self.assertTrue(json.loads(osnorm.read_text(state))["reads"]["AGENT_RULES.md"]["complete"])
+        return state
+
+    @unittest.skipIf(os.name == "nt", "Windows Bash read evidence is disabled")
+    def test_activity_does_not_share_or_preserve_reads(self):
+        state = self.read_rules()
+        self.advance(31)
+        self.event(agent_id="child")
+        self.assertEqual(self.status(), 0)
+        write = {"command": "printf test > x.txt"}
+        denied = self.event(agent_id="child", tool_input=write)
+        self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(self.event(tool_input=write), {})
+        self.advance(31)
+        osnorm.write_text(self.ws / "AGENT_RULES.md", "changed\n")
+        self.event()
+        self.assertEqual(self.status(), 0)
+        self.assertFalse(json.loads(osnorm.read_text(state))["reads"])
+        denied = self.event(tool_input=write)
+        self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    @unittest.skipIf(os.name == "nt", "Windows Bash read evidence is disabled")
+    def test_probe_still_revokes_missing_file(self):
+        state = self.read_rules()
+        self.advance(31)
+        (self.ws / "AGENT_RULES.md").unlink()
+        self.event(tool_input={"command": "python scripts/gate_status.py --require codex"})
+        self.assertFalse(json.loads(osnorm.read_text(state))["reads"])
+        self.assertEqual(self.status(), 1)
+
+
 class GateStatus(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

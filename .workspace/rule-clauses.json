@@ -578,7 +578,7 @@
   },
   ".workspace/hooks/hook.py": {
     "clauses": {},
-    "file_sha256": "ac903ec1536a4c6f097835432d0de6d996066256f78c6bc5bcf501f6cf9d48bd",
+    "file_sha256": "5fe671c8d853a0e6bfe639609a35332ccf54c08bb431ddbbf3e0379000a66380",
     "marked": 0
   },
   ".workspace/hooks/init_coach.py": {
@@ -588,7 +588,7 @@
   },
   ".workspace/hooks/gate_core.py": {
     "clauses": {},
-    "file_sha256": "a5c4a18141b6890ff1462450971d16662febd507102601ef399fb6a0f69ae224",
+    "file_sha256": "a0e7f234a5ab9c691802a815bdab5223c2b36a017ed2452f6dbf7712e0ea0e6f",
     "marked": 0
   },
   ".workspace/hooks/wtarget.py": {
@@ -663,7 +663,7 @@
   },
   "tests/test_gate_status.py": {
     "clauses": {},
-    "file_sha256": "da9d9136b3e6458519c494d8bb313ce681f65a5b4bfc884634eda4663d6be139",
+    "file_sha256": "c7f92c81a45eb5e630e114540f5def1841f2510e03939c39b15c3cc0fa4399eb",
     "marked": 0
   },
   "tests/no_git_runner.py": {

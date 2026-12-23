@@ -935,7 +935,199 @@ def _template_anchor_gate(ws: str) -> dict:
     return {"ok": ok, "reason": reason, "systemMessage": msg}
 
 
+def _literal_options(args: list[str], *, short_flags: str = "", short_values: str = "",
+                     long_flags: tuple[str, ...] = (), long_values: tuple[str, ...] = (),
+                     numeric_short: str = "", numeric_long: tuple[str, ...] = (),
+                     count_sign: str = "") -> bool:
+    """只用于接线活动。逐个消费字面选项及其值，未知选项、缺值和非数字计数不续期。"""
+    remaining = iter(args)
+    for arg in remaining:
+        if arg == "--":
+            break
+        if arg == "-" or not arg.startswith("-"):
+            continue
+        if arg.startswith("--"):
+            name, sep, value = arg.partition("=")
+            if arg in long_flags:
+                continue
+            if name not in long_values:
+                return False
+            if not sep:
+                value = next(remaining, "")
+            numeric = name in numeric_long
+        else:
+            # 短选项可以组合，带值选项消费剩余字符或下一个词。
+            for pos, char in enumerate(arg[1:], 1):
+                if char in short_flags:
+                    continue
+                if char not in short_values:
+                    return False
+                value = arg[pos + 1:] or next(remaining, "")
+                numeric = char in numeric_short
+                break
+            else:
+                continue
+        if numeric:
+            if count_sign and value.startswith(count_sign):
+                value = value[1:]
+            if not re.fullmatch(r"[0-9]+", value):
+                return False
+        elif not value or value.startswith("-"):
+            return False
+    return True
+
+
+def _read_options(exe: str, args: list[str]) -> bool:
+    if exe == "sed":
+        # 只认字面 p 脚本，允许管道输入和多个文件，文件位置不能追加 -i/-e/-f。
+        if len(args) < 2 or args[0] != "-n":
+            return False
+        match = re.fullmatch(r"([1-9][0-9]{0,8})(?:,([1-9][0-9]{0,8}))?p", args[1])
+        if not match or (match[2] and int(match[2]) < int(match[1])):
+            return False
+        return all(a == "-" or (a.strip() and not a.startswith("-")) for a in args[2:])
+    if exe == "git":
+        # 只认 grep 子命令，不接受全局选项、-O 或 --textconv。
+        if len(args) < 2 or args[0] != "grep":
+            return False
+        return _literal_options(
+            args[1:], short_flags="aIinlLhHcvwEFGPpWoz",
+            long_flags=("--line-number", "--fixed-strings", "--ignore-case", "--word-regexp",
+                        "--extended-regexp", "--basic-regexp", "--perl-regexp",
+                        "--files-with-matches", "--files-without-match", "--count",
+                        "--invert-match", "--only-matching", "--null", "--show-function",
+                        "--function-context", "--text", "--no-color", "--no-textconv",
+                        "--cached", "--no-index", "--untracked"))
+    if exe == "rg":
+        return _literal_options(
+            args, short_flags="nFiISwvlHhN", short_values="egC", numeric_short="C",
+            long_flags=("--hidden", "--fixed-strings", "--line-number", "--no-ignore", "--files"),
+            long_values=("--glob", "--context"), numeric_long=("--context",))
+    if exe == "cat":
+        return _literal_options(
+            args, short_flags="nbsveETuAt",
+            long_flags=("--number", "--number-nonblank", "--squeeze-blank",
+                        "--show-tabs", "--show-ends", "--show-nonprinting",
+                        "--show-all"))
+    if exe in ("head", "tail"):
+        # 兼容首参数 -N；显式计数允许 head 的 -N 和 tail 的 +N。
+        if args and re.fullmatch(r"-[0-9]+", args[0]):
+            args = args[1:]
+        return _literal_options(
+            args, short_flags="qv", short_values="nc",
+            long_flags=("--quiet", "--silent", "--verbose"),
+            long_values=("--lines", "--bytes"),
+            numeric_short="nc", numeric_long=("--lines", "--bytes"),
+            count_sign="-" if exe == "head" else "+")
+    if exe == "wc":
+        return _literal_options(
+            args, short_flags="lwcmL",
+            long_flags=("--lines", "--words", "--bytes", "--chars",
+                        "--max-line-length"))
+    if exe == "nl":
+        return _literal_options(
+            args, short_values="bdfhilnsvw",
+            long_values=("--body-numbering", "--header-numbering",
+                         "--footer-numbering", "--starting-line-number",
+                         "--line-increment", "--join-blank-lines",
+                         "--number-width", "--number-format",
+                         "--number-separator", "--section-delimiter"),
+            numeric_short="ilvw",
+            numeric_long=("--starting-line-number", "--line-increment",
+                          "--join-blank-lines", "--number-width"))
+    # --color 的值只能用等号附着，不能把下一个路径或未知选项当成颜色值。
+    colors = ("--color", "--color=always", "--color=auto", "--color=never")
+    if exe == "grep":
+        return _literal_options(
+            args, short_flags="nFivwxEGPlLoqscHhIrazbZR",
+            short_values="efmABC", numeric_short="mABC",
+            long_flags=colors + ("--colour", "--colour=always", "--colour=auto", "--colour=never",
+                        "--line-number", "--fixed-strings", "--ignore-case",
+                        "--invert-match", "--word-regexp", "--line-regexp",
+                        "--extended-regexp", "--basic-regexp", "--perl-regexp",
+                        "--files-with-matches", "--files-without-match",
+                        "--count", "--only-matching", "--quiet", "--silent",
+                        "--no-messages", "--recursive",
+                        "--dereference-recursive", "--with-filename",
+                        "--no-filename", "--text", "--null", "--byte-offset"),
+            long_values=("--regexp", "--file", "--max-count",
+                         "--after-context", "--before-context", "--context",
+                         "--include", "--exclude", "--exclude-dir"),
+            numeric_long=("--max-count", "--after-context",
+                          "--before-context", "--context"))
+    if exe == "ls":
+        return _literal_options(
+            args, short_flags="aAlhrtSd1FqpgoucnxCsmiRkL",
+            short_values="wTI", numeric_short="wT",
+            long_flags=colors + ("--all", "--almost-all",
+                        "--human-readable", "--recursive", "--reverse",
+                        "--directory", "--size", "--inode",
+                        "--numeric-uid-gid", "--classify",
+                        "--group-directories-first"),
+            long_values=("--sort", "--time",
+                         "--format", "--hide", "--ignore",
+                         "--indicator-style", "--quoting-style", "--width",
+                         "--tabsize", "--block-size", "--time-style"),
+            numeric_long=("--width", "--tabsize"))
+    return False
+
+
+def _read_stage(stage: str, depth: int) -> bool:
+    words = _literal_shell_words(stage)
+    if not words:
+        return False
+    match = re.fullmatch(r"(?:/(?:usr/)?bin/)?([a-z]+)", words[0])
+    if not match:
+        return False
+    exe = match[1]
+    if exe in _SHELL_WRAPPERS:
+        return (depth < 3 and len(words) == 3 and words[1] in _SHELL_FLAGS
+                and _literal_probe_read(words[2], depth + 1))
+    return _read_options(exe, words[1:])
+
+
+def _literal_probe_read(command: str, depth: int = 0) -> bool:
+    """只切分引号外的管道。各段仍须通过字面量检查，空段、|| 和动态语法均失败。"""
+    start = 0
+    for token in re.finditer(r"""'[^']*'|"[^"]*"|\|""", command):
+        if token[0] == "|":
+            if not _read_stage(command[start:token.start()], depth):
+                return False
+            start = token.end()
+    return _read_stage(command[start:], depth)
+
+
+def _codex_activity(ws: str, event: str, data: dict) -> None:
+    """仅在 PreToolUse 正常分派后记接线证据（包括正常拒写），不记命令或身份。"""
+    if data.get("hook_event_name") != "PreToolUse" or not data["_cwd_was_abs"]:
+        return
+    if not os.path.isdir(data["cwd"]):
+        return
+    for key in ("session_id", "agent_id", "tool_use_id"):
+        value = data.get(key)
+        if value is not None and (not isinstance(value, str) or not value.strip() or not value.isprintable()):
+            return
+    inp = data.get("tool_input")
+    command = inp.get("command") if isinstance(inp, dict) else None
+    if not isinstance(command, str) or not command.strip() or "\x00" in command:
+        return
+    if event == "pre_bash":
+        # 含核验线索时，只有逐段确认的字面读取可以续期。
+        literal = command.casefold().translate(str.maketrans("", "", "'\"\x60\\\r\n"))
+        if (re.search(r"gate[_-]status|workspace_preflight|--ttl-minutes|--require[=\s]+codex", literal)
+                and not _literal_probe_read(command)):
+            return
+    elif data.get("tool_name") != "apply_patch":
+        return
+    try:
+        if core.load_conf(ws)["enabled"] and core.workspace_is_taken_over(ws):
+            core.log(ws, "pre_tool_use client=codex")
+    except Exception:
+        pass  # 与 core.log 一致，接线记录失败不得改变已作出的判定。
+
+
 def handle(event: str, data: dict) -> None:
+    dispatch = event
     client = _client(data)
     sid, cwd = _session(data)
     # W2 指纹锚：先 anchor_check（可能撤销读许可并落审计），再 reconcile，
@@ -1051,6 +1243,8 @@ def handle(event: str, data: dict) -> None:
                     "digest": core.sha256_hex(cmd_str.encode("utf-8"))[:16],
                     "class": res["class"],
                 })
+            if client == "codex" and ws and cmd_str.strip():
+                _codex_activity(ws, dispatch, data)
             return
         else:
             # post_bash + patch is None
@@ -1110,6 +1304,8 @@ def handle(event: str, data: dict) -> None:
                   tool=data.get("tool_name"), targets=targets,
                   tool_use_id=data.get("tool_use_id") or "",
                   code="no-read" if client == "dsh" else "")
+        if client == "codex" and owner:
+            _codex_activity(owner, dispatch, data)
     elif event == "post_read":
         _record_read(data, client, cwd)
     elif event == "post_write":
