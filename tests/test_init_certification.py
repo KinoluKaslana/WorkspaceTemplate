@@ -33,8 +33,9 @@ import workspace_preflight as wp  # noqa: E402
 
 def copy_scripts(ws: Path) -> None:
     (ws / "scripts").mkdir(parents=True, exist_ok=True)
-    for name in ("workspace_preflight.py", "local_state.py", "osnorm.py",
-                 "repo_identity.py", "gate_status.py", "pyenv_init.py"):
+    for name in ("workspace_preflight.py", "certification_contract.py",
+                 "workspace_runtime.py", "local_state.py", "osnorm.py",
+                 "repo_identity.py", "gate_status.py", "pyenv_init.py", "toolchain.py"):
         shutil.copyfile(SRC / "scripts" / name, ws / "scripts" / name)
 
 

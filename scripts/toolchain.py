@@ -5,6 +5,7 @@ supply probe arguments, or grant governance capabilities.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import operator
@@ -17,7 +18,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
 import osnorm
+from workspace_runtime import _check_python_binding, _init_check, _load_bootstrap_checked, valid_workspace_id
 from repo_identity import may_activate_workspace as may_activate_workspace
 
 MANIFEST = ".workspace/toolchains.json"
@@ -81,21 +86,21 @@ def _unique_object(pairs: list[tuple]) -> dict:
     return result
 
 
-def _read_object(path: Path) -> dict | None:
+def _read_object(path: Path, versions=(1,)) -> dict | None:
     try:
-        mode = path.lstat().st_mode
+        carrier = path.lstat()
     except FileNotFoundError:
         return None
-    _require(stat.S_ISREG(mode), "toolchain carrier must be a regular file",
+    _require(stat.S_ISREG(carrier.st_mode), "toolchain carrier must be a regular file",
              "E_TOOLCHAIN_IO")
     try:
-        value = json.loads(osnorm.read_text(path, bom=False),
+        value = json.loads(read_carrier(path, carrier).decode("utf-8"),
                            object_pairs_hook=_unique_object)
     except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise DeclarationError("E_TOOLCHAIN_JSON", "invalid UTF-8 JSON") from exc
     _require(isinstance(value, dict), "toolchain carrier must contain an object")
-    _require(type(value.get("schema_version")) is int and value["schema_version"] == 1,
-             "schema_version must be integer 1")
+    _require(type(value.get("schema_version")) is int and value["schema_version"] in versions,
+             "invalid schema_version")
     return value
 
 
@@ -314,20 +319,26 @@ class Inspection:
     check: dict | None = None
     errors: list[dict] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
+    unknown: list[str] = field(default_factory=list)
+    v2: bool = False
     warnings: list[str] = field(default_factory=list)
     capabilities: dict = field(default_factory=_capability_statuses)
     scope: str = "host-runner-only"
     declared: bool = False
     v1_expressible: bool = False
+    python_check: dict | None = None
+    local_status: str | None = None
+    p1_entries: list[dict] = field(default_factory=list)
 
 
 def _capability(status: str, reason: str) -> dict:
     return {"status": status, "reason": reason}
 
 
-def _read_manual_record(path: Path, carrier: os.stat_result) -> bytes:
-    if not stat.S_ISREG(carrier.st_mode) or carrier.st_size > _MANUAL_RECORD_LIMIT:
-        raise ValueError("invalid manual selection carrier")
+def read_carrier(path: Path, carrier: os.stat_result, limit=None) -> bytes:
+    """Read the lstat'd regular file without redirecting through a replacement link."""
+    if not stat.S_ISREG(carrier.st_mode) or (limit is not None and carrier.st_size > limit):
+        raise ValueError("invalid carrier")
     no_follow = getattr(os, "O_NOFOLLOW", 0)
     flags = os.O_RDONLY | no_follow | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     if os.open in os.supports_dir_fd:
@@ -341,10 +352,11 @@ def _read_manual_record(path: Path, carrier: os.stat_result) -> bytes:
     try:
         opened = os.fstat(fd)
         if (not stat.S_ISREG(opened.st_mode) or not os.path.samestat(carrier, opened)
-                or opened.st_size > _MANUAL_RECORD_LIMIT):
-            raise ValueError("manual selection carrier changed")
-        raw = os.read(fd, _MANUAL_RECORD_LIMIT + 1)
-        if len(raw) > _MANUAL_RECORD_LIMIT:
+                or (limit is not None and opened.st_size > limit)):
+            raise ValueError("carrier changed")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            raw = stream.read(-1 if limit is None else limit + 1)
+        if limit is not None and len(raw) > limit:
             raise ValueError("manual selection exceeds size limit")
         return raw
     finally:
@@ -364,7 +376,7 @@ def _manual_record_warnings(workspace: Path) -> list[str]:
     except OSError:
         return invalid
     try:
-        data = json.loads(_read_manual_record(path, carrier).decode("utf-8"),
+        data = json.loads(read_carrier(path, carrier, _MANUAL_RECORD_LIMIT).decode("utf-8"),
                           object_pairs_hook=_unique_object)
     except (OSError, ValueError, RecursionError):
         return invalid
@@ -375,20 +387,33 @@ def _manual_record_warnings(workspace: Path) -> list[str]:
     return ["manual_toolchain_record_present:pending_reverify"]
 
 
-def inspect(workspace: Path, boot: dict, python_evidence) -> Inspection:
-    """Inspect declarations with lazy D7 evidence supplied by the caller.
+def declaration_evidence(ws, boot, probe_runtime):
+    python_check = _init_check()
+    python_errors = []
+    local_status = _check_python_binding(
+        ws, boot, python_check,
+        lambda code, _field, _detail: python_errors.append(
+            {"code": code, "field": "toolchain", "detail": "本机运行时或工作区身份记录无效"}),
+        lambda *_: None, [], [], probe_runtime=probe_runtime)
+    # Invalid binding metadata is a configuration error at either level.
+    structural_errors = [
+        item for item in python_errors
+        if not probe_runtime or item["code"] not in {"E_VENV_BROKEN", "E_PYTHON_TOO_OLD"}
+    ]
+    return python_check, structural_errors, local_status
 
-    The callback accepts whether to probe Python. It returns the D7 check,
-    and structural diagnostics; invalid binding metadata remains blocking.
-    """
+
+def inspect(workspace: Path, boot: dict, python_evidence=None) -> Inspection:
+    """D9 owns provider selection. The optional P1 provider is for adapter tests."""
     result = Inspection()
     try:
         _require(not (workspace / ".workspace").is_symlink(),
                  "workspace state carrier cannot be a symlink", "E_TOOLCHAIN_IO")
-        manifest = _read_object(workspace / MANIFEST)
         marker = boot.get("toolchain_contract")
+        result.v2 = type(marker) is int and marker == 2
+        manifest = _read_object(workspace / MANIFEST, (2,) if result.v2 else (1,))
         if "toolchain_contract" in boot:
-            _require(type(marker) is int and marker == 1, "invalid adoption marker",
+            _require(type(marker) is int and marker in (1, 2), "invalid adoption marker",
                      "E_TOOLCHAIN_ADOPTION_CONFLICT")
             _require(manifest is not None, "adopted manifest is missing",
                      "E_TOOLCHAIN_MANIFEST_LOST")
@@ -398,14 +423,18 @@ def inspect(workspace: Path, boot: dict, python_evidence) -> Inspection:
                  "E_TOOLCHAIN_ADOPTION_CONFLICT")
         _require("python" not in boot, "legacy Python and D9 declarations conflict",
                  "E_TOOLCHAIN_ADOPTION_CONFLICT")
+        if result.v2:
+            entries = effective_v2(workspace, boot, manifest)
+            result.declared = True
+            return _evaluate_v2(workspace, boot, entries, result)
         if "toolchain_manifest_sha256" in boot:
             _require(boot["toolchain_manifest_sha256"] == _digest(manifest),
                      "adopted manifest digest mismatch", "E_TOOLCHAIN_ADOPTION_CONFLICT")
         entries = _effective(manifest, _seed(workspace))
         result.declared = True
         result.profile = manifest["profile"]
-        return _evaluate(result, boot, entries, python_evidence)
-    except (DeclarationError, OSError) as exc:
+        return _evaluate(result, workspace, boot, entries, python_evidence)
+    except (ValueError, OSError, RecursionError) as exc:
         code = getattr(exc, "code", "E_TOOLCHAIN_IO")
         detail = str(exc) if isinstance(exc, DeclarationError) else "toolchain carrier is unreadable"
         result.check = {"status": "error", "source": MANIFEST, "detail": detail}
@@ -419,10 +448,16 @@ def _on_current_platform(entry: dict) -> bool:
     return "platforms" not in entry or sys.platform in entry["platforms"]
 
 
-def _evaluate(result: Inspection, boot: dict, entries: list[dict], python_evidence) -> Inspection:
+def _evaluate(result: Inspection, workspace: Path, boot: dict, entries: list[dict], python_evidence) -> Inspection:
     _require(bool(boot.get("workspace_id")), "D9 requires a workspace identity", "E_WORKSPACE_ID_INVALID")
+    result.p1_entries = entries
     python_entries = [entry for entry in entries if entry["adapter"] == "python"]
-    evidence, errors = python_evidence(any(map(_on_current_platform, python_entries)))
+    selected = any(map(_on_current_platform, python_entries))
+    if python_evidence is None:
+        evidence, errors, result.local_status = declaration_evidence(workspace, boot, selected)
+    else:
+        evidence, errors = python_evidence(selected)
+    result.python_check = evidence
     if errors:
         result.errors.extend(errors)
         result.check = {"status": "error", "source": MANIFEST, "detail": "invalid local binding"}
@@ -510,3 +545,206 @@ def _probe(entry: dict, evidence: dict) -> tuple[str, str, str | None]:
         if not _VERSION_COMPARE[comparator](_version_tuple(version), expected):
             return "failed", "installed version does not meet the declared constraint", version
     return "available", "local version probe passed", version
+
+
+_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+-]{0,127}")
+
+
+def _name(value) -> bool:
+    return (_clean_text(value) and bool(_NAME.fullmatch(value)) and not value.endswith(".")
+            and not re.match(r"(?i)(?:token|password|secret|api[_-]?key|bearer)[_-]", value))
+
+
+def effective_v2(ws, boot, manifest):
+    """Validate all declarations before consulting any local provider."""
+    _require(type(boot.get("toolchain_contract")) is int and boot["toolchain_contract"] == 2
+             and "toolchain_manifest_sha256" not in boot and "python" not in boot,
+             "incompatible adoption metadata", "E_TOOLCHAIN_ADOPTION_CONFLICT")
+    _require(valid_workspace_id(boot.get("workspace_id")), "invalid workspace UUID", "E_WORKSPACE_ID_INVALID")
+    _require(isinstance(manifest, dict) and manifest.keys() == {"schema_version", "tools"}
+             and type(manifest["schema_version"]) is int and manifest["schema_version"] == 2
+             and isinstance(manifest["tools"], list), "invalid v2 manifest")
+    tools = {}
+    for item in manifest["tools"]:
+        _require(isinstance(item, dict) and item.keys() <= {"id", "kind", "level", "locator", "fallback"}
+                 and _name(item.get("id")) and item["id"] not in tools
+                 and item.get("kind") in ("local", "mcp")
+                 and item.get("level") in ("optional", "required")
+                 and ("locator" not in item or _name(item["locator"]))
+                 and (_clean_text(item["fallback"]) if "fallback" in item else item["level"] == "required"),
+                 "invalid or duplicate v2 tool")
+        tools[item["id"]] = item
+    for entry in _seed(ws)["tools"]:
+        tools.setdefault(entry["id"], {k: entry[k] for k in ("id", "kind", "level", "fallback")})
+    return tools
+
+
+def validate_target(kind, value):
+    if kind == "mcp":
+        _require(_name(value), "expected MCP service identifier")
+    else:
+        _require(isinstance(value, str) and value.strip() == value and Path(value).is_absolute()
+                 and not re.search(r"[\x00-\x1f\ud800-\udfff]", value), "expected absolute local path")
+
+
+def bindings(ws, wid):
+    import local_state as ls
+    root = ws / ".workspace/.local/toolchains"
+
+    def directory(parent):
+        try:
+            mode = parent.lstat().st_mode
+        except FileNotFoundError:
+            return False
+        _require(stat.S_ISDIR(mode), "invalid binding directory")
+        return True
+
+    for parent in (root.parent, root):
+        if not directory(parent):
+            break
+    ident = ls.resolve_identity(os.environ, ls.detect_platform_info())
+    if ident is None:
+        return None, {}
+    cid = ls.context_id(wid, ident) + ("-eph" if ls.ephemeral(os.environ) else "")
+    path = root / cid / "bindings.json"
+    if not directory(path.parent):
+        return path, {}
+    _require(ls._chain_is_safe(ws, path), "unsafe binding carrier")
+    data = _read_object(path)
+    _require(data is not None, "incomplete context: inspect missing bindings.json")
+    _require(data.keys() == {"schema_version", "context_id", "bindings"}
+             and data["context_id"] == cid and isinstance(data["bindings"], dict),
+             "invalid toolchain binding carrier")
+    for key, record in data["bindings"].items():
+        _require(_name(key) and isinstance(record, dict) and record.keys() == {"kind", "target"}
+                 and record["kind"] in ("local", "mcp"), "invalid binding record")
+        validate_target(record["kind"], record["target"])
+    return path, data["bindings"]
+
+
+def _local_status(target, bound):
+    """Unlike which(), distinguish a failed lookup from an inaccessible location."""
+    paths = [target]
+    if not bound:
+        names = [target]
+        if os.name == "nt":
+            names.extend(target + suffix for suffix in os.getenv("PATHEXT", ".EXE;.COM;.BAT;.CMD").split(";")
+                         if re.fullmatch(r"\.[a-zA-Z0-9]+", suffix))
+        paths = (os.path.join(folder, name) for folder in dict.fromkeys(os.get_exec_path())
+                 if folder for name in names)
+    unknown = False
+    for path in paths:
+        try:
+            if stat.S_ISREG(os.stat(path).st_mode):
+                if os.access(path, os.R_OK):
+                    return "available", "local tool readable"
+                unknown = True
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError:
+            unknown = True
+    return ("unknown", "local evidence unavailable") if unknown else ("missing", "local tool not found")
+
+
+def _short(keys):
+    return [k.removeprefix("toolchain.") for k in keys]
+
+
+def _evaluate_v2(ws, boot, entries, result):
+    try:
+        path, records = bindings(ws, boot["workspace_id"])
+    except PermissionError:
+        # A hidden binding must not allow fallback to PATH, even for an optional tool.
+        path, records = None, {}
+    cache = {}
+    rows = []
+    for key, entry in entries.items():
+        kind = entry["kind"]
+        record = records.get(key)
+        bound = record is not None and record["kind"] == kind
+        if path is None:
+            status, reason = "unknown", "local identity or binding inaccessible"
+        elif kind == "mcp":
+            status, reason = (("available", "confirmed MCP binding") if bound
+                              else ("missing", "confirmed MCP binding required"))
+        else:
+            target = record["target"] if bound else entry.get("locator", key)
+            if (target, bound) not in cache:
+                cache[target, bound] = _local_status(target, bound)
+            status, reason = cache[target, bound]
+        row = dict(id=key, kind=kind, level=entry["level"], status=status, reason=reason)
+        rows.append(row)
+        if status == "available":
+            result.scope = "local"
+        elif entry["level"] == "optional":
+            row["fallback"] = entry["fallback"]
+            result.warnings.append(f"{key}: {reason}. Fallback: {entry['fallback']}")
+        elif status == "unknown":
+            result.unknown.append("toolchain." + key)
+        else:
+            result.missing.append("toolchain." + key)
+    doc = ws / "TOOLS.md"
+    try:
+        if not doc.is_symlink() and doc.is_file():
+            ids = set(re.findall(r"(?m)^[ \t]*<!--[ \t]*tool-id:[ \t]*([\w.+-]+)[ \t]*-->[ \t]*$",
+                                 osnorm.read_text(doc)))
+            if ids and ids != entries.keys():
+                result.warnings.append("TOOLS.md tool-id mismatch")
+    except (OSError, UnicodeError):
+        result.warnings.append("TOOLS.md tool-id unavailable")
+    status = "uninitialized" if result.missing or result.unknown else "ok"
+    result.check = dict(status=status, source=MANIFEST, actual={"tools": rows}, detail="",
+                        missing=_short(result.missing), unknown=_short(result.unknown))
+    return result
+
+
+def check(workspace: Path) -> dict:
+    """Standalone projection. Keep Git/README/activation out of tool health."""
+    out = dict(status="error", tools=[], missing=[], unknown=[], errors=[], warnings=[])
+    try:
+        ws = Path(workspace).expanduser().resolve()
+        boot, error = _load_bootstrap_checked(ws)
+        if error:
+            out["errors"].append(error["code"])
+            return out
+
+        result = inspect(ws, boot)
+        if result.check is None:
+            legacy = _init_check()
+            _check_python_binding(ws, boot, legacy,
+                                  lambda code, *_: out["errors"].append(code),
+                                  lambda *_: None, out["warnings"], [])
+            out["status"] = "error" if out["errors"] else legacy["status"]
+            if out["status"] == "uninitialized":
+                out["missing"].append("python")
+            mode = legacy["recorded"].get("mode") if isinstance(legacy["recorded"], dict) else None
+            statuses = {"ok": "available", "uninitialized": "missing", "error": "error"}
+            out["tools"].append(dict(id="python", kind="mcp" if mode == "mcp" else "local",
+                                     level="required", status=statuses[out["status"]], reason="legacy Python binding"))
+        else:
+            out["status"] = result.check["status"]
+            out["tools"] = result.check.get("actual", {}).get("tools", [])
+            # Only the standalone wire uses these names. Do not reread P1 or change its certification.
+            for row, entry in zip(out["tools"], result.p1_entries):
+                row["kind"] = entry["kind"]
+                if row["status"] == "failed":
+                    row["status"] = "error"
+                if row["level"] == "optional" and row["status"] != "available":
+                    row["fallback"] = entry["fallback"]
+            out["missing"] = _short(result.missing)
+            out["unknown"] = _short(result.unknown)
+            out["errors"].extend(e["code"] for e in result.errors)
+        out["warnings"].extend(result.warnings)
+    except Exception:
+        out.update(status="error", errors=["E_TOOLCHAIN_CHECK"])
+    return out
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workspace", type=Path, default=Path.cwd())
+    parser.add_argument("--check", action="store_true", required=True)
+    parser.add_argument("--json", action="store_true")
+    report = check(parser.parse_args().workspace)
+    osnorm.emit_stdout(json.dumps(report) + "\n")
+    raise SystemExit({"ok": 0, "uninitialized": 3, "error": 1}[report["status"]])

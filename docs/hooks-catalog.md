@@ -31,7 +31,7 @@
 ## 1.1 初始化 coach（可选，默认关）
 
 R2 的 advisory 适配器：`WORKSPACE_INIT_COACH=1` 才启用，默认完全 no-op。
-它把 `workspace_preflight.py --check-initialized --json` 的三态投递给 Agent，
+它把 `workspace_preflight.py --check-initialized --contract=2 --json` 的三态投递给 Agent，
 不代替政策、不执行 skill、不 deny。
 
 | harness | 投递点 | 形态 |
@@ -41,13 +41,15 @@ R2 的 advisory 适配器：`WORKSPACE_INIT_COACH=1` 才启用，默认完全 no
 | dsh | `tools/post-execute`（`init_coach` 事件） | `PostToolDecision.accept.additionalContexts`（`UserMessage`） |
 
 - **只投 `uninitialized` / `error`**；`initialized` 零注入（§15 仍由 Agent 独立核验，绝不短路）；
-- 每会话按 state 集合去重（往返不重投）；状态存 `.workspace/.hook-state/<scope>/init-coach.json`；
-- 文案：`[workspace-init] state=...; missing=...; next: use workspace-init skill; do not re-ask satisfied; error => stop`；
+- 同一会话内相同提示去重，工具 ID 或待办动作变化时重新提示；状态存 `.workspace/.hook-state/<scope>/init-coach.json`；
+- 新版声明的必需工具缺失时提示补齐，未知时提示核实，成功时备用说明仅在显式检查结果中可见。
+- 旧 P1 工具的 `status_only=true` 诊断单独显示工具 ID，提醒先与用户确认，没有可执行命令。它不进入普通初始化或迁移提示。若同时需要 Git 决策，普通待办只列 Git。
 - `error` 明确要求停止初始化写入并原样报告 `errors[]`；dsh 仅在 `accept`/`allow` 下游决策追加；
 - S8 只有 `runtime_migration_pending`（`status_only=true`、空 command）时，文案标为
   “status-only、无可执行命令”（R4 引擎 + R5 入口仍不自动迁移），不提示 `workspace-init`
   补齐、不自动绑定；
-- 认证器超时/失败/JSON 不可解析 → 不投递、不阻断；dsh 无 pre-prompt，只做 post-execute。
+- 认证器超时、回执格式错误或待办相互矛盾时不投递，回退显式认证。没有提示不能证明已初始化或已获写权限。
+- 客户端事件来源由适配层识别。Coach 只消费初始化报告，负责投递与去重。dsh 无 pre-prompt，只做 post-execute。
 
 ## 2. 三个 harness 的实际接线
 

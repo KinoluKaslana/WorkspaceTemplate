@@ -46,6 +46,8 @@ def base_ws(tmp: Path) -> Path:
     (ws / "skills").mkdir()
     (ws / "notes").mkdir()
     shutil.copyfile(SRC / "scripts" / "workspace_preflight.py", ws / "scripts" / "workspace_preflight.py")
+    shutil.copyfile(SRC / "scripts" / "certification_contract.py", ws / "scripts" / "certification_contract.py")
+    shutil.copyfile(SRC / "scripts" / "workspace_runtime.py", ws / "scripts" / "workspace_runtime.py")
     shutil.copyfile(SRC / "scripts" / "repo_identity.py", ws / "scripts" / "repo_identity.py")
     # R40b：workspace_preflight 的文本 I/O 走兄弟模块 osnorm，夹具必须一起分发
     shutil.copyfile(SRC / "scripts" / "osnorm.py", ws / "scripts" / "osnorm.py")

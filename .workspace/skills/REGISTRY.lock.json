@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-16T16:15:28+00:00",
+  "updated_at": "2026-12-23T10:51:44+00:00",
   "skills": [
     {
       "name": "commit-gate",
@@ -70,9 +70,9 @@
       "entry": ".workspace/skills/legacy-workspace-upgrade/SKILL.md",
       "source": null,
       "revision": null,
-      "checksum": "sha256:1bcb9f30c25df0ff7cc703496c0e52472c52286a70c1efae9663697fd7930114",
+      "checksum": "sha256:1d486d42c0816c236d7b0e68f320e548e3e1c4c3df96f6aee10af5d18d7d4c53",
       "valid": true,
-      "checked_at": "2026-12-15T02:51:52+00:00"
+      "checked_at": "2026-12-22T03:19:17+00:00"
     },
     {
       "name": "release",
@@ -106,9 +106,9 @@
       "entry": ".workspace/skills/template-update/SKILL.md",
       "source": null,
       "revision": null,
-      "checksum": "sha256:6fd193f2283549b91a0a15341f12fa7bc37a5aaee5ab6a0348783aa74bec15d2",
+      "checksum": "sha256:362743e04580d6d5d6dfd5a8b085af1386e59eda2b6c8f5116154625940a5955",
       "valid": true,
-      "checked_at": "2026-12-16T16:15:28+00:00"
+      "checked_at": "2026-12-23T10:51:44+00:00"
     },
     {
       "name": "workspace-init",
@@ -118,9 +118,9 @@
       "entry": ".workspace/skills/workspace-init/SKILL.md",
       "source": null,
       "revision": null,
-      "checksum": "sha256:73985304cbb9e5dd188ad5829e63e66382749ac2a929619be78526ba54c794f6",
+      "checksum": "sha256:40840435cc520586f2c6a2c322d025e4e5ce62ca2852e5e1da1689148b5a009f",
       "valid": true,
-      "checked_at": "2026-12-15T02:51:52+00:00"
+      "checked_at": "2026-12-23T02:04:52+00:00"
     },
     {
       "name": "workspace-repo-sync",

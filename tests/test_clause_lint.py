@@ -50,6 +50,8 @@ class ClauseLint(unittest.TestCase):
         shutil.copy2(ROOT / "scripts" / "osnorm.py", self.root / "scripts" / "osnorm.py")
         shutil.copy2(ROOT / "scripts" / "workspace_preflight.py",
                      self.root / "scripts" / "workspace_preflight.py")
+        shutil.copy2(ROOT / "scripts" / "workspace_runtime.py",
+                     self.root / "scripts" / "workspace_runtime.py")
         shutil.copy2(ROOT / "scripts" / "repo_identity.py",
                      self.root / "scripts" / "repo_identity.py")
         shutil.copy2(ROOT / "scripts" / "verify_rules.py",

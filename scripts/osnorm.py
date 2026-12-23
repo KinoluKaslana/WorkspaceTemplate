@@ -27,6 +27,8 @@
 from __future__ import annotations
 
 import errno
+import json
+import math
 import os
 import posixpath
 import re
@@ -67,6 +69,7 @@ __all__ = [
     "replace_retry",
     "resolve_path",
     "run_text",
+    "strict_json_loads",
     "utf8_env",
     "write_bytes",
     "write_text",
@@ -688,6 +691,28 @@ def utf8_env(base: Mapping[str, str] | None = None) -> dict[str, str]:
     out["PYTHONUTF8"] = "1"
     out["PYTHONIOENCODING"] = "utf-8"
     return out
+
+
+def strict_json_loads(text: str):
+    """Decode a UTF-8 text receipt without duplicate members or non-finite numbers."""
+    def unique(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError("duplicate JSON member")
+            obj[key] = value
+        return obj
+
+    def finite(raw):
+        value = float(raw)
+        if not math.isfinite(value):
+            raise ValueError("non-finite JSON number")
+        return value
+
+    value = json.loads(text, object_pairs_hook=unique, parse_constant=finite, parse_float=finite)
+    # Escaped lone surrogates survive json.loads but cannot be emitted as UTF-8.
+    json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return value
 
 
 def run_text(argv: Sequence[str], *, cwd: str | os.PathLike[str] | None = None,

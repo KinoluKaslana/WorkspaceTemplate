@@ -1,7 +1,7 @@
 ---
 name: workspace-init
 description: "Use when initializing or adopting a workspace created from an OLD WorkspaceTemplate version (pre-v2.0), or any workspace whose governance files predate the locked-template + custom-override architecture. 初始化/接管老版本模板工作区时使用。"
-version: 1.3.1
+version: 1.3.2
 ---
 
 # Workspace Init — 老版本工作区初始化 skill
@@ -34,7 +34,7 @@ version: 1.3.1
 
 1. **先盘点、后动手**：任何写操作前完成第 1 步全量盘点。
 2. **用户语义零丢失**：本地规则迁入 custom 层；本地独有 commit 导出 patch；备份先行。
-3. **venv 必须、git 可选**：Python 运行时按 §0.1/§0.2 必须落地；git 按 §0.3 由用户决策。
+3. **先确认工作区需求**。新版可使用空清单，工作区 Python 可选。Git 按 §0.3 由用户决策。
 4. **gate 接线先于第一次写**：§15 的核验（`gate_status.py --require <harness>`）在**第 2 步之前**跑完——接管动作本身就要写工作区文件，未接线时写下去没有守门兜底。
 5. **失败即停**：任一步校验不过，停下报告，不带病前进。
 
@@ -104,12 +104,37 @@ registry 用**模板最新版**：报告 `[file] MISSING`（工作区缺 v2.0 �
 4. **模板层还原**：从 `$TEMPLATE_DIR` 复制全部模板层文件（AGENT_RULES.md、AGENTS/CLAUDE/HERMES、README*、scripts/*、notes/rebuild_index.py、_TEMPLATE.md、.workspace/skills/、.workspace/rule-clauses.json），`diff` 验证逐字节一致。
 5. **bootstrap 血缘回写**：`template.source_repo`、`current_policy_version`、`last_synced_at`。
 
-### 第 5 步：Python 运行时（必须项，AGENT_RULES §0）
+### 第 5 步：工作区工具链与旧 Python 入口（AGENT_RULES §0）
 
-**先认证，再问**：运行 `python3 scripts/workspace_preflight.py --check-initialized --json`，以 `state`/`missing`/`next_actions` 路由——
+**先认证，再问**：运行 `python3 scripts/workspace_preflight.py --check-initialized --contract=2 --json`，以 `state`/`missing`/`next_actions` 路由——
 - `state=initialized` → 不重复执行本节，不提问、不重建 venv；本机 `runtime.json` 优先。
-- `state=uninitialized` → 只按 `next_actions` 补缺；`ask_user=false` 项不重问。
+- `state=uninitialized` → 全新派生副本按下节处理首次启用选择。其余补缺只按当前 `next_actions` 处理，`ask_user=false` 项不重问。
 - `state=error` → 停止初始化写入，原样报告 `errors[]`。
+
+#### 新版工具链
+
+全新派生副本先完成第 6 步的仓库身份核验和 Git 决策，已记录的决定不重问。已有新版共享清单的设备直接按本机待办处理，不重新启用或修改团队需求。旧共享 Python 已配置或 P1 已采纳时保留原选择，升级不自动转换。
+
+**首次启用由用户选择。** 在尚未选择旧运行时的全新派生副本上，若用户选择新版，用宿主 Python 独立预览 `enable`，不等待 `next_actions`。旧认证可能只列出 `configure_python` 和 `activate_workspace`，此时跳过旧 Python 三选一和旧激活流程。展示共享清单、身份和标记的变更，确认后才追加 `--apply`。输入为独立 JSON 文件，最小内容为 `{"schema_version":2,"tools":[]}`。
+
+```bash
+python3 scripts/toolchain_write.py enable --input <清单文件> --json
+```
+
+**启用后重新认证。** 丢弃旧待办，按本节开头的合同 2 命令获取新结果。仅在新版激活或绑定待办出现时预览相应操作。展示实际目标和影响，分别经用户确认后追加 `--apply`。
+
+```bash
+python3 scripts/toolchain_write.py activate --json
+python3 scripts/toolchain_write.py bind --id <工具ID> --target <本机位置或服务名> --json
+```
+
+- `resolve_required_tool` 时说明缺失原因并协助定位。`verify_required_tool` 的 `ask_user=false` 表示先核实访问条件，仍未知则请用户协助。安装、联网、授权和工具执行各自遵循用户范围。
+- 自动定位成功无需补绑。原绑定失效时先排查，确认替换才加 `--replace`。本机绑定不改共享清单。可选项从 warnings 取备用说明，不自动执行。
+- 每次保存后复检。返回 4 时核对 `committed` 和 `changed`。若 `certification_summary` 为空，恢复认证器后只重跑检查，不重放写入。首次绑定中断且报告冲突时，保留提示路径下的现场，核对归属和内容，交用户确认处置后再检查。复检通过才继续原任务。激活独立核验仓库资格，不依赖工作区 Python。
+- 处理完毕跳到尚未完成的 Git、README 或第 7 步。注入关闭、失败或超时时运行本节同一条显式认证命令。
+
+#### 历史运行时
+
 - 旧工作区只按认证做 legacy 识别/受限回退读取 `bootstrap.python`；**新工作区以本机
   `.local/v1/<context_id>/runtime.json` 为权威**。旧共享字段（`bootstrap.python` / 旧 gate）
   的迁移是独立的显式动作（R5 入口），不在初始化默认流程内，**不得自动迁移**；用户要求时
@@ -126,10 +151,10 @@ python3 scripts/pyenv_init.py --mode mcp  --mcp-server <s> --mcp-tool <t> --appl
 uv 未安装时脚本 exit 3 并给安装方式；**不得**替用户联网安装（除非用户明确要求并加 `--allow-install`）。
 
 
-认证输出 `missing` 含 `python_runtime` 且 `ask_user=true` 时，按 §0 询问用户：
+旧路径返回 `configure_python` 且 `ask_user=true` 时，按 §0 询问用户：
 本地版本化 venv（推荐，`§0.1` 流程）或 MCP Python（`§0.2` 流程）；完成绑定后
-`workspace_status` 由 `pyenv_init --apply` 翻为 `active`。`missing` 含
-`python_runtime.venv`（`ask_user=false`）时按既有模式重建 venv，不重问模式。
+`workspace_status` 由 `pyenv_init --apply` 翻为 `active`。返回
+`rebuild_venv`（`ask_user=false`）时按既有模式重建 venv，不重问模式。
 验证用完整 venv 解释器路径（POSIX `.venv-*/bin/python`，Windows
 `.venv-*\Scripts\python.exe`；`preflight` 两种布局都认），结果写入 TOOLS.md。
 
@@ -199,7 +224,7 @@ remote 指向他处 / 历史无法确认 → **暂停，向用户展示发现并
 
 ### 第 9 步：初始化报告
 
-`盘点结果 → 迁移清单（迁入 custom 的规则块）→ Python 模式 → gate 接线结论 → git 决策与 patch 备份位置 → 校验三项结果 → 版本（工作区旧版 → 模板版）`。建 note 记录初始化结论（按 AGENT_RULES §9）。
+`盘点结果 → 迁移清单（迁入 custom 的规则块）→ 工具链及本机缺项 → gate 接线结论 → git 决策与 patch 备份位置 → 校验三项结果 → 版本（工作区旧版 → 模板版）`。建 note 记录初始化结论（按 AGENT_RULES §9）。
 
 **gate 接线（§15，与 Python 同性质）**：初始化完成前必须对当前 harness 跑一次 `scripts/gate_status.py --require <harness> --ttl-minutes 30`，
 有运行期证据才写 `--record`（`configured`）；没有证据就按 §15 报告并让用户裁决（`--force --user-decision '<原话>'` 记 `unconfigured`）。

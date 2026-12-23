@@ -127,6 +127,9 @@ def _mark_active(boot_p: Path, activate: bool, hint: str | None) -> dict:
     """
     # 写前重新读盘（不吃函数开头那份快照）；写用原子发布，不留 .tmp 残留
     boot = json.loads(osnorm.read_text(boot_p, bom=True))
+    if boot.get("toolchain_contract") == 2:
+        return {"workspace_status": boot.get("workspace_status"),
+                "hint": "Use toolchain_write.py activate for explicit activation"}
     if activate:
         boot["workspace_status"] = "active"
     boot.pop("python", None)

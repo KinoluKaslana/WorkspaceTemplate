@@ -1,6 +1,6 @@
 <!-- gen:policy-facts:begin -->
 <!-- doc-fact:tools-md-heading -->
-# 工具（scripts/，34 个）
+# 工具（scripts/，37 个）
 <!-- gen:policy-facts:end -->
 
 > 实现说明，不构成政策。所有脚本只依赖标准库，要求 Python ≥ 3.10。**`--json` 语义各脚本不同**：`verify_rules.py` 的 `--json` 是**输出文件路径**，`skill_audit.py`/`workspace_preflight.py`/`docs_*.py`/`template_sync.py`/`pyenv_init.py` 的 `--json` 是「打印 JSON 到 stdout」，`check_all.py --json` 同样是「stdout 只放 JSON，人读进度走 stderr」，`mark_rules.py` 无此参数——以各条示例与 `--help` 为准。
@@ -25,7 +25,10 @@
 | `docs_alias_audit.py` | 别名审计：死指针/指纹漂移/来源合规/留一验证 | `[--strict] [--restore] [--json]` | 0 / 1 |
 | `template_sync.py` | 按 ref 同步模板层：dry-run / apply / prune / rollback；**写盘与校验都是事务性的**（失败自动回滚，`--keep-on-fail` 保留现场） | `--workspace . --ref alpha [--apply --prune --verify --json]`；`--rollback <备份目录>`；`--keep-on-fail` | 0 / 1 前置失败 / 2 校验失败（已回滚）/ 3 写盘或校验器异常（已回滚）/ 4 回滚失败（需按 MANIFEST 手工恢复） |
 | `workspace_preflight.py` | 跨设备预检：逐项「登记 vs 本机实际」（条目以 `--json` 的 `items` 为准）；`--layout-only` 只读诊断 venv 布局；`--check-initialized` / `--require-initialized` 五项合取认证（`--contract=1` 默认 v1 旧五键 / `--contract=2` 显式 v2 `checks.toolchain`）；`--record-git` 机械入口；`--migrate-init` 迁移引擎（默认 dry-run，显式 apply/rollback） | `[--workspace .] [--json] [--strict] [--harness …] [--layout-only] [--check-initialized\|--require-initialized] [--contract 1\|2] [--record-git initialized\|declined] [--migrate-init [--apply\|--rollback UTC]]` | 普通预检 0/1；认证 0 已初始化 / 3 未初始化 / 1 认证失败 / 2 用法；`--layout-only`：0 找到解释器 / 0 mcp（`layout=n/a`，不探测）/ 1 本机 runtime 损坏或 root-mismatch / 3 没有、未配置或缺 identifier；迁移 dry-run 0，apply 0/1/130，rollback 0/1/2 |
-| `toolchain.py` | 两级工具链只读深模块（库）：模板种子/实例 schema 校验、受信 Adapter/probe/能力目录单一来源、覆盖解析、`checks.toolchain`、失败分类、`warnings`/`fallback` 暴露、v1 投影判据；无公开写入/迁移/安装路径 | 由 `workspace_preflight.py --check-initialized --contract=2` 调用；详见 §5.1 D9 P1 工具链只读认证 | 库（无写入副作用）；错误通过结构化 `errors[]` 返回 |
+| `certification_contract.py` | 初始化认证回执的一致性校验，检查状态、退出码、缺项与待办的对应关系 | 供认证器、同步和初始化提示复用，写入器通过认证摘要复检 | 无独立命令 |
+| `workspace_runtime.py` | 共享只读库，加载工作区配置、定位历史 Python 绑定并按旧声明取证 | 由检查器和认证入口复用 | 无独立命令 |
+| `toolchain.py` | 按 ID 输出逐项证据、必需缺项与未知项、可选提醒及总判定 | `--check --json` | 0 / 3 未齐 / 1 错误 / 2 用法 |
+| `toolchain_write.py` | 共享清单首次启用、派生工作区激活、本机绑定 | `enable`、`activate`、`bind`，默认预览，`--apply` 写入 | 0 / 1 / 2 / 4 已提交但复检未通过或不可用 |
 | `pyenv_init.py` | Python 运行时初始化：uv / 手动 venv / MCP | `--mode uv\|venv\|mcp [--apply] [--json]` | 0 / 1 / 2 参数 / 3 需装 uv / 4 校验失败 / 5 已配置拒绝 |
 | `repo_identity.py` | 仓库身份三段纯函数流水线：编码规范化 → 路径格式转换 → 白名单判定；另提供只读共享激活资格判据 `may_activate_workspace` / `has_canonical_template_role` | `from repo_identity import normalize_encoding, convert_format, repair, classify, may_activate_workspace, has_canonical_template_role` | 库：非法或不可证明输入返回 `None`（激活资格返回 `(True/False/None, reason)`）；只读 |
 | `gate_status.py` | harness 接线自检：各客户端有没有**运行期** gate 证据 | `[--require cc,codex,hermes,dsh] [--ttl-minutes N] [--json]` | 0 有证据 / 1 `--require` 缺证据 |
@@ -89,6 +92,9 @@ python3 scripts/template_sync.py --workspace . --ref 5edf554 --apply       # 提
 - 备份到 `.workspace/backup-<ts>-<唯一后缀>-sync/`（含 `MANIFEST.txt`）；
 - 回报 `changed / skipped / identical / removed_upstream / pruned / python_mode_preserved`（后者只针对旧 `bootstrap.python` 节；本机状态不在同步范围）；
 - `--prune` 删除上游已移除的模板层文件（先备份，并清理空父目录）。
+- `--verify` 只取本次校验器的标准输出，退出 0、`clean` 为布尔真且 `findings` 为空才算通过。
+  失败时默认自动回滚。指定 `--keep-on-fail` 时保留失败副本，不能据此报告初始化成功。
+  手动 `--rollback` 不运行恢复的脚本，核对恢复内容后再显式检查。
 - `--apply` 在安装模板文件后调用 `skill_audit.py --sync-registry` 和 `docs_index.py build`。生成文件随同步一起备份和回滚，JSON 的 `refreshed` 列出已运行的生成器。
 
 ## 4.5 条款属性：`clause_lint.py`
@@ -125,7 +131,7 @@ python3 scripts/workspace_preflight.py  # R11：MCP 模式不得同时存在本�
 
 ## 5. 跨设备：`workspace_preflight.py`
 
-条目（以 `--json` 的 `items` 为准）：`host / bootstrap_schema / workspace_root / python / gate / template_clone / skills / template_files / notes_index / docs_index / git / readme`。
+普通预检的 `--json` 输出见 `items`。启用声明版本 2 后，`toolchain` 替代旧的 `python` 条目。
 每项 `recorded / actual / status / action`；`mismatch` 阻塞，`warn` 记录后继续，`n/a` 跳过。
 **只报告、不改写记录**——记录是共享资产，改写由用户裁决后执行。
 
@@ -154,7 +160,52 @@ R3 政策定义。R2 未提供迁移 CLI；R4 已提供 `--migrate-init` 引擎�
 `runtime_migration_pending`（`status_only=true`、`command=""`），不生成可执行迁移命令。
 id 的单一注册表与扩展契约见 [`docs/next-actions.md`](next-actions.md)。
 
+### D9 声明版本 2
+
+从工作区根运行 `python3 scripts/toolchain.py --check --json` 查看工具。初始化使用
+`python3 scripts/workspace_preflight.py --check-initialized --contract=2 --json`，还会组合
+工作区身份、Git 和 README 等检查。两个命令都不安装工具。认证输出协议与声明版本独立。
+
+共享文件 `.workspace/toolchains.json` 的一个例子如下。
+
+```json
+{
+  "schema_version": 2,
+  "tools": [
+    {"id": "convert", "kind": "local", "level": "required", "locator": "pandoc"},
+    {"id": "archive", "kind": "mcp", "level": "optional", "fallback": "参见 TOOLS.md"}
+  ]
+}
+```
+
+`tools: []` 保留可选模板项。工作区同 ID 项优先，不同 ID 可以使用相同工具类型。
+首次启用把清单与 bootstrap 的 `toolchain_contract: 2` 及工作区身份配对，此后团队只更新清单。
+标记存在而文件丢失时报错。启用、激活和绑定的命令及确认步骤见
+[workspace-init](../.workspace/skills/workspace-init/SKILL.md)。
+
+本机绑定按工作区、设备及用户隔离在 `.workspace/.local/toolchains/<context_id>/`。
+本地工具优先使用绑定，无绑定时按定位名或 ID 查找。已失效的绑定不会悄悄换到 PATH 中的副本。
+MCP 以本机已确认、可读的绑定为依据。缺少绑定返回 `missing`，证据不足返回 `unknown`。名称提示仅用于定位。检查不运行工具或连接服务，
+业务功能和当前会话访问权限在使用时确认。临时调用失败不自动覆盖绑定。
+
+独立检查的 `tools` 按 ID 提供 `available`、`missing`、`unknown` 或 `error` 及原因。
+必需项缺失或未知时总状态为 `uninitialized`，分别进入补齐和核实流程。可选项的备用说明随
+`warnings` 返回。结构错误优先，工作流停止依赖该结果的操作。写入器返回 0 表示成功，1 表示未提交，2 表示用法有误。
+写入器核实目标文件后记录 `committed=true`。重复请求已满足时 `changed=false`。
+已提交后若捕获中断而未取得认证，或复检未通过，返回 4。
+认证不可得或摘要自相矛盾时，`certification_summary` 为 null。只重跑检查，避免重放已提交的写入。
+
+`TOOLS.md` 仅识别单独一行的 `<!-- tool-id: ID -->` 关联标记，正文与示例不参与业务判定。
+`osnorm.strict_json_loads` 负责严格解码，拒绝重复键和非有限数值。
+认证模块只检查回执字段之间的关系。同步报告只透传可信回执中的 `missing` 和 `next_actions`，不会据此安装工具或执行迁移。
+同步校验由本次校验进程的退出码和本次结果共同决定。回滚后只报告最终状态。
+文本和 JSON 的复查指引见 [待办契约](next-actions.md#2-不变量)。
+若回执声称已初始化却仍有必需缺项、错误或补齐待办，`certification_state` 为 `unavailable`。
+此时在目标工作区重新运行 `python3 scripts/workspace_preflight.py --check-initialized --contract=2 --json`。
+
 ### D9 P1 工具链只读认证
+
+P1 保留原有降级语义。必需 MCP 的离线元数据有效时，工具行可为 `unknown`，整体仍可能仅告警并返回 `ok`（0）。这一结果不能证明当前会话能调用该服务。
 
 显式 `--contract=2` 返回 `schema_version:2`，五项检查中的运行时键为
 `checks.toolchain`。该行包括 `status`、`source`、选择档与有效工具探针摘要。
@@ -218,7 +269,7 @@ id 的单一注册表与扩展契约见 [`docs/next-actions.md`](next-actions.md
   已采纳实例在两版均只报告激活状态。
   E14 保存原十条 v1 `certified_by` 映射，并以 `certified_by_v2` 指向 `toolchain`。W1 切换默认依赖
   消费者转换表、回归、回滚样本及用户批准；W2 需独立批准退役 v1 键和旧映射。
-- v2 的协议字段、引用前缀、错误字段与显示诊断标签统一使用 `toolchain`。工具 ID 中出现旧标识
+- v2 的结构化引用使用 `toolchain`。旧迁移的 Coach 提示兼容显示 `python_runtime.local_binding (toolchain.local_binding)`，动作 `for` 使用 `toolchain.local_binding`。P1 的旧声明在认证协议 v2 下，若工具 ID 中出现旧标识
   `python_runtime` 时返回 `E_TOOLCHAIN_RESERVED_IDENTIFIER`，诊断省略原值。工作区路径与不透明
   结构化用户值按原值返回。P1 按需映射旧协议引用；显式替换和路径改名留给 P2/P3 的迁移与工具链 skill。
   可回显的工具标识与说明使用同一套秘密形态校验。该校验识别字段开头或分隔符后的已知秘密形态，

@@ -110,6 +110,21 @@ class Rollback(unittest.TestCase):
         self.assertIn("UPGRADE.md", added)                 # 新文件：回滚时删除
         self.assertFalse((bk / "UPGRADE.md").exists())     # 新增文件无需备份
 
+    def test_apply_installs_certification_contract(self):
+        p = self.run_sync("--apply", "--json")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        report = json.loads(p.stdout)
+        rel = "scripts/certification_contract.py"
+        self.assertIn(rel, report["copied"])
+        self.assertEqual((self.ws / rel).read_bytes(), (self.tpl / rel).read_bytes())
+        cert = osnorm.run_text([sys.executable, "-B", str(self.ws / "scripts/workspace_preflight.py"),
+                                "--workspace", str(self.ws), "--check-initialized", "--contract=2", "--json"],
+                               cwd=self.base)
+        data = json.loads(cert.stdout)
+        self.assertIn(data["state"], ("initialized", "uninitialized", "error"))
+        self.assertEqual(cert.returncode, data["exit_code"])
+        self.assertEqual(report["runtime_migration"]["certification_state"], data["state"])
+
     def test_skill_registry_skeletons_preserve_existing_instance_files(self):
         from template_sync import SKILL_REGISTRY_SKELETONS
 

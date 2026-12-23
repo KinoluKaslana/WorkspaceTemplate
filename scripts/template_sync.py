@@ -23,6 +23,7 @@ import datetime as dt
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -380,7 +381,56 @@ def encoding_report(ws: Path) -> dict | None:
     }
 
 
-def _runtime_migration_report(ws: Path) -> dict:
+def _verify_receipt(proc):
+    """Only this invocation can attest to the installed files."""
+    try:
+        data = osnorm.strict_json_loads(proc.stdout)
+        if isinstance(data, dict) and isinstance(data.get("error"), str) and data["error"]:
+            return {"clean": False, "returncode": proc.returncode, "findings": [],
+                    "error": data["error"][:400]}
+        if (not isinstance(data, dict) or "error" in data or type(data.get("clean")) is not bool
+                or data.get("errors", []) != [] or not isinstance(data.get("findings"), list)
+                or not all(isinstance(item, str) for item in data["findings"])):
+            raise ValueError("invalid verify report")
+    except (AttributeError, ValueError, TypeError, RecursionError):
+        return {"clean": False, "returncode": proc.returncode, "findings": [],
+                "error": "missing or invalid verify report"}
+    findings = data["findings"]
+    clean = (type(proc.returncode) is int and proc.returncode == 0
+             and data["clean"] is True and not findings)
+    return {"clean": clean, "returncode": proc.returncode, "findings": findings[:10]}
+
+
+def _finish_sync(report, ws, as_json, rc, *, certify=True):
+    """Inspect the final tree at most once. Both renderers see the same report."""
+    migration = _runtime_migration_report(ws, certify=certify)
+    if rc and not certify:
+        migration["note"] = "先核对备份并恢复可信文件，再复查。" + migration["note"]
+    report["runtime_migration"] = migration
+    if as_json:
+        osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
+    else:
+        if "verify" in report:
+            verify = report["verify"]
+            print(f"verify clean: {verify['clean']} (rc={verify['returncode']})")
+            if verify.get("error"):
+                print(verify["error"], file=sys.stderr)
+            for finding in verify["findings"]:
+                print(finding, file=sys.stderr)
+        print("认证:", migration["certification_state"], migration["note"])
+        if migration.get("missing"):
+            print("missing:", ", ".join(migration["missing"]))
+        for action in migration.get("next_actions", []):
+            print("待办:", action["id"], action.get("for", ""), action.get("reason", ""),
+                  "status-only" if action.get("status_only") else "")
+        if migration.get("errors"):
+            print("认证错误:", ", ".join(e["code"] for e in migration["errors"]))
+        if migration["pending"]:
+            print("运行时迁移待办（status-only，不自动迁移）:", migration["dry_run"])
+    return rc
+
+
+def _runtime_migration_report(ws: Path, *, certify: bool = True) -> dict:
     """同步后的运行时迁移待办：只读识别，绝不调用 `--migrate-init` 的写路径。
 
     `pending` 只表示共享旧字段或本机未绑定仍在，必须由用户确认后显式调用
@@ -397,33 +447,45 @@ def _runtime_migration_report(ws: Path) -> dict:
         "auto_migrate": False,
         "note": "status-only：同步不迁移；显式 --apply 须用户确认",
     }
+    decode = getattr(osnorm, "strict_json_loads", None)
     try:
-        boot = json.loads(osnorm.read_text(ws / ".workspace" / "bootstrap.json", bom=True))
-    except (OSError, ValueError):
+        boot = decode(osnorm.read_text(ws / ".workspace" / "bootstrap.json", bom=True)) if callable(decode) else None
+    except (OSError, TypeError, ValueError, RecursionError):
+        boot = None
+    allow_compact = (isinstance(boot, dict) and "toolchain_contract" not in boot
+                     and "toolchain_manifest_sha256" not in boot
+                     and not os.path.lexists(ws / ".workspace" / "toolchains.json"))
+    if not isinstance(boot, dict):
         boot = {}
     out["legacy_bootstrap_python"] = isinstance(boot.get("python"), dict)
     out["legacy_bootstrap_gate"] = "gate" in boot
 
     preflight = ws / "scripts" / "workspace_preflight.py"
-    if preflight.is_file():
+    if certify and callable(decode) and preflight.is_file():
         try:
+            source = Path(_SCRIPT_DIR) / "certification_contract.py"
+            if source.is_symlink() or not source.is_file():
+                raise ImportError("missing certification contract")
+            contract = runpy.run_path(str(source))
+            if contract.get("CONTRACT_API") != "certification/1":
+                raise ImportError("incompatible certification contract")
+            validate = contract["valid_check"]
+            if not callable(validate):
+                raise ImportError("missing certification validator")
             proc = osnorm.run_text([sys.executable, "-B", str(preflight),
-                                    "--check-initialized", "--json"],
-                                   cwd=str(ws), errors="replace")
-        except OSError:
-            proc = None
-        if proc is not None:
-            try:
-                cert = json.loads(proc.stdout or "")
-            except ValueError:
-                cert = None
-            if isinstance(cert, dict) and cert.get("state") in (
-                    "initialized", "uninitialized", "error"):
-                out["certification_state"] = cert["state"]
-                out["runtime_migration_pending"] = any(
-                    isinstance(action, dict)
-                    and action.get("id") == "runtime_migration_pending"
-                    for action in (cert.get("next_actions") or []))
+                                    "--check-initialized", "--contract=2", "--json"],
+                                   cwd=str(ws), errors="strict", timeout=30)
+            cert = decode(proc.stdout)
+            if validate(cert, proc.returncode, sync=True, allow_compact=allow_compact) is True:
+                out.update(certification_state=cert["state"], next_actions=cert["next_actions"],
+                           missing=cert.get("missing", []), errors=cert.get("errors", []),
+                           runtime_migration_pending=any(
+                               a["id"] == "runtime_migration_pending" for a in cert["next_actions"]))
+        except (Exception, SystemExit):
+            pass  # Unavailable: no retries, no migration or partial action list.
+    if out["certification_state"] == "unavailable":
+        out["note"] = ("status-only：认证不可用，同步不迁移。请在目标工作区显式运行 "
+                       "python3 scripts/workspace_preflight.py --check-initialized --contract=2 --json")
     out["pending"] = bool(out["legacy_bootstrap_python"]
                           or out["legacy_bootstrap_gate"]
                           or out["runtime_migration_pending"])
@@ -482,7 +544,17 @@ def main(argv: list[str]) -> int:
 
 def _sync(a: argparse.Namespace, ws: Path, boot_path: Path) -> int:
     if a.rollback:
-        return _rollback(ws, Path(a.rollback).expanduser().resolve(), a.purge_generated)
+        # Manual restore never runs restored code. Preserve its exit status and advise a separate check.
+        backup = Path(a.rollback).expanduser().resolve()
+        report = {"backup": str(backup)}
+        try:
+            rc = _rollback(ws, backup, a.purge_generated, output=sys.stderr if a.json else None)
+        except Exception as exc:
+            rc = 1
+            report["rollback_error"] = str(exc)
+            print(f"回滚异常：{exc}，按 {backup}/MANIFEST.txt 手工恢复", file=sys.stderr)
+        report["rollback_rc"] = rc
+        return _finish_sync(report, ws, a.json, rc, certify=False)
 
     boot = json.loads(osnorm.read_text(boot_path, bom=True))
     tpl_sec = boot.get("template") or {}
@@ -609,12 +681,8 @@ def _sync(a: argparse.Namespace, ws: Path, boot_path: Path) -> int:
                   "clauses_removed": sorted(old_ids - new_ids),
                   "custom_dangling": dangling_custom(ws, new_ids) if new_ids else [],
                   "apply": bool(a.apply)}
-        report["runtime_migration"] = _runtime_migration_report(ws)
-
         if not a.apply:
-            if a.json:
-                osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
-            else:
+            if not a.json:
                 print(f"[dry-run] {ref}({kind})@{commit[:8]}  {before} → {after}")
                 print(f"将替换 {len(changed)} 个文件（共 {len(files)}）")
                 for c in changed:
@@ -625,10 +693,7 @@ def _sync(a: argparse.Namespace, ws: Path, boot_path: Path) -> int:
                     print("条款删除:", ", ".join(report["clauses_removed"]))
                 if report["custom_dangling"]:
                     osnorm.emit_stdout("custom 悬空引用: " + json.dumps(report["custom_dangling"], ensure_ascii=False) + "\n")
-                if report["runtime_migration"]["pending"]:
-                    print("运行时迁移待办（status-only，不自动迁移）:",
-                          report["runtime_migration"]["dry_run"])
-            return 0
+            return _finish_sync(report, ws, a.json, 0)
 
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         backup = Path(tempfile.mkdtemp(prefix=f"backup-{stamp}-", suffix="-sync",
@@ -743,21 +808,28 @@ def _sync(a: argparse.Namespace, ws: Path, boot_path: Path) -> int:
             report["refreshed"] = [script for script, _ in refresh]
             return done
 
+        def rollback(reason, failure_rc):
+            try:
+                rc = _rollback(ws, backup, preserve_instance_registries=False,
+                               output=sys.stderr if a.json else None)
+            except Exception as exc:
+                rc = None
+                report["rollback_error"] = str(exc)
+                print(f"回滚异常：{exc}", file=sys.stderr)
+            report["auto_rollback"] = {"reason": reason, "rollback_rc": rc}
+            if rc != 0:
+                print(f"回滚失败（rc={rc}）：按 {backup}/MANIFEST.txt 手工恢复", file=sys.stderr)
+            else:
+                print(f"已自动回滚（backup={backup}）", file=sys.stderr)
+            return _finish_sync(report, ws, a.json, failure_rc if rc == 0 else 4, certify=rc == 0)
+
+        report["backup"] = str(backup)
         try:
             copied = _apply_changes()
-        except Exception as exc:  # noqa: BLE001 —— 写盘中途失败必须回到同步前
+        except Exception as exc:
             print(f"同步失败：{exc}", file=sys.stderr)
-            # This backup predates the refresh, including any rows generated by this apply.
-            rb = _rollback(ws, backup, preserve_instance_registries=False, output=sys.stderr if a.json else None)
-            report["auto_rollback"] = {"reason": f"exception: {exc}", "rollback_rc": rb}
             report["copied"] = []
-            if a.json:
-                osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
-            if rb != 0:
-                print(f"回滚也失败（rc={rb}）：按 {backup}/MANIFEST.txt 手工恢复", file=sys.stderr)
-                return 4
-            print(f"已自动回滚（backup={backup}）", file=sys.stderr)
-            return 3
+            return rollback(f"exception: {exc}", 3)
 
         python_after = json.dumps(json.loads(osnorm.read_text(boot_path, bom=True)).get("python"),
                                   sort_keys=True)
@@ -766,11 +838,29 @@ def _sync(a: argparse.Namespace, ws: Path, boot_path: Path) -> int:
         gate_after = json.dumps(json.loads(osnorm.read_text(boot_path, bom=True)).get("gate"),
                                 sort_keys=True)
         report["gate_preserved"] = (gate_before == gate_after)
-        report["runtime_migration"] = _runtime_migration_report(ws)
-        report.update({"backup": str(backup), "copied": copied,
+        report.update({"copied": copied,
                        "bootstrap": {"current_policy_version": after,
                                      "last_synced_ref": wanted,
                                      "last_synced_commit": commit}})
+        accepted = True
+        if a.verify:
+            try:
+                proc = osnorm.run_text([sys.executable, "-B", str(ws / "scripts" / "verify_rules.py"),
+                                        "--workspace", str(ws), "--vs-template", str(wt)],
+                                       cwd=ws, errors="strict")
+                report["verify"] = _verify_receipt(proc)
+            except Exception as exc:
+                report["verify"] = {"clean": False, "returncode": None, "findings": [],
+                                    "error": f"verify 无法运行：{exc}"}
+                return rollback(f"verify-exception: {exc}", 3)
+            accepted = report["verify"]["clean"]
+            if not accepted:
+                print(f"verify 未通过（rc={proc.returncode}）", file=sys.stderr)
+                if not a.keep_on_fail:
+                    return rollback("verify-not-clean", 2)
+                report["kept_on_fail"] = True
+                print("--keep-on-fail 已保留失败副本", file=sys.stderr)
+
         # `.gitignore` 不在 TEMPLATE_FILES（用户所有）：缺本机状态目录时只追加缺失行
         added_ignore, ignore_err = ensure_ignore_lines(ws)
         if added_ignore:
@@ -780,71 +870,22 @@ def _sync(a: argparse.Namespace, ws: Path, boot_path: Path) -> int:
             print(f"警告：.gitignore 未能写入（{ignore_err}）；请手工补 "
                   f"{' / '.join(IGNORE_LINES)}", file=sys.stderr)
 
-        verify = None
-        if a.verify:
-            out_json = ws / ".workspace" / ".verify-tmp.json"
-            try:
-                p = osnorm.run_text([sys.executable, "-B", str(ws / "scripts" / "verify_rules.py"),
-                                     "--workspace", str(ws), "--vs-template", str(wt),
-                                     "--json", str(out_json)],
-                                    cwd=ws, errors="replace")
-            except Exception as exc:  # noqa: BLE001 —— 校验器本身起不来也算同步失败
-                rb = _rollback(ws, backup, preserve_instance_registries=False, output=sys.stderr if a.json else None)
-                report["auto_rollback"] = {"reason": f"verify-exception: {exc}", "rollback_rc": rb}
-                print(f"verify 无法运行：{exc}", file=sys.stderr)
-                if a.json:
-                    osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
-                if rb != 0:
-                    print(f"回滚也失败（rc={rb}）：按 {backup}/MANIFEST.txt 手工恢复", file=sys.stderr)
-                    return 4
-                print(f"已自动回滚（backup={backup}）", file=sys.stderr)
-                return 3
-            try:
-                verify = json.loads(osnorm.read_text(out_json))
-            except Exception:
-                verify = {"raw": (p.stdout or p.stderr)[:400]}
-            finally:
-                out_json.unlink(missing_ok=True)
-            report["verify"] = {"clean": verify.get("clean"), "findings": verify.get("findings", [])[:10]}
-            if not verify.get("clean") and not a.keep_on_fail:
-                # 校验不通过 = 这次同步没有产出可用的工作区：回到同步前，而不是留一套半对的状态
-                rb = _rollback(ws, backup, preserve_instance_registries=False, output=sys.stderr if a.json else None)
-                report["auto_rollback"] = {"reason": "verify-not-clean", "rollback_rc": rb}
-                if rb != 0:
-                    print(f"verify 未通过且回滚失败（rc={rb}）：按 {backup}/MANIFEST.txt 手工恢复",
-                          file=sys.stderr)
-                    if a.json:
-                        osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
-                    return 4
-                print(f"verify 未通过，已自动回滚（backup={backup}）；"
-                      f"要用当前结果请加 --keep-on-fail", file=sys.stderr)
-                if a.json:
-                    osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
-                return 2
-
         # 编码收尾：只报告，不改用户文件（§3.1 机械统一：清理权留给用户一条命令）
         enc = encoding_report(ws)
         if enc is not None:
             report["text_encoding"] = enc
 
-        if a.json:
-            osnorm.emit_stdout(json.dumps(report, ensure_ascii=False) + "\n")
-        else:
+        if not a.json:
             print(f"{ref}({kind})@{commit[:8]}  {before} → {after}；替换 {len(copied)} 个文件")
             print("备份:", backup)
             if report["refreshed"]:
                 print("已刷新:", ", ".join(report["refreshed"]))
             if report["pruned"]:
                 print("已删除上游移除的文件:", ", ".join(report["pruned"]))
-            if report["runtime_migration"]["pending"]:
-                print("运行时迁移待办（status-only，不自动迁移）:",
-                      report["runtime_migration"]["dry_run"])
-            if a.verify:
-                print("verify clean:", (verify or {}).get("clean"))
             if enc and enc["files"]:
                 print(f"文本编码：{enc['files']} 个文件有 BOM/换行问题（未自动改）→ {enc['fix']}")
                 print("  受影响（前 5）：", ", ".join(enc["first"]))
-        return 0 if (not a.verify or (verify or {}).get("clean")) else 2
+        return _finish_sync(report, ws, a.json, 0 if accepted else 2, certify=accepted)
     finally:
         _run(["-C", str(tpl), "worktree", "remove", "--force", str(wt)],
                        capture_output=True)

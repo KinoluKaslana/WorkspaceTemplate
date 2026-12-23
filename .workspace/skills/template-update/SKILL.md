@@ -1,7 +1,7 @@
 ---
 name: template-update
 description: "Use when syncing a workspace's template layer from any template source revision (branch, tag, or commit) — not tied to one branch. 从任意模板来源（分支/标签/提交）更新工作区模板层时使用。"
-version: 3.2.2
+version: 3.2.3
 ---
 
 # Template Update — 工作区模板同步 skill（任意来源 ref）
@@ -145,9 +145,17 @@ python3 "$TEMPLATE_DIR/scripts/template_sync.py" --workspace . --ref "$REF" \
 |---|---|
 | `pending` | 仍有旧共享字段或本机待迁移；`true` 不代表同步失败 |
 | `legacy_bootstrap_python` / `legacy_bootstrap_gate` | `bootstrap.python` / 旧 `gate` 节仍在 |
-| `certification_state` | 目标工作区 `--check-initialized` 的 `state`；旧脚本不可用时为 `unavailable` |
+| `certification_state` | 目标工作区 `--check-initialized --contract=2` 的 `state`；认证不可用或回执矛盾时为 `unavailable` |
+| `missing` / `next_actions` | 有效认证返回的缺项及待办。工具缺失或尚待核实交给 workspace-init，不自动绑定或迁移 |
 | `runtime_migration_pending` | 认证输出里存在 `status_only` 的 `runtime_migration_pending` |
 | `dry_run` / `auto_migrate` | 只给 dry-run 命令；`auto_migrate` 恒为 `false` |
+
+同步失败时，先说明是否已自动回滚、保留了哪些文件以及备份位置。已恢复时按恢复后的状态报告。保留未通过校验的副本或回滚失败时，先核对和恢复可信文件。不得用已撤回版本的认证结果。文本与 JSON 应说明相同的缺项、只读迁移提示或复查方法。
+
+手动 `--rollback` 不直接运行恢复的认证器，即使恢复成功也要核对文件后显式复查。
+若 `certification_state=unavailable`，暂停依赖初始化结论的操作。在目标工作区显式运行
+`python3 scripts/workspace_preflight.py --check-initialized --contract=2 --json`。
+若仍取不到可信结果，报告原因并保留现场。不要重放同步、写入或迁移。
 
 `pending=true` 时：
 
@@ -167,10 +175,11 @@ python3 "$TEMPLATE_DIR/scripts/template_sync.py" --workspace . --ref "$REF" \
 ### 第 6 步：同步后验证（三项全过）
 
 ```bash
-<py> scripts/verify_rules.py --workspace . --vs-template "$TEMPLATE_DIR" --json /tmp/post.json
+<py> scripts/verify_rules.py --workspace . --vs-template "$TEMPLATE_DIR"
 <py> notes/rebuild_index.py
 ```
 
+- 只有本次校验进程退出 0 且本次报告的 `clean` 为布尔真，才可报告通过。报告缺失、解析失败、内容矛盾或进程退出异常都按失败处理。不能沿用旧的校验结果文件。
 - `clean: true` 必须来自 `--vs-template`（字节级比对 + 克隆 git 干净状态为信任锚）。
   克隆脏时 `[trust]` 发现即视为失败——此时改用 `git worktree` 快照目录做 `--vs-template`。
 - README 被保留时报 `[vs-template] REPLACED`，进 `info` 不计 `clean`。

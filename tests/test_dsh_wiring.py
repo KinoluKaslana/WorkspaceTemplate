@@ -32,7 +32,8 @@ class DshGate(unittest.TestCase):
         shutil.copytree(HOOK_DIR, self.ws / ".workspace" / "hooks")
         # R41：hooks 经装载器使用 scripts/osnorm.py —— 实例 fixture 必须带上，否则 fail-closed。
         (self.ws / "scripts").mkdir(parents=True, exist_ok=True)
-        for name in ("osnorm.py", "workspace_preflight.py", "local_state.py",
+        for name in ("osnorm.py", "workspace_preflight.py", "certification_contract.py",
+                     "workspace_runtime.py", "local_state.py",
                      "repo_identity.py", "gate_status.py"):
             shutil.copy2(ROOT / "scripts" / name, self.ws / "scripts" / name)
         shutil.copy2(RULES, self.ws / "AGENT_RULES.md")

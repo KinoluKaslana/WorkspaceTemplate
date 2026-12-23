@@ -7,7 +7,7 @@
 <!-- doc-fact:arch-template-files -->
 <!-- doc-fact:arch-skills -->
 <!-- doc-fact:arch-scripts -->
-> 当前对应：政策 **3.9.2** · 插件 **1.9.0** · `TEMPLATE_FILES` **132** 项 · skills **12** 个 · scripts **34** 个 · 条款 **R1..R136**。
+> 当前对应：政策 **3.9.2** · 插件 **1.9.0** · `TEMPLATE_FILES` **137** 项 · skills **12** 个 · scripts **37** 个 · 条款 **R1..R136**。
 <!-- gen:policy-facts:end -->
 
 ## 1. 四层模型
@@ -82,6 +82,16 @@ Agent 决定写 X
 在 `exec_module` 之后、任何 API 调用之前校验；① 存在但不可用一律拒绝，**不回退 ②**。
 装载不到时写前钩子按 §4 的 fail-closed 输出合法 deny 包络，生命周期钩子只 advisory。
 
+### 初始化认证与接线
+
+`toolchain.py` 负责工具事实，`workspace_preflight.py` 组合工作区状态。
+`certification_contract.py` 检查回执的字段关系，不读取工作区或运行工具。
+同步和四端共用的 Init Coach 按各自的兼容范围消费回执，写入器只复检进程内摘要。
+若无法取得可信结果，工作区显式复查，Coach 不投递冲突待办。文件是否已写入与认证是否通过分开报告。
+
+客户端适配层负责识别事件来源、解包和投递。初始化认证不会替代接线核验、读证据或操作授权。
+详见[待办契约](next-actions.md)和[工具说明](tools.md)。
+
 ## 5. 跨设备模型
 
 工作区在多台机器各自克隆，**三样东西必须分开**：
@@ -136,6 +146,5 @@ Dev 工作区保存 `WORKLIST.json`。SEQUENCE.md、CHANGELOG_DEV.md 和 iterati
 ## 工具链认证与宿主执行器
 
 `workspace_preflight.py` 汇总工作区状态、Git、README 与工具链证据，并按 v1 或 v2
-合同报告。`toolchain.py` 负责验证模板种子与工作区选择、解析提供者优先级，并返回能力、
-警告与失败分类。Python 绑定仍由 `local_state.py` 验证；工作区工具链可以缺少 Python，
+合同报告。`toolchain.py` 统一生成工具明细、缺项、未知项、警告与总判定。工作流直接按 ID 取结果。新版共享需求与本机定位分开保存，每次检查只在本次调用内复用定位结果。Python 绑定仍由 `local_state.py` 验证；工作区工具链可以缺少 Python，
 认证脚本由独立的宿主 Python 执行。gate 证据通过当前 harness 独立核验。

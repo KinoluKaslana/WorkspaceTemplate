@@ -1,7 +1,7 @@
 # Workspace 环境与工具登记表
 
 > 本文件只维护实测环境事实和 `AGENT_RULES.md` 明确引用的执行配置。通用政策、授权和完成标准只由 `AGENT_RULES.md` 决定。
-> 环境尚未完成首次初始化；第一个 Agent 必须先按 `.workspace/bootstrap.json` 与 `AGENT_RULES.md` §0 询问用户选择本地 venv 或 MCP Python，再填写本文件的实际值。
+> 环境尚未完成首次初始化；初始化入口见 `AGENT_RULES.md` §0。新版工作区 Python 可选，旧路径的运行时按用户选择登记。
 
 ---
 
@@ -63,6 +63,14 @@ CC 的 Bash 归因走**转录回放**（`cc_transcript.py`）：只读 platform 
 信任步骤：Codex 首次需 `/hooks` 逐条信任（当前 8 个 definition），definition 变更即需重审；Claude Code `-p` 免信任但仓库自带 hook 会被执行，交互式需 workspace trust；hook 超时/加载失败为客户端 fail-open。
 
 核验日期 2026-10-22。实测仅覆盖 Codex 0.163.0 / Claude Code 2.1.87-dev，Windows 原生未验证。
+
+### 工具链检查与绑定
+
+模板随附的 `scripts/toolchain.py --check --json` 检查当前设备的工具需求。
+`scripts/toolchain_write.py` 提供首次启用、激活和绑定的预览及受控写入。
+两者随模板分发，版本与校验指纹随模板清单核对，使用宿主 Python 和标准库。
+新版检查不执行被查工具，不发送业务数据。写入前的用户确认、操作范围和复检见
+[初始化指引](.workspace/skills/workspace-init/SKILL.md)。本机路径、服务连接配置和凭据不写入共享声明。
 
 ## 2. Python 运行时
 

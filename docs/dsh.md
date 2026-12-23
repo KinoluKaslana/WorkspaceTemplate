@@ -47,7 +47,7 @@ dsh --profile web --patch .dsh/workspace-gate/cordis.yml
 ### 2.1 初始化 coach（feature flag 默认关）
 
 `WORKSPACE_INIT_COACH=1` 时，插件在 `tools/post-execute` 末尾调用 `hook.py init_coach`：
-hook 侧跑 `workspace_preflight.py --check-initialized --json`，把 `state/missing/errors`
+hook 侧跑 `workspace_preflight.py --check-initialized --contract=2 --json`，把 `state/missing/errors`
 拼成 `[workspace-init] ...` 文本，插件再以 `PostToolDecision.accept.additionalContexts`
 （一条 `UserMessage`）追加到工具结果之后。
 
@@ -55,10 +55,10 @@ hook 侧跑 `workspace_preflight.py --check-initialized --json`，把 `state/mis
   `SessionStart`/`UserPromptSubmit` 之前注入；
 - 默认 no-op（不 spawn、不读认证器）；**只投 `uninitialized` / `error`**，
   `initialized` 零注入（§15 仍由 Agent 独立核验）；
-- 每会话按 state 集合去重（`uninitialized → error → uninitialized` 往返不重投）；
+- 每会话按状态去重。`uninitialized` 时，缺项或待办的 `(id, for)` 组合变化也会重投。
   状态落 `.workspace/.hook-state/<scope>/init-coach.json`（本机分片 + 同源文件锁）；
 - 仅在下游 `accept` / `allow` 决策追加；`deny`/`block` 不注入，不替换工具 `content`；
-  hook 超时/失败只记 `coach-error` 日志并返回下游决策，Agent 回退手动 `--check-initialized`；
+  hook 超时/失败只记 `coach-error` 日志并返回下游决策，Agent 回退手动 `--check-initialized --contract=2 --json`。
 - 文案固定含 `state=`、`missing=`、`do not re-ask satisfied`；普通缺项提示
   `workspace-init`，S8 的 `runtime_migration_pending` 单独标 `status_only`（R2 识别，
   R4 引擎 + R5 升级入口仍不自动执行、无 `next_actions` 命令），不提示补齐/自动绑定；

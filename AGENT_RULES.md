@@ -8,9 +8,11 @@
 
 ## 0. 工作区初始化与机械认证 <!-- id:R2 -->
 
-启动后主 Agent 必须运行只读认证 `python3 scripts/workspace_preflight.py --check-initialized --json`，并以 JSON `state` 唯一路由（`0`=已初始化、`3`=未初始化、`1`=失败）。v1 默认保留原认证判据；显式 `--contract=2` 使用 `checks.toolchain` 与 `capabilities`。v1 无法表达新语义时机械返回 `E_CONTRACT_UPGRADE_REQUIRED`。`initialized` 不得重复本节/§16 或重复提问；认证只免除重复初始化，不免除 §2、§15、§11 等常态义务。非 JSON、`error` 或 `errors` 非空必须立即停止初始化写入并原样报告。不得把损坏/矛盾状态当未初始化覆盖。`uninitialized` 只按 `next_actions` 补缺（`ask_user=false` 不重问）；沿用旧 Python 初始化路径且本机 `runtime.json.mode` 未配置且无旧 `bootstrap.python` 回退时，必须先问三选一（uv 默认/手动/MCP，见 `workspace-init`）。不得静默代选或并行初始化。未表态按 uv；uv 不可用且用户不安装必须交回重选。不得静默降级。`mode` 配置后升级/迁移/同步不得改写。切换必须用户明确要求；子 Agent 无用户通道不得追问，父未配置报告阻塞。hook/coach 只提示：仅投递 `uninitialized`/`error`，`initialized` 零注入；注入失败/超时/非 JSON 必须手动认证；coach 不得代替 §15 gate，`initialized` 不短路 §15。
+启动后主 Agent 必须运行只读认证 `python3 scripts/workspace_preflight.py --check-initialized --contract=2 --json`，并以 JSON `state` 唯一路由（`0`=已初始化、`3`=未初始化、`1`=失败）。v1 默认保留原认证判据；显式 `--contract=2` 使用 `checks.toolchain` 与 `capabilities`。v1 无法表达新语义时机械返回 `E_CONTRACT_UPGRADE_REQUIRED`。`initialized` 不得重复本节/§16 或重复提问；认证只免除重复初始化，不免除 §2、§15、§11 等常态义务。非 JSON、`error` 或 `errors` 非空必须立即停止初始化写入并原样报告。不得把损坏/矛盾状态当未初始化覆盖。`uninitialized` 时，全新派生副本完成仓库身份核验和 Git 决策后，若用户选择首次启用新版工具链，可独立预览 `enable`，不等待 `next_actions`，不得先执行旧 Python 配置或激活。启用后必须重新认证。其余补缺只按当前 `next_actions` 处理（`ask_user=false` 不重问）。沿用旧 Python 初始化路径且本机 `runtime.json.mode` 未配置且无旧 `bootstrap.python` 回退时，必须先问三选一（uv 默认/手动/MCP，见 `workspace-init`）。不得静默代选或并行初始化。未表态按 uv；uv 不可用且用户不安装必须交回重选。不得静默降级。`mode` 配置后升级/迁移/同步不得改写。切换必须用户明确要求；子 Agent 无用户通道不得追问，父未配置报告阻塞。hook/coach 只提示：仅投递 `uninitialized`/`error`，`initialized` 零注入；注入失败/超时/非 JSON 必须手动认证；coach 不得代替 §15 gate，`initialized` 不短路 §15。
 
-工具链分模板级与工作区（用户）级。模板级工具全部可选，目前只有 Python。模板级 Python 缺安装、绑定或有效探针时，必须报告警告与不可用能力，可继续其他可用工作。工作区级同名或同功能工具优先，必须维持模板的受信 Adapter、探针、版本、范围与授权约束。工作区级 required 缺安装或绑定时必须报告待办，探针失败或不满足版本时必须报告错误；optional 失效时必须报告警告及声明的备用说明，Agent 应当遵循该说明。P1 只读核验声明，旧 Python 初始化写入路径继续适用；迁移必须由用户确认后显式执行。
+工具链分模板级与工作区级。模板级工具全部可选，目前只有 Python。声明版本 2 按 ID 识别，工作区同 ID 项优先。工具检查必须统一使用 `toolchain.py` 的结论。新版检查本机定位、存在和读取条件，MCP 以已确认的本机绑定为准。工具是否适合业务由用户和 Agent 判断。旧 P1 声明必须维持既有覆盖、受信 Adapter、探针、版本与授权约束。不得自动迁移。
+
+必需项缺少工具或绑定时，Agent 必须询问用户并协助补齐。必需项未知时必须先核实，仍未知时暂停初始化并请用户协助。启用共享清单、保存或替换本机绑定、激活工作区必须分别取得用户确认，写后必须复检。可选项失效时报告警告及备用说明。调用失败时应当先排查原因，不得静默改绑。操作入口见 `workspace-init`。
 
 宿主治理执行器与工作区 Python 独立。可信调用层确认宿主治理执行器无法启动时，Agent 必须按 `uncontrolled` 报告未初始化、核验范围 `none`、工具链 `not_checked`、治理能力不可用或未知，以及空待办。不得伪造 CLI JSON、成功退出码、机械认证或 gate 记录。§15 的 gate 接线核验独立执行。
 
@@ -31,7 +33,7 @@
 3. 模式经 `python3 scripts/pyenv_init.py --mode mcp --mcp-server <s> --mcp-tool <t> --apply` 写入本机 `runtime.json` 与 `TOOLS.md`。 <!-- id:R12 -->
 4. 会话无可用 MCP Python 时应当如实报告并请用户接入或改选本地 venv，不伪装已配置。 <!-- id:R13 -->
 
-脱离模板正主并完成运行时绑定后，`workspace_status` 必须为 `active`；切换模式必须由用户明确要求并同步状态文件。
+旧 Python 路径脱离模板正主并完成运行时绑定后，`workspace_status` 必须为 `active`；切换模式必须由用户明确要求并同步状态文件。
 
 ### 0.3 git 仓库决策（可选初始化项） <!-- id:R14 -->
 
@@ -90,7 +92,7 @@ git 是可选项。模板级 Python 的可选性按 §0 处理，旧 Python 初�
 
 ## 5. 工具链、Python 与 MCP <!-- id:R45 -->
 
-- Python 运行时以**本机状态** `.workspace/.local/v1/<context_id>/runtime.json` 的 `mode` 和 `TOOLS.md` 的实测记录为准（旧工作区回退 `.workspace/bootstrap.json` 的 `python.mode`）。本地模式只用登记 venv；MCP 模式只使用已登记的 MCP Python 工具做计算。 共享声明记录选择，能力以本机探针或会话事实为准。 <!-- id:R46 -->
+- 旧 Python 专用运行时以**本机状态** `.workspace/.local/v1/<context_id>/runtime.json` 的 `mode` 和 `TOOLS.md` 的实测记录为准（旧工作区回退 `.workspace/bootstrap.json` 的 `python.mode`）。本地模式只用登记 venv；MCP 模式只使用已登记的 MCP Python 工具做计算。 新版工具链的本机绑定按工作区、设备与用户隔离，持久化记录只说明定位信息，执行授权和业务效果分别核实。 <!-- id:R46 -->
 - 安装新依赖前先检查现有能力，评估版本兼容、来源、许可、网络和供应链风险。共享 venv 不为单个任务卸载/降级既有包；冲突使用任务专用版本化 venv。 声明中的安装与配置说明只作指引。 <!-- id:R47 -->
 - 新安装包、CLI、下载二进制、MCP 服务和可复用脚本必须在 `TOOLS.md` 登记位置、版本/哈希、来源、信任边界、副作用/数据外发、用法和核验日期。 共享声明不得写入本机绑定、探针实测结果或明文秘密。 <!-- id:R48 -->
 - 工具已登记不等于自动授权。写外部系统、发消息、发布、上传数据、安装系统包和破坏性动作仍需满足用户范围与平台审批。 <!-- id:R49 -->

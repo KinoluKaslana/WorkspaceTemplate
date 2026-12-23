@@ -44,6 +44,8 @@ def mkws(tmp: Path, name: str = "ws") -> Path:
     shutil.copyfile(SRC / "scripts" / "osnorm.py", ws / "scripts" / "osnorm.py")
     # 布局口径在 workspace_preflight.py 里，两脚本必须一起分发（真实工作区里都是 TEMPLATE_FILES）
     shutil.copyfile(SRC / "scripts" / "workspace_preflight.py", ws / "scripts" / "workspace_preflight.py")
+    shutil.copyfile(SRC / "scripts" / "certification_contract.py", ws / "scripts" / "certification_contract.py")
+    shutil.copyfile(SRC / "scripts" / "workspace_runtime.py", ws / "scripts" / "workspace_runtime.py")
     # 运行时模式写本机状态：local_state.py 必须一起分发
     shutil.copyfile(SRC / "scripts" / "local_state.py", ws / "scripts" / "local_state.py")
     osnorm.write_text(ws / ".workspace" / "bootstrap.json", json.dumps({"schema_version": 1, "workspace_status": "template",

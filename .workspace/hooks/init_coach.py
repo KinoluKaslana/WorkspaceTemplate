@@ -9,7 +9,7 @@
 - advisory：**不 deny**、不自动执行 skill、不代替用户授权；
 - **只投 `uninitialized` / `error`**：`initialized` 零注入（用户裁决 B；§15 仍由 Agent
   按 R114 独立核验，绝不短路）；
-- 每会话按 state 集合去重：`uninitialized → error → uninitialized` 往返不重投；
+- 每会话按 state 和当前待办去重：`uninitialized → error → uninitialized` 往返不重投；
 - 状态落本机分片 `.workspace/.hook-state/<scope>/init-coach.json`，复用
   `gate_core.machine_scope()` 与同源文件锁（R114）；
 - 认证器超时/失败/JSON 不可解析 → 返回 None（不阻断，Agent 回退手动命令）；
@@ -17,9 +17,10 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
-import subprocess
+import runpy
 import sys
 import time
 from pathlib import Path
@@ -114,13 +115,6 @@ def _normalize(raw: object) -> tuple[dict[str, list[str]], dict[str, int], int]:
     return states, seq, counter
 
 
-def _load_states(osn, path: Path) -> tuple[dict[str, list[str]], dict[str, int], int]:
-    try:
-        return _normalize(json.loads(osn.read_text(path)))
-    except (OSError, ValueError, UnicodeError):
-        return {}, {}, 0
-
-
 def _load_legacy(osn, ws: Path) -> dict[str, list[str]]:
     """旧布局根 `.hook-state/init-coach.json`：只读兼容并迁入 `<scope>/`。"""
     path = Path(ws) / LEGACY_STATE_REL
@@ -133,11 +127,12 @@ def _load_legacy(osn, ws: Path) -> dict[str, list[str]]:
 
 
 def _save_states(osn, path: Path, data: dict[str, list[str]],
-                 seq: dict[str, int], counter: int) -> None:
+                 seq: dict[str, int], counter: int, signatures: dict) -> None:
     """原子写；失败只放弃本次去重记录，不影响注入（advisory）。"""
     payload = dict(data)
     payload["_seq"] = {sid: seq.get(sid, 0) for sid in data}
     payload["_counter"] = counter
+    payload["_actions"] = {sid: signatures[sid] for sid in data if sid in signatures}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         osn.write_text(path, json.dumps(payload, ensure_ascii=False, sort_keys=True),
@@ -153,30 +148,52 @@ def certification(osn, ws: Path) -> dict | None:
     if not script.is_file():
         return None
     try:
+        # Use only the hook distribution. Never resolve a module by name from
+        # the request cwd, PYTHONPATH or a previous workspace's sys.modules.
+        path = Path(_HOOK_DIR).parents[1] / "scripts" / "certification_contract.py"
+        if path.is_symlink() or not path.is_file() or path.resolve() != path:
+            return None
+        contract = runpy.run_path(str(path))
+        if contract.get("CONTRACT_API") != "certification/1":
+            return None
+        validate = contract["valid_check"]
+        decode = osn.strict_json_loads
+        if not callable(decode) or not callable(validate):
+            return None
         proc = osn.run_text(
             [sys.executable, "-B", str(script), "--workspace", str(ws),
-             "--check-initialized", "--json"],
-            cwd=str(ws), timeout=TIMEOUT_SECONDS,
+             "--check-initialized", "--contract=2", "--json"],
+            cwd=str(ws), timeout=TIMEOUT_SECONDS, errors="strict",
         )
-    except (OSError, ValueError, subprocess.SubprocessError):
+        data = decode(proc.stdout)
+        if validate(data, proc.returncode) is True and data["state"] in DELIVERED_STATES:
+            return data
+    except (Exception, SystemExit):  # broken/mixed distribution or unusable receipt
         return None
-    out = (proc.stdout or "").strip().splitlines()
-    if not out:
-        return None
-    try:
-        data = json.loads(out[-1])
-    except ValueError:
-        return None
-    if not isinstance(data, dict) or data.get("state") not in DELIVERED_STATES:
-        return None
-    return data
+    return None
 
 
 def text_for(result: dict) -> str:
     state = result.get("state")
     actions = [a for a in (result.get("next_actions") or []) if isinstance(a, dict)]
-    status_only = [a for a in actions if a.get("status_only")]
     normal = [a for a in actions if not a.get("status_only")]
+    readonly = [a for a in actions if a.get("status_only")]
+    migration = any(a["id"] == "runtime_migration_pending" for a in readonly)
+    diagnostics = [a for a in readonly if a["id"] == "resolve_required_tool"]
+    if state == "uninitialized" and (normal or diagnostics):
+        parts = ["[workspace-init] state=uninitialized"]
+        if normal:
+            todo = ", ".join(f"{a['id']}({a['for']})" for a in normal)
+            hints = " ".join(dict.fromkeys(a.get("reason", "") for a in normal))
+            parts.append(f"next_actions={todo}; use workspace-init skill for normal missing items; {hints}")
+        if diagnostics:
+            tools = ", ".join(f"{a['id']}({a['for']})" for a in diagnostics)
+            parts.append(f"status_only={tools}; P1 read-only diagnostic; confirm with the user "
+                         "how to install or bind the missing tools; no executable command")
+        if migration:
+            parts.append("status_only=python_runtime.local_binding (toolchain.local_binding); "
+                         "R4 migration pending; no executable command")
+        return "; ".join(parts) + "; do not re-ask satisfied; error => stop."
     missing = ",".join(str(x) for x in (result.get("missing") or [])) or "-"
     if state == "error":
         codes = ",".join(str(item.get("code"))
@@ -184,21 +201,13 @@ def text_for(result: dict) -> str:
         return (f"[workspace-init] state=error; errors={codes}; missing={missing}; "
                 "next: use workspace-init skill; do not re-ask satisfied; "
                 "error => stop. 停止初始化写入，原样报告 errors[]，不得跑 workspace-init 覆盖现场。")
-    if status_only and not normal:
-        so = ",".join(str(a.get("for") or a.get("id")) for a in status_only)
+    if migration:
+        so = "python_runtime.local_binding (toolchain.local_binding)"
         return (f"[workspace-init] state=uninitialized; missing={missing}; "
                 f"status_only={so}; next: R4 migration pending; no executable command "
                 "(command empty); do not run workspace-init or bind automatically for "
                 "status-only items; do not re-ask satisfied; error => stop. "
                 "R2 只诊断该状态，迁移由 R4 提供。")
-    if status_only:
-        so = ",".join(str(a.get("for") or a.get("id")) for a in status_only)
-        normal_missing = ",".join(str(a.get("for")) for a in normal
-                                 if a.get("for")) or "-"
-        return (f"[workspace-init] state=uninitialized; missing={normal_missing}; "
-                f"status_only={so}; next: use workspace-init skill for normal missing items; "
-                "status-only items are R4 migration pending with no executable command; "
-                "do not re-ask satisfied; error => stop.")
     return (f"[workspace-init] state=uninitialized; missing={missing}; "
             "next: use workspace-init skill; do not re-ask satisfied; error => stop. "
             "只按 next_actions 补齐缺失项；ask_user=false 的项不要重问用户。")
@@ -235,7 +244,14 @@ def context_for(ws: Path, session_id: str = "") -> str | None:
 
 def _deliver_once(osn, ws: Path, path: Path, session_id: str, state: str,
                   result: dict) -> str | None:
-    states, seq, counter = _load_states(osn, path)
+    try:
+        raw = json.loads(osn.read_text(path))
+    except (OSError, ValueError):
+        raw = {}
+    states, seq, counter = _normalize(raw)
+    signatures = raw.get("_actions") if isinstance(raw, dict) else None
+    if not isinstance(signatures, dict):
+        signatures = {}
     legacy = _load_legacy(osn, ws)
     for sid, values in legacy.items():
         merged = set(states.get(sid) or []) | set(values)
@@ -243,6 +259,11 @@ def _deliver_once(osn, ws: Path, path: Path, session_id: str, state: str,
         seq.setdefault(sid, 0)
     delivered = set(states.get(session_id) or [])
     fresh = state not in delivered
+    if state == "uninitialized":
+        keys = sorted((a["id"], a["for"]) for a in result["next_actions"])
+        signature = hashlib.sha256(json.dumps([sorted(result["missing"]), keys]).encode()).hexdigest()
+        fresh |= signatures.get(session_id, signature) != signature
+        signatures[session_id] = signature
     delivered.add(state)
     states[session_id] = sorted(delivered)
     # 持久化单调活动序号：不依赖 wall clock；当前会话本次一定是最大序号。
@@ -255,7 +276,7 @@ def _deliver_once(osn, ws: Path, path: Path, session_id: str, state: str,
         for sid in others[:len(states) - 200]:
             states.pop(sid, None)
             seq.pop(sid, None)
-    _save_states(osn, path, states, seq, counter)
+    _save_states(osn, path, states, seq, counter, signatures)
     legacy_path = Path(ws) / LEGACY_STATE_REL
     if legacy_path.is_file():
         try:

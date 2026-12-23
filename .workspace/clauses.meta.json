@@ -14,7 +14,7 @@
  "R3": {
   "severity": "MUST",
   "trigger": "python-runtime",
-  "check": "manual:首次启动必须向用户询问运行时，属交互义务",
+  "check": "manual:旧 Python 初始化路径首次选模式时询问用户，属交互义务",
   "reviewed": true,
   "certified_by": "python_runtime",
   "certified_by_v2": "toolchain",
@@ -312,7 +312,7 @@
  },
  "R45": {
   "severity": "MAY",
-  "trigger": "tools-registry",
+  "trigger": "tools-registry-and-local-bindings",
   "check": "",
   "reviewed": false
  },

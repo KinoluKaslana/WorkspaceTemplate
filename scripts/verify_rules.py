@@ -78,6 +78,11 @@ TEMPLATE_FILES = [
     "scripts/docs_index.py",
     "scripts/docs_hit_report.py",
     "scripts/docs_alias_audit.py",
+    # R41：osnorm 必须排在所有 hooks **之前**下发。同步是逐文件 copy2，先落 hooks
+    # 会造成「新 hooks + 旧/无 osnorm」的可见窗口（装载器会 fail-closed，但窗口不该存在）。
+    "scripts/osnorm.py",
+    "scripts/certification_contract.py",
+    "tests/test_certification_contract.py",
     "scripts/template_sync.py",
     "scripts/skill_audit.py",
     ".workspace/skills/REGISTRY.md",
@@ -86,6 +91,8 @@ TEMPLATE_FILES = [
     "tests/test_skill_registry.py",
     "scripts/workspace_preflight.py",
     "scripts/toolchain.py",
+    "scripts/toolchain_write.py",
+    "scripts/workspace_runtime.py",
     ".workspace/toolchains.defaults.json",
     "scripts/pyenv_init.py",
     "scripts/repo_identity.py",
@@ -95,6 +102,7 @@ TEMPLATE_FILES = [
     "tests/test_workspace_preflight.py",
     "tests/test_init_certification.py",
     "tests/test_toolchain.py",
+    "tests/test_toolchain_v2.py",
     "tests/test_migration_r4.py",
     "tests/test_migration_r5.py",
     "tests/test_skill_audit.py",
@@ -140,9 +148,6 @@ TEMPLATE_FILES = [
     ".hermes/plugins/workspace-gate/plugin.yaml",
     ".hermes/plugins/workspace-gate/__init__.py",
     ".hermes/plugins/workspace-gate/selfcheck.py",
-    # R41：osnorm 必须排在所有 hooks **之前**下发。同步是逐文件 copy2，先落 hooks
-    # 会造成「新 hooks + 旧/无 osnorm」的可见窗口（装载器会 fail-closed，但窗口不该存在）。
-    "scripts/osnorm.py",
     ".workspace/hooks/osnorm_loader.py",
     ".workspace/hooks/hook.py",
     ".workspace/hooks/init_coach.py",

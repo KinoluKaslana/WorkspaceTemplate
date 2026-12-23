@@ -1,7 +1,7 @@
 ---
 name: legacy-workspace-upgrade
 description: "Use when a workspace was created from an OLD template version and lacks the current skills (no template-update 3.x / workspace-repo-sync / docs-retrieval-maintenance). 老版本模板工作区缺少现行 skill 时用它自举升级（只依赖 Python，其余取自模板快照）。"
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Legacy Workspace Upgrade — 旧版本工作区自举
@@ -69,12 +69,12 @@ python3 scripts/skill_audit.py --tools-snippet    # 按完整输出补 TOOLS.md�
 
 1. **先认证，不改盘**：
    ```bash
-   python3 scripts/workspace_preflight.py --check-initialized --json
+   python3 scripts/workspace_preflight.py --check-initialized --contract=2 --json
    ```
    `grandfathered=["python:bootstrap-legacy"]`、`next_actions` 里的
    `runtime_migration_pending`（`status_only=true`）都说明旧共享字段仍在。
-   认证若返回 `python_runtime.venv`，先按 §0.1 用**原模式**重建 venv；只有返回
-   `python_runtime`（未配置）时才走 `pyenv_init.py`，不借旧 `bootstrap.python` 猜模式。
+   声明版本 2 的待办交给 workspace-init。在旧路径中，认证若返回 `rebuild_venv`，先按 §0.1 用**原模式**重建 venv；只有返回
+   `configure_python`（未配置）时才走 `pyenv_init.py`，不借旧 `bootstrap.python` 猜模式。
 2. **dry-run 看 pending**：
    ```bash
    python3 scripts/workspace_preflight.py --migrate-init --json
@@ -90,7 +90,7 @@ python3 scripts/skill_audit.py --tools-snippet    # 按完整输出补 TOOLS.md�
    只说明同步没改共享 `bootstrap.python`，**不是**迁移完成。回滚材料在
    `.workspace/.local/migrations/<UTC>/`（`bootstrap.json.pre`、`recovery.json`、
    `runtime.json.pre`、`gate-pre/`、`manifest.json`）。
-4. **迁移后验收**：`--check-initialized --json` 为 `initialized=true` 且
+4. **迁移后验收**：`--check-initialized --contract=2 --json` 为 `initialized=true` 且
    `grandfathered=[]`；本机 `.local` 为 `BOUND`；模式保持（`kept_existing_local_runtime`
    时更不得重绑）；`bootstrap.python` 不存在；§15 的 gate 结论仍独立。
 5. **回滚**：
@@ -134,7 +134,7 @@ python3 scripts/verify_rules.py --workspace . --vs-template "$TPL"   # 期望 cl
 python3 scripts/skill_audit.py --strict                              # 期望 exit 0，0 findings
 python3 scripts/mark_rules.py check AGENT_RULES.md                   # 期望 all clauses marked
 python3 scripts/workspace_preflight.py                               # 期望 mismatch=0（warn 逐条解释）
-python3 scripts/workspace_preflight.py --check-initialized --json    # 期望 initialized=true、grandfathered=[]
+python3 scripts/workspace_preflight.py --check-initialized --contract=2 --json    # 期望 initialized=true、grandfathered=[]
 python3 "$TPL/scripts/template_sync.py" --workspace . --template "$TPL" --ref main   # 幂等：应 0 个文件
 ```
 

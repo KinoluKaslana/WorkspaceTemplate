@@ -81,6 +81,20 @@ class ToolchainCertificationTests(unittest.TestCase):
                             self.assertEqual(report["checks"]["toolchain"]["status"], "error")
                             self.assert_early_error_capabilities(report)
 
+    def test_p1_standalone_still_probes_without_certifier(self):
+        bind_runtime(self.ws, default_boot(workspace_id=self.wid, toolchain_contract=1))
+        (self.ws / "scripts/workspace_preflight.py").unlink()
+        for constraint, rc in ((">=3.10", 0), (">=99.0", 1)):
+            self.declare([python_tool(version_constraint=constraint)], profile="default")
+            proc = osnorm.run_text([sys.executable, "-B", "scripts/toolchain.py", "--check", "--json"],
+                                   cwd=self.ws, env=env_with_seed())
+            self.assertEqual(proc.returncode, rc, proc.stderr)
+            report = json.loads(proc.stdout)
+            self.assertEqual(report["errors"], ["E_TOOLCHAIN_PROBE_FAILED"] if rc else [])
+            self.assertTrue(report["tools"][0]["version"])
+            self.assertEqual(report["tools"][0]["kind"], "local")
+            self.assertEqual(report["tools"][0]["status"], "error" if rc else "available")
+
     def test_bootstrap_errors_keep_v2_capability_catalog(self):
         path = self.ws / ".workspace/bootstrap.json"
         osnorm.write_text(path, "{", newline="lf")
