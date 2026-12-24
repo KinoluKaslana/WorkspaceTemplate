@@ -25,7 +25,7 @@ epochs: 6
 
 ## 1. 已落地（landed）
 
-rounds: 26
+rounds: 27
 
 | epoch | round | status | version | dev_seq | policy_version | scope | worklist_refs | depends_on | criteria | risk | commit | review | note |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -53,46 +53,9 @@ rounds: 26
 | 3.8.7 | 5 | landed | 5.3.8.7 | 5 | 3.8.7 | D7.3b 统一 Python 记录·实迁与收尾：对授权样本和主工作区执行 `--migrate-init --apply`，`.local/runtime.json` 为唯一机器事实源，删 `bootstrap.python`；manifest/sha256/rollback 与迁移后认证；`template-update`/`legacy-workspace-upgrade`/`workspace-init` 迁移入口；`TOOLS.md`、CHANGELOG/UPGRADE。R4 已签引擎不重写；R5 只做实迁、入口和登记。 | ["D7"] | [4] | R5a：授权样本 dry-run → apply → 认证 → rollback → 原态校验/重试；样本通过后用户单独放行主工作区 apply；主工作区迁移后 `initialized=true`、`grandfathered=[]`、`.local` BOUND、模式保持、`bootstrap.python` 不存在，manifest/前像/回滚材料与 gate 独立检查齐全；R5b：`template-update`/`legacy-workspace-upgrade`/`workspace-init` legacy 识别与显式 apply/rollback 入口，`template_sync` 不自动迁移；`TOOLS.md`/CHANGELOG/UPGRADE；R4 引擎指纹绑定；`check_all --full`、tests、`sequence_check`；三席 R5a 实迁核证 + R5b 最终候选报告；用户放行 3.9.0。 | 迁移写盘/数据丢失；样本必须先于主工作区；R5b 若改变执行链/参数/目标/权限/rollback 指引，须新候选三席重签并补跑样本，必要时重做实迁核证；引擎变化使 R4 证据失效；跨机 `.local` 不共享；`template_sync` 严禁自动迁移。 | a940099968d63a5686925e08bb2cc06a4c426428 | {"kind": "seats", "notes": "reviewer-1 pass/0（临时 Claude Opus 5.5，thinking=medium；固定 gpt 因 Codex read_file 未用）；reviewer-2 pass/0（临时 DeepSeek-V4-Pro，thinking=high；固定 agy credits 不足）；reviewer-3 pass-with-notes/0（flash max）；用户明确不重跑，接受当前 thinking；R5b product a940099；R5a samples 4/4 + main apply 20261212T171619Z；AGGREGATION-R5 pass/HOLD 后用户指令 commit。", "verdict": "pass-with-notes", "verified_at": "2026-12-12", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | D7.3b：2026-12-12 用户裁决 B-OPS-GATE；R5a/R5b 为同一 R5 内部验收门，不新增 R6。R5 使用 R4 已签引擎；实迁前用户分别放行样本/主工作区；失败按 manifest 回退，补偿失败保留材料。 |
 | 3.8.7 | 6 | landed | 6.3.8.7 | 6 | 3.8.7 | R6a 客户端守门通用适配：标准 hook 事件 + 声明式 client profile + 通用解包器（shell_wrap/content_blocks/json_text/codex_exec）；内置 cc/codex/dsh/hermes；第三方 profile 走 .workspace/gate.clients/（不进 TEMPLATE_FILES）；Codex 0.177 exec/exec_command 的输入与响应包络归一化；保留内容锚定与 fail-closed。R6b profile 自更新 skill：模板层 gate-profile，诊断/写 workspace profile/跑夹具，禁止改 Template 核心代码；越界时出任务包。不改 3.9.0 政策范围。 R6c Skills 登记权威拆分：三层 REGISTER（user-facing / 模板内部 / 工作区辅助）+ 每目录 REGISTRY.lock.json + 模板层 skill-registry gate（register/get/validate）+ 一次性 override；grill-me 迁到 skills/grill-me/；40 个外部 skill 建 lock。 | ["D10", "D11"] | [5] | R6a：`hook.py` 核心只处理标准 hook 事件；新增 `clients/*.json` 声明式 profile（cc/codex/dsh/hermes 内置，随 TEMPLATE_FILES 哈希锁定）；Codex 0.177 `exec`/`exec_command` 的 tool_input（`cmd`/`workdir`/嵌套 `tools.exec_command`）与 tool_response（content blocks + JSON `output`/`exit_code`）可被归一化；读证据仍绑当前修订与 1..total 覆盖，截断/空正文/指纹不符照旧拒绝；拒绝文案按 profile 给出客户端可用的读取命令。R6b：新增模板层 skill `.workspace/skills/gate-profile/`（8 维契约、APPROVAL、REGISTRY/TOOLS/bootstrap 登记），可在 `gate_status` 失败/写被拦但已读/响应形态未识别时诊断并生成/修改 `.workspace/gate.clients/<id>.json`，跑离线夹具与 gate_status；不得改 Template 核心代码，需要新解包器时停止并产出任务包。验收：native Codex 0.177 + Paseo Codex + cc + dsh 全矩阵；Paseo 只作 Codex 传输层，不单列 profile；R2/R3/R4/R5 零回退；`check_all --full`、tests、sequence_check、TEMPLATE_FILES/docs/rule-clauses 一致；三席复核 + 汇总席；用户放行 3.9.0。 R6c：三份 REGISTER/LOCK 与磁盘一致；未登记嵌套 SKILL.md 红；根 REGISTRY 只含 user-facing；grill-me 迁到 user-facing 根；lock 缺失/越层/manifest 漂移/TOOLS 对账全查；用户 override 单次有效；R6c-1..4 分段验收；skill_audit --strict / check_all --full 全绿；三席 + 汇总。 | profile 机制过度抽象；payload 脱敏不彻底；自更新 skill 越权改核心；Paseo 传输差异被误写成 Template 代码；R6 拖住 3.9.0；TEMPLATE_FILES/哈希/登记三处漂移。 登记重构影响所有 skill 的发现/路由；迁移期锁缺失可能使大量 skill invalid；override 令牌滥用；grill-me 子模块迁移破坏路径。 | 43fcf1f0919e921b8114b94535b7c622647a0dbe | {"kind": "seats", "notes": "R6a/R6b 三席通过；R6c 按用户席位调整取消 reviewer-2(PRO)，由 reviewer-1(SOL)+reviewer-3(flash) 两席 repair6 pass-with-notes/0（MUST_FIX=0）；用户 2026-12-16 放行 R6。", "verdict": "pass-with-notes", "verified_at": "2026-12-16", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 2026-12-12 用户裁决：R6 插在 R5 之后（3.8.x 终结前最后一轮）；R6a/R6b 为同一 R6 内部验收门，不新增版本号；SEQUENCE 由产品仓应用后跑 sequence_check。WORKLIST D10。 2026-12-13 用户追加 R6c（D11）：REGISTER+LOCK+skill-registry gate；四段 R6c-1..4；grill-me 归 user-facing。 |
 | 3.9.2 | 1 | landed | 1.3.9.2 | 1 | 3.9.2 | D9 P1（R1@3.9.2）只读工具链契约与认证：两级工具链模型（模板级全部可选；工作区 required/optional+fallback；受信 Adapter/probe/能力绑定；覆盖不得放宽模板约束；保留标识拒绝）；vendor v1/v2 合同（v2 checks.toolchain/capabilities/无协议 python_runtime；v1 无损投影与 E_CONTRACT_UPGRADE_REQUIRED）；共享只读激活资格判据；manual 非权威只读告警/有界读取；docs/AGENT_RULES/clause_lint/E14/policy_facts/skill 漂移清理。P1 只读；不写真实实例、不迁移、不激活、不实现人工记录写入协议/coach/四 harness E2E/C1-C2。 | ["D9"] | [] | D9 P1-CONTRACT 与 USER-DECISIONS（含 2026-12-17 NB2 口径 A）逐项满足；MF-01…MF-07 全部清零；两席 reviewer-1/reviewer-3 对最终 repair2 候选独立重签 pass-with-notes、must-fix 0（reviewer-2 已取消不补席）；tests.test_toolchain 39 tests、16 模块定向 434 tests（skip 1）、命名分支 check_all --full 15/15（1085 tests + 193 hooks）、check_all --check 13/13 与静态门禁通过；候选树/补丁/证据指纹一致；旧 MF/N 无回归；NB1–NB4 与 reviewer-1 备注收口，N-6/N-7 延后 P2，unknown 如实保留。 | 两级工具链语义/旧 v1 消费者兼容边界复杂；受信 Adapter/能力绑定与覆盖约束易被绕过；manual 记录/秘密回显/缺模块 ImportError 等安全失败路径；契约文字与路径保真口径冲突（NB2 已由用户确认修订）；Windows/macOS/真实 MCP/真实无宿主环境/迁移回滚本轮未验证；历史平台/消费者库存未知。 | 2384a1191470bfcd8c920c7bc4b2add990d34b95 | {"kind": "seats", "notes": "reviewer-1(SOL) 与 reviewer-3(dsh/flash) 对 repair2 候选独立重签 pass-with-notes，must-fix 0；reviewer-2(PRO) 已按用户取消不补席，未参与本轮。两席报告：REVIEW-R1-repair2-reviewer-1.md / REVIEW-R1-repair2-reviewer-3.md；汇总：AGGREGATION-R1-P1-repair2.md；用户 2026-12-17 放行并授权 commit/dev 入账/push。", "verdict": "pass-with-notes", "verified_at": "2026-12-17", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 2026-12-16 用户确认 D9 设计裁决与 P1 只读范围；P1 经 base→repair1→repair2 三轮候选，最终候选 commit 2384a1191470bfcd8c920c7bc4b2add990d34b95 / tree 8b2ef91cf8f1dc9ca53a3041494f0c67bcf1af60 / patch SHA 0217e1f0bdf3e4bf7cac06617aa3f72a29cda3c87638d08ab03db83217e24183；2026-12-17 两席 pass-with-notes/0 与 AGGREGATION-R1-P1-repair2，用户最终放行 P1 并授权本地 commit + dev 入账 + push；NB2 口径 A、NB4 已文档边界接受、N-6/N-7 延后 P2。 |
+| 3.9.2 | 2 | landed | 2.3.9.2 | 2 | 3.9.2 | D9 重构 v2 第一阶段，P1 之上独立检查器、新版共享声明与首次启用、本机绑定及复检、preflight 和 Coach 四端模拟接入、跨设备接续。 | ["D9"] | [1] | 按 TemplateDev vision-261222/D9-STAGE1-CONTRACT.md A–F 验收。旧协议回归、只读和单次取证、误删保护、确认落盘、跨设备、四端模拟及完整门禁。汇总席选版，复核席 1、2、3 独立核验同一候选，变更后三席全部重签，汇总及用户放行。 | 旧声明语义漂移、清单误删、本机绑定串用、写入与认证混淆、提示误导或重复。 | 8bd62e2b9707a1e3ff11b82318faacbd6cf38fbd | {"kind": "seats", "notes": "D9 repair4 同树定向复核，P1 只读分组已修复。1 号 pass、2 号 pass、3 号 pass-with-notes，必修 0。2 号提交前签，1、3 号按用户批准范围在提交后补签。各席 22 项全过，沿用同树全量与未改逻辑的既有验证。四端限离线模拟。保留分发、半同步与 3 号观察脚本及绑定摘要留存限制。详见 TemplateDev 的 d9-r2-close-261224/AGGREGATION.md。", "verdict": "pass-with-notes", "verified_at": "2026-12-24", "verified_by": ["SOL", "GPT-SOL-6", "PRO"]} | 2026-12-20 用户确认冻结 P2-DESIGN v0.3 并落 P2-CONTRACT/TASK-P2a/P2b 与 SEQUENCE R2/R3 planned；P2a 强监管两修复席独立候选→汇总席 REVIEW-PLAN→两席复核→AGGREGATION→用户放行；基线产品 dev 3589efb；未放行不 commit/入账/push；D9 仍 planned。 2026-12-21 用户要求撤回历轮模板同步回滚专项修复，移至 R4 / D15。R2 仍保留初版 D9 共享写锁、工具链事务及独立回滚。按 TemplateDev 的 d9-design-261216/P2a-REPAIR4-SCOPE.md 重新冻结并复核，向两席提供 D15 设计征求意见。原票保留，不预判结果。 2026-12-22 用户批准 Q1–Q15，协调器据此重排 R2/R3，替代原 P2 整包实施顺序，保留旧材料及 R4/D15 依赖。 2026-12-22 用户恢复三席复核，协调器更新本轮验收。历史双席票据不变。 2026-12-24 用户先授权原 2 号通过后提交功能，随后批准 1、3 号对同一 repair4 定向补签。三席齐签后，汇总审计确认无必修，用户核准以 pass-with-notes 入账 2.3.9.2。D9 后续范围留 R3。 |
 
 ## 2. 计划（planned）
-
-### R2@3.9.2 · `2.3.9.2`
-
-- **epoch** `"3.9.2"`
-
-- **round** `2`
-
-- **status** `"planned"`
-
-- **version** `"2.3.9.2"`
-
-- **dev_seq** `2`
-
-- **policy_version** `"3.9.2"`
-
-**scope**
-
-D9 P2a（R2@3.9.2）写入口/采纳/激活/迁移/manual/N-6/N-7/政策文档：toolchain_write.py、toolchain_migrate.py、toolchain.py 共享只读 API、共享写事务/锁/前像回滚/模板保护、declare/adopt/activate、迁移双入口与前置真值表、manual writer 生命周期、N-6/N-7 版本与政策/文档/登记同步；P2b/P3 不做。
-
-- **worklist_refs** `["D9"]`
-
-- **depends_on** `[1]`
-
-**criteria**
-
-P2-CONTRACT.md（冻结 P2-DESIGN v0.3）§0–§1 与 USER-DECISIONS/P1-CONTRACT 逐项满足；P2-TASKBOOK-REVIEW §5.1–§5.3/§5.5 与 P2-DESIGN-REVIEW A1–A7 全部闭环；两席 reviewer-1/reviewer-3 独立复核 pass-with-notes 或 pass 且 must-fix 0（reviewer-2 取消不补席）；P1 全回归、目标测试、clause_lint/policy_facts/verify_rules/skill_audit/docs_index/secret_scan/encoding_guard/check_all --check/--full 通过；候选指纹/补丁/证据一致；Windows/macOS/真实实例演练 unknown 如实声明。
-
-**risk**
-
-写事务/原子性/回滚与半提交、跨入口并发锁、模板/canonical-template 保护、迁移前置与旧 Python/gate 双写风险、manual 越权/秘密回显/特殊载体、P1 冻结语义与 v1/v2 合同回归、NB2/NB4 边界、政策/文档/TEMPLATE_FILES 漂移；Windows/macOS/真实实例未验证。
-
-- **commit** `null`
-
-- **review** `null`
-
-**note**
-
-2026-12-20 用户确认冻结 P2-DESIGN v0.3 并落 P2-CONTRACT/TASK-P2a/P2b 与 SEQUENCE R2/R3 planned；P2a 强监管两修复席独立候选→汇总席 REVIEW-PLAN→两席复核→AGGREGATION→用户放行；基线产品 dev 3589efb；未放行不 commit/入账/push；D9 仍 planned。
 
 ### R3@3.9.2 · `3.3.9.2`
 
@@ -110,7 +73,7 @@ P2-CONTRACT.md（冻结 P2-DESIGN v0.3）§0–§1 与 USER-DECISIONS/P1-CONTRAC
 
 **scope**
 
-D9 P2b（R3@3.9.2）coach 配置优先级与 opt-in plumbing：init_coach.py 共享 enable 解析（env/gate.custom/default 真值表）、Hermes 读取 gate.custom 并移除提前 env 短路、dsh plugin.js JS 等价真值表、四 harness 配置矩阵/失败回退/Hermes 独立测试、R106 与 hooks 文档同步；默认保持关闭；P3 活体/性能/默认开启不做。
+D9 后续写入与配置。整合原 P2a 剩余的显式迁移、事务恢复和高级管理，以及 P2b 剩余的 Coach 配置优先级。复用 R2 检查器与四端提示。
 
 - **worklist_refs** `["D9"]`
 
@@ -118,11 +81,11 @@ D9 P2b（R3@3.9.2）coach 配置优先级与 opt-in plumbing：init_coach.py 共
 
 **criteria**
 
-P2-CONTRACT Part 2 §2.1–§2.5 与 §1 冻结值 #7/#8 逐项满足；P2-TASKBOOK-REVIEW §5.4 与 P2-DESIGN-REVIEW B1–B4 全部闭环；默认 opt-in/false 且四 harness 零认证子进程/零状态写/零注入；配置-only opt-in 生效；仅 uninitialized/error 投递、initialized 零注入；未翻默认、未声称四 harness L1/L2 通过；两席 reviewer-1/reviewer-3 pass-with-notes 或 pass 且 must-fix 0；静态门禁与 check_all 通过。
+以 R2 放行版本为基线，另行冻结写入与配置合同。验证并发、后写冲突、恢复、原始输入边界和 opt-in 配置矩阵，保持 D15/D16 独立。真实四端验收与默认开启另议。
 
 **risk**
 
-env/config/默认真值表跨 Python/JS/Hermes 实现漂移、Hermes/dsh 提前短路/配置读取路径、默认关闭仍 spawn 认证子进程或写状态、配置坏/不可读 fail-safe、文本泄露路径/秘密、P2a 基线漂移、P3 目标误当 P2b 实现；四 harness L1/L2/Windows/macOS 未验证。
+旧状态迁移、并发和恢复、关闭注入时额外开销、真实会话未测。
 
 - **commit** `null`
 
@@ -130,7 +93,45 @@ env/config/默认真值表跨 Python/JS/Hermes 实现漂移、Hermes/dsh 提前�
 
 **note**
 
-P2b 基线为 P2a 放行入账后的 dev 提交（不是固定 3589efb）；P2b 开启前需 P2a 已放行/入账；P3 轮次/版本另行裁决；强监管流程同 P2a；未放行不 commit/入账/push；D9 仍 planned。
+P2b 基线为 P2a 放行入账后的 dev 提交（不是固定 3589efb）；P2b 开启前需 P2a 已放行/入账；P3 轮次/版本另行裁决；强监管流程同 P2a；未放行不 commit/入账/push；D9 仍 planned。 2026-12-22 用户批准 Q1–Q15，协调器据此重排 R2/R3，替代原 P2 整包实施顺序，保留旧材料及 R4/D15 依赖。
+
+### R4@3.9.2 · `4.3.9.2`
+
+- **epoch** `"3.9.2"`
+
+- **round** `4`
+
+- **status** `"planned"`
+
+- **version** `"4.3.9.2"`
+
+- **dev_seq** `4`
+
+- **policy_version** `"3.9.2"`
+
+**scope**
+
+D15 模板同步与回滚中的用户数据保护。归属不明、用户已改或用途改变默认停下逐项确认。覆盖旧备份和摘要、同步与恢复互斥、损坏备份、清理类型预检、多项补偿、真实写入记录、核心冲突整批拒绝、首页与自定义规则、登记及生成物。共享字段撤销另立 D16。
+
+- **worklist_refs** `["D15"]`
+
+- **depends_on** `[3]`
+
+**criteria**
+
+TemplateDev 的 d15-rollback-261221/D15-DESIGN.md 中 T01–T11 逐项验收。缺证或冲突不覆盖，目录与混合清单首写前拒绝，逐项回读验证，不完整恢复不得报成功。保留用户后写和 D9 独立事务边界。专项、D9 回归、静态与全量门禁通过。复核席 1、3 对同一候选全量重签，必修清零，汇总后用户放行。
+
+**risk**
+
+旧备份无法证明实写，锁外后写、同名重建、多文件局部失败、刷新器越界、版本与条款不一致。缺证保留，停止自动覆盖。
+
+- **commit** `null`
+
+- **review** `null`
+
+**note**
+
+2026-12-21 用户要求将 D9 P2a 初版至 repair3 的模板回滚问题汇入独立新轮次，协调器追加排期。依赖 R3，取其放行入账后的 dev 为基线。R4 与 R2 的 repair4 相互独立，不沿用历史票。D16 独立验证，未占轮号。
 
 ## 4. 机械校验判据
 

@@ -713,20 +713,30 @@
       ]
     },
     {
-      "commit": null,
-      "criteria": "P2-CONTRACT.md（冻结 P2-DESIGN v0.3）§0–§1 与 USER-DECISIONS/P1-CONTRACT 逐项满足；P2-TASKBOOK-REVIEW §5.1–§5.3/§5.5 与 P2-DESIGN-REVIEW A1–A7 全部闭环；两席 reviewer-1/reviewer-3 独立复核 pass-with-notes 或 pass 且 must-fix 0（reviewer-2 取消不补席）；P1 全回归、目标测试、clause_lint/policy_facts/verify_rules/skill_audit/docs_index/secret_scan/encoding_guard/check_all --check/--full 通过；候选指纹/补丁/证据一致；Windows/macOS/真实实例演练 unknown 如实声明。",
+      "commit": "8bd62e2b9707a1e3ff11b82318faacbd6cf38fbd",
+      "criteria": "按 TemplateDev vision-261222/D9-STAGE1-CONTRACT.md A–F 验收。旧协议回归、只读和单次取证、误删保护、确认落盘、跨设备、四端模拟及完整门禁。汇总席选版，复核席 1、2、3 独立核验同一候选，变更后三席全部重签，汇总及用户放行。",
       "depends_on": [
         1
       ],
       "dev_seq": 2,
       "epoch": "3.9.2",
-      "note": "2026-12-20 用户确认冻结 P2-DESIGN v0.3 并落 P2-CONTRACT/TASK-P2a/P2b 与 SEQUENCE R2/R3 planned；P2a 强监管两修复席独立候选→汇总席 REVIEW-PLAN→两席复核→AGGREGATION→用户放行；基线产品 dev 3589efb；未放行不 commit/入账/push；D9 仍 planned。",
+      "note": "2026-12-20 用户确认冻结 P2-DESIGN v0.3 并落 P2-CONTRACT/TASK-P2a/P2b 与 SEQUENCE R2/R3 planned；P2a 强监管两修复席独立候选→汇总席 REVIEW-PLAN→两席复核→AGGREGATION→用户放行；基线产品 dev 3589efb；未放行不 commit/入账/push；D9 仍 planned。 2026-12-21 用户要求撤回历轮模板同步回滚专项修复，移至 R4 / D15。R2 仍保留初版 D9 共享写锁、工具链事务及独立回滚。按 TemplateDev 的 d9-design-261216/P2a-REPAIR4-SCOPE.md 重新冻结并复核，向两席提供 D15 设计征求意见。原票保留，不预判结果。 2026-12-22 用户批准 Q1–Q15，协调器据此重排 R2/R3，替代原 P2 整包实施顺序，保留旧材料及 R4/D15 依赖。 2026-12-22 用户恢复三席复核，协调器更新本轮验收。历史双席票据不变。 2026-12-24 用户先授权原 2 号通过后提交功能，随后批准 1、3 号对同一 repair4 定向补签。三席齐签后，汇总审计确认无必修，用户核准以 pass-with-notes 入账 2.3.9.2。D9 后续范围留 R3。",
       "policy_version": "3.9.2",
-      "review": null,
-      "risk": "写事务/原子性/回滚与半提交、跨入口并发锁、模板/canonical-template 保护、迁移前置与旧 Python/gate 双写风险、manual 越权/秘密回显/特殊载体、P1 冻结语义与 v1/v2 合同回归、NB2/NB4 边界、政策/文档/TEMPLATE_FILES 漂移；Windows/macOS/真实实例未验证。",
+      "review": {
+        "kind": "seats",
+        "notes": "D9 repair4 同树定向复核，P1 只读分组已修复。1 号 pass、2 号 pass、3 号 pass-with-notes，必修 0。2 号提交前签，1、3 号按用户批准范围在提交后补签。各席 22 项全过，沿用同树全量与未改逻辑的既有验证。四端限离线模拟。保留分发、半同步与 3 号观察脚本及绑定摘要留存限制。详见 TemplateDev 的 d9-r2-close-261224/AGGREGATION.md。",
+        "verdict": "pass-with-notes",
+        "verified_at": "2026-12-24",
+        "verified_by": [
+          "SOL",
+          "GPT-SOL-6",
+          "PRO"
+        ]
+      },
+      "risk": "旧声明语义漂移、清单误删、本机绑定串用、写入与认证混淆、提示误导或重复。",
       "round": 2,
-      "scope": "D9 P2a（R2@3.9.2）写入口/采纳/激活/迁移/manual/N-6/N-7/政策文档：toolchain_write.py、toolchain_migrate.py、toolchain.py 共享只读 API、共享写事务/锁/前像回滚/模板保护、declare/adopt/activate、迁移双入口与前置真值表、manual writer 生命周期、N-6/N-7 版本与政策/文档/登记同步；P2b/P3 不做。",
-      "status": "planned",
+      "scope": "D9 重构 v2 第一阶段，P1 之上独立检查器、新版共享声明与首次启用、本机绑定及复检、preflight 和 Coach 四端模拟接入、跨设备接续。",
+      "status": "landed",
       "version": "2.3.9.2",
       "worklist_refs": [
         "D9"
@@ -734,22 +744,42 @@
     },
     {
       "commit": null,
-      "criteria": "P2-CONTRACT Part 2 §2.1–§2.5 与 §1 冻结值 #7/#8 逐项满足；P2-TASKBOOK-REVIEW §5.4 与 P2-DESIGN-REVIEW B1–B4 全部闭环；默认 opt-in/false 且四 harness 零认证子进程/零状态写/零注入；配置-only opt-in 生效；仅 uninitialized/error 投递、initialized 零注入；未翻默认、未声称四 harness L1/L2 通过；两席 reviewer-1/reviewer-3 pass-with-notes 或 pass 且 must-fix 0；静态门禁与 check_all 通过。",
+      "criteria": "以 R2 放行版本为基线，另行冻结写入与配置合同。验证并发、后写冲突、恢复、原始输入边界和 opt-in 配置矩阵，保持 D15/D16 独立。真实四端验收与默认开启另议。",
       "depends_on": [
         2
       ],
       "dev_seq": 3,
       "epoch": "3.9.2",
-      "note": "P2b 基线为 P2a 放行入账后的 dev 提交（不是固定 3589efb）；P2b 开启前需 P2a 已放行/入账；P3 轮次/版本另行裁决；强监管流程同 P2a；未放行不 commit/入账/push；D9 仍 planned。",
+      "note": "P2b 基线为 P2a 放行入账后的 dev 提交（不是固定 3589efb）；P2b 开启前需 P2a 已放行/入账；P3 轮次/版本另行裁决；强监管流程同 P2a；未放行不 commit/入账/push；D9 仍 planned。 2026-12-22 用户批准 Q1–Q15，协调器据此重排 R2/R3，替代原 P2 整包实施顺序，保留旧材料及 R4/D15 依赖。",
       "policy_version": "3.9.2",
       "review": null,
-      "risk": "env/config/默认真值表跨 Python/JS/Hermes 实现漂移、Hermes/dsh 提前短路/配置读取路径、默认关闭仍 spawn 认证子进程或写状态、配置坏/不可读 fail-safe、文本泄露路径/秘密、P2a 基线漂移、P3 目标误当 P2b 实现；四 harness L1/L2/Windows/macOS 未验证。",
+      "risk": "旧状态迁移、并发和恢复、关闭注入时额外开销、真实会话未测。",
       "round": 3,
-      "scope": "D9 P2b（R3@3.9.2）coach 配置优先级与 opt-in plumbing：init_coach.py 共享 enable 解析（env/gate.custom/default 真值表）、Hermes 读取 gate.custom 并移除提前 env 短路、dsh plugin.js JS 等价真值表、四 harness 配置矩阵/失败回退/Hermes 独立测试、R106 与 hooks 文档同步；默认保持关闭；P3 活体/性能/默认开启不做。",
+      "scope": "D9 后续写入与配置。整合原 P2a 剩余的显式迁移、事务恢复和高级管理，以及 P2b 剩余的 Coach 配置优先级。复用 R2 检查器与四端提示。",
       "status": "planned",
       "version": "3.3.9.2",
       "worklist_refs": [
         "D9"
+      ]
+    },
+    {
+      "commit": null,
+      "criteria": "TemplateDev 的 d15-rollback-261221/D15-DESIGN.md 中 T01–T11 逐项验收。缺证或冲突不覆盖，目录与混合清单首写前拒绝，逐项回读验证，不完整恢复不得报成功。保留用户后写和 D9 独立事务边界。专项、D9 回归、静态与全量门禁通过。复核席 1、3 对同一候选全量重签，必修清零，汇总后用户放行。",
+      "depends_on": [
+        3
+      ],
+      "dev_seq": 4,
+      "epoch": "3.9.2",
+      "note": "2026-12-21 用户要求将 D9 P2a 初版至 repair3 的模板回滚问题汇入独立新轮次，协调器追加排期。依赖 R3，取其放行入账后的 dev 为基线。R4 与 R2 的 repair4 相互独立，不沿用历史票。D16 独立验证，未占轮号。",
+      "policy_version": "3.9.2",
+      "review": null,
+      "risk": "旧备份无法证明实写，锁外后写、同名重建、多文件局部失败、刷新器越界、版本与条款不一致。缺证保留，停止自动覆盖。",
+      "round": 4,
+      "scope": "D15 模板同步与回滚中的用户数据保护。归属不明、用户已改或用途改变默认停下逐项确认。覆盖旧备份和摘要、同步与恢复互斥、损坏备份、清理类型预检、多项补偿、真实写入记录、核心冲突整批拒绝、首页与自定义规则、登记及生成物。共享字段撤销另立 D16。",
+      "status": "planned",
+      "version": "4.3.9.2",
+      "worklist_refs": [
+        "D15"
       ]
     }
   ],

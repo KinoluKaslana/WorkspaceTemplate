@@ -2,6 +2,10 @@
 
 由 `.workspace/release_dev.json` 生成。
 
+## 2.3.9.2（2026-12-24，R2@3.9.2）
+
+D9 工具链重构第一阶段（8bd62e2）。统一只读检查与初始化认证，分离团队声明和本机绑定，支持确认后写入与复检。四端共用提示区分 P1 只读诊断、旧迁移与新版补齐或核实。repair4 三席同版签署 pass-with-notes，必修 0 项。
+
 ## 1.3.9.2（2026-12-17，R1@3.9.2）
 
 D9 P1 只读工具链契约与 v1/v2 认证（两席 pass-with-notes/0、MF-01…MF-07 清零）
@@ -208,6 +212,34 @@ R46 计划↔账本互校机制（S1–S13，R46a–R46g）：sequence_check.py 
   回滚后只读文件仍保持 `444`；`gate_status.py` 的 scope 算法与 `gate_core` 仍有分叉。
 
 ## 账本字段
+
+### R2@3.9.2
+
+- **summary** 同上对应版本正文
+
+- **commit** `null`
+
+- **date** `"2026-12-24"`
+
+- **dev_seq** `2`
+
+- **epoch** `"3.9.2"`
+
+- **files_sha256** `null`
+
+- **iterations** `7`
+
+- **iterations_sha256** `"5809572588a77c71fe4df1b452a5dfafa155522042e2eabfd0781d41d77aa239"`
+
+- **policy_version** `"3.9.2"`
+
+- **round** `2`
+
+- **tag** `null`
+
+- **version** `"2.3.9.2"`
+
+- **version_rule** `"per-release"`
 
 ### R1@3.9.2
 
